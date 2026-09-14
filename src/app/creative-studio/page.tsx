@@ -3,10 +3,13 @@ import { useEffect, useRef } from 'react';
 import { useProfile } from '@/components/useProfile';
 import { supabase } from '@/lib/supabase';
 import AppShell from '@/components/AppShell';
+import FullscreenButton from '@/components/ui/FullscreenButton';
+import { useFullscreenToggle } from '@/lib/useFullscreenToggle';
 
 function CreativeStudioContent() {
   const { profile, loading } = useProfile();
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const fs = useFullscreenToggle(frameRef);
 
   useEffect(() => {
     if (!profile) return;
@@ -98,6 +101,9 @@ function CreativeStudioContent() {
 
   const shellContent = (
     <div className="min-h-[calc(100vh-8rem)]">
+      <div className="flex justify-end mb-2">
+        <FullscreenButton isFullscreen={fs.isFullscreen} supported={fs.supported} onToggle={fs.toggle} />
+      </div>
       <iframe
         ref={frameRef}
         src="/creative-studio-tool.html"

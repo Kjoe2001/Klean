@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AppShell from '@/components/AppShell';
 import Ring from '@/components/Ring';
 import { useProfile } from '@/components/useProfile';
@@ -8,6 +8,8 @@ import { CONTENT_TYPES } from '@/lib/content-types';
 import { canType, can } from '@/lib/plans';
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
+import FullscreenButton from '@/components/ui/FullscreenButton';
+import { useFullscreenToggle } from '@/lib/useFullscreenToggle';
 import { exportContentPDF } from '@/lib/export-pdf';
 import { readApiResponse } from '@/lib/http';
 
@@ -71,6 +73,8 @@ function writeLocalGeneratedItem(item: any) {
 
 export default function ContentStudio() {
   const { profile } = useProfile();
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const fs = useFullscreenToggle(workspaceRef);
   const [brands, setBrands] = useState<any[]>([]);
   const [brandId, setBrandId] = useState('');
   const [brief, setBrief] = useState({ brand: '', industry: '', audience: '', focus: '', tone: 'Bold', platform: 'Instagram' });
@@ -155,7 +159,10 @@ export default function ContentStudio() {
 
   return (
     <AppShell title="Content Studio" subtitle="16 content types. One brief. Parallel generation with AI scoring.">
-      <div className="grid xl:grid-cols-[1fr_1.05fr] gap-5">
+      <div className="flex justify-end mb-2">
+        <FullscreenButton isFullscreen={fs.isFullscreen} supported={fs.supported} onToggle={fs.toggle} />
+      </div>
+      <div ref={workspaceRef} className="grid xl:grid-cols-[1fr_1.05fr] gap-5 bg-anti-flash-white">
         <div>
           <div className="glass-card-light glass-highlight p-6 mb-5">
             <div className="flex items-center justify-between mb-4">

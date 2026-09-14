@@ -1,9 +1,11 @@
 'use client';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useProfile } from '@/components/useProfile';
 import AppShell from '@/components/AppShell';
 import Locked from '@/components/Locked';
 import { Icon } from '@/components/Icon';
+import FullscreenButton from '@/components/ui/FullscreenButton';
+import { useFullscreenToggle } from '@/lib/useFullscreenToggle';
 
 type Tab = 'standard' | 'joynews';
 
@@ -111,6 +113,10 @@ function NewsFrameStudioContent() {
   const { profile, loading, plan } = useProfile();
   const [tab, setTab] = useState<Tab>('standard');
   const [joynewsUnlocked, setJoynewsUnlocked] = useState(false);
+  const standardFrameRef = useRef<HTMLIFrameElement>(null);
+  const joynewsFrameRef = useRef<HTMLIFrameElement>(null);
+  const standardFs = useFullscreenToggle(standardFrameRef);
+  const joynewsFs = useFullscreenToggle(joynewsFrameRef);
 
   if (loading) {
     return (
@@ -160,7 +166,11 @@ function NewsFrameStudioContent() {
 
       {tab === 'standard' && (
         <div className="min-h-[calc(100vh-8rem)]">
+          <div className="flex justify-end mb-2">
+            <FullscreenButton isFullscreen={standardFs.isFullscreen} supported={standardFs.supported} onToggle={standardFs.toggle} />
+          </div>
           <iframe
+            ref={standardFrameRef}
             src="/news-frame-standard.html"
             title="Zelvoo News Frame Studio — Standard"
             className="w-full h-[calc(100vh-8rem)] rounded-[20px] border-0"
@@ -173,7 +183,11 @@ function NewsFrameStudioContent() {
           <Locked feature="Joynews News Frame templates" plan="Enterprise" />
         ) : joynewsUnlocked ? (
           <div className="min-h-[calc(100vh-8rem)]">
+            <div className="flex justify-end mb-2">
+              <FullscreenButton isFullscreen={joynewsFs.isFullscreen} supported={joynewsFs.supported} onToggle={joynewsFs.toggle} />
+            </div>
             <iframe
+              ref={joynewsFrameRef}
               src="/api/news-frame/joynews-content"
               title="Zelvoo News Frame Studio — Joynews"
               className="w-full h-[calc(100vh-8rem)] rounded-[20px] border-0"

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/components/useProfile';
 import AppShell from '@/components/AppShell';
+import FullscreenButton from '@/components/ui/FullscreenButton';
+import { useFullscreenToggle } from '@/lib/useFullscreenToggle';
 
 /* Video Download Studio wrapper.
    The studio itself is a static page in /public; this component owns the
@@ -15,6 +17,7 @@ const FREE_PLANS = ['trial', 'weekly'];
 export default function DownloadStudioPage() {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const { profile, loading } = useProfile();
+  const fs = useFullscreenToggle(frameRef);
 
   const sendConfig = useCallback(() => {
     const plan = profile?.plan || 'trial';
@@ -150,6 +153,9 @@ export default function DownloadStudioPage() {
       subtitle="Paste a link, get a branded file back — straight into your library"
     >
       <div className="min-h-[calc(100vh-8rem)]">
+        <div className="flex justify-end mb-2">
+          <FullscreenButton isFullscreen={fs.isFullscreen} supported={fs.supported} onToggle={fs.toggle} />
+        </div>
         <iframe
           ref={frameRef}
           src="/video-download-studio.html"

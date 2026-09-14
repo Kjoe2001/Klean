@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/components/useProfile';
 import AppShell from '@/components/AppShell';
+import FullscreenButton from '@/components/ui/FullscreenButton';
+import { useFullscreenToggle } from '@/lib/useFullscreenToggle';
 
 type Tab = 'standard' | 'duo';
 
@@ -11,6 +13,8 @@ function FrameStudioContent() {
   const duoFrameRef = useRef<HTMLIFrameElement>(null);
   const { profile, loading } = useProfile();
   const [tab, setTab] = useState<Tab>('standard');
+  const standardFs = useFullscreenToggle(frameRef);
+  const duoFs = useFullscreenToggle(duoFrameRef);
 
   const post = (msg: Record<string, any>) => {
     frameRef.current?.contentWindow?.postMessage({ ns: 'zelvoo-frame', ...msg }, window.location.origin);
@@ -139,6 +143,9 @@ function FrameStudioContent() {
 
       {tab === 'standard' && (
         <div className="min-h-[calc(100vh-8rem)]">
+          <div className="flex justify-end mb-2">
+            <FullscreenButton isFullscreen={standardFs.isFullscreen} supported={standardFs.supported} onToggle={standardFs.toggle} />
+          </div>
           <iframe
             ref={frameRef}
             src="/video-frame-studio.html"
@@ -151,6 +158,9 @@ function FrameStudioContent() {
 
       {tab === 'duo' && (
         <div className="min-h-[calc(100vh-8rem)]">
+          <div className="flex justify-end mb-2">
+            <FullscreenButton isFullscreen={duoFs.isFullscreen} supported={duoFs.supported} onToggle={duoFs.toggle} />
+          </div>
           <iframe
             ref={duoFrameRef}
             src="/video-frame-duo.html"

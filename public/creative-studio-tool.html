@@ -87,7 +87,8 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .crow label{font-size:10.5px;font-weight:700;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:5px}
 .editor{flex:1;display:none;flex-direction:column;min-width:0;background:var(--stage)}
 .editor.on{display:flex}.home.off{display:none}
-.top{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:9px;padding:0 12px;flex:none;z-index:40}
+.top{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:9px;padding:0 12px;flex:none;z-index:40;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.top>*{flex-shrink:0}
 .sep{width:1px;height:24px;background:var(--line)}
 select,input[type=text],input[type=number]{font-family:inherit;font-size:12.5px;border:1px solid var(--line);border-radius:7px;padding:6px 7px;color:var(--ink);background:#fff}
 input[type=number]{width:62px}.mini{width:56px}
@@ -2096,17 +2097,17 @@ $('exportBtn').onclick=async()=>{
   const base=($('docName').value||'zelvoo').replace(/\s+/g,'-').toLowerCase()+`-${K().name.toLowerCase()}-${AB.w}x${AB.h}`;
   const b=$('exportBtn');b.textContent='Working…';b.disabled=true;
   try{
-    if(fmt==='svg'){dl(URL.createObjectURL(new Blob([toSVG()],{type:'image/svg+xml'})),base+'.svg');toast('SVG exported with live text');}
+    if(fmt==='svg'){dl(URL.createObjectURL(new Blob([toSVG()],{type:'image/svg+xml'})),base+'.svg');toast('Downloaded — SVG with live text');}
     else if(fmt==='pdf'){
       const c=await raster(Math.max(2,sc),AB.bg.t==='solid'?AB.bg.c:'#ffffff');
       const {jsPDF}=window.jspdf;
       const pdf=new jsPDF({orientation:AB.w>AB.h?'l':'p',unit:'px',format:[AB.w,AB.h],compress:true});
-      pdf.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,AB.w,AB.h);pdf.save(base+'.pdf');toast('PDF exported');}
+      pdf.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,AB.w,AB.h);pdf.save(base+'.pdf');toast('Downloaded — PDF');}
     else{
       const c=await raster(sc,fmt==='png'?null:(AB.bg.t==='solid'?AB.bg.c:'#ffffff'));
       const mime=fmt==='jpg'?'image/jpeg':fmt==='webp'?'image/webp':'image/png';
-      dl(c.toDataURL(mime,.94),`${base}@${sc}x.${fmt}`);toast(fmt.toUpperCase()+' exported at '+(AB.w*sc)+'×'+(AB.h*sc));}
-  }catch(err){toast('Export failed: '+(err&&err.message?err.message:'unknown error — try a smaller scale'));}
+      dl(c.toDataURL(mime,.94),`${base}@${sc}x.${fmt}`);toast('Downloaded — '+fmt.toUpperCase()+' at '+(AB.w*sc)+'×'+(AB.h*sc));}
+  }catch(err){toast('Download failed: '+(err&&err.message?err.message:'unknown error — try a smaller scale'));}
   b.textContent='Download';b.disabled=false;
 };
 
