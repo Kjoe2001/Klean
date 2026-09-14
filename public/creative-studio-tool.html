@@ -909,52 +909,94 @@ const TPL={
   ]}
 ],
 'iPhone Duo Launch Kit':[
-  {n:'Preorder Announcement',r:[1080,1080],f:(w,h)=>[
+  {n:'Preorder Announcement',r:[1080,1350],f:(w,h)=>[
     sq({x:0,y:0,w:w,h:h,fill:F.s(D)}),
-    sq({x:0,y:0,w:w,h:h*.014,fill:F.g(G,DK,90)}),
-    sq({x:w*.08,y:h*.09,w:w*.38,h:h*.05,radius:h*.025,fill:F.s(G)}),
-    tx({x:w*.08,y:h*.103,w:w*.38,h:h*.03,text:'PREORDER OPEN',size:w*.02,weight:800,color:'#012a1b',align:'center',ls:1}),
-    tx({x:w*.08,y:h*.22,w:w*.86,h:h*.32,text:'iPhone Duo.\nReserve yours.',font:'Archivo Black',size:w*.1,weight:400,color:W,lh:1.02}),
-    tx({x:w*.08,y:h*.58,w:w*.8,h:h*.1,text:'Two screens, one phone. Ships in 3 colours.',size:w*.032,weight:500,color:'#A9B6AF',lh:1.4}),
-    tx({x:w*.08,y:h*.7,w:w*.7,h:h*.05,text:'FROM GH₵ 5,499',size:w*.034,weight:800,color:G,ls:2}),
-    sq({x:w*.08,y:h*.82,w:w*.42,h:h*.08,radius:h*.04,fill:F.s(G)}),
-    tx({x:w*.08,y:h*.842,w:w*.42,h:h*.06,text:'PREORDER NOW',size:w*.024,weight:800,color:'#012a1b',align:'center',ls:1}),
-    tx({x:w*.55,y:h*.855,w:w*.37,h:h*.04,text:'yourbrand.com',size:w*.024,weight:600,color:'#5A655F',align:'right'})
+    sq({x:w*.15,y:h*.065,w:w*.70,h:h*.155,radius:w*.035,fill:F.s('transparent'),stroke:G,strokeW:2}),
+    sq({x:w*.503,y:h*.065,w:2,h:h*.155,fill:F.s('#26362F')}),
+    sq({x:w*.185,y:h*.095,w:w*.13,h:h*.016,radius:h*.008,fill:F.s(G)}),
+    sq({x:w*.185,y:h*.125,w:w*.135,h:h*.075,radius:w*.012,fill:F.s('#132420')}),
+    sq({x:w*.53,y:h*.095,w:w*.13,h:h*.016,radius:h*.008,fill:F.s(G)}),
+    sq({x:w*.53,y:h*.123,w:w*.09,h:h*.012,radius:h*.006,fill:F.s('#5A655F')}),
+    sq({x:w*.53,y:h*.148,w:w*.15,h:h*.052,radius:w*.012,fill:F.s('#132420')}),
+    tx({x:w*.08,y:h*.255,w:w*.7,h:h*.03,text:'Preorders open 16 October',size:w*.024,weight:800,color:G}),
+    tx({x:w*.08,y:h*.295,w:w*.86,h:h*.15,text:"iPhone Duo. Apple's first foldable.",font:'Hanken Grotesk',size:w*.058,weight:800,color:W,lh:1.12}),
+    tx({x:w*.08,y:h*.435,w:w*.8,h:h*.03,text:'5.4" closed · 7.6" open · Night Sky & Star White',size:w*.023,weight:500,color:'#8D9793'}),
+    tx({x:w*.08,y:h*.885,w:w*.6,h:h*.025,text:'Reserve yours',size:w*.021,weight:500,color:'#8D9793'}),
+    tx({x:w*.08,y:h*.915,w:w*.68,h:h*.035,text:'Kwabena Phones · 055 123 4567',size:w*.028,weight:800,color:W}),
+    sq({x:w*.84,y:h*.885,w:w*.08,h:h*.065,radius:w*.018,fill:F.s(G)}),
+    tx({x:w*.84,y:h*.907,w:w*.08,h:h*.03,text:'KP',size:w*.026,weight:800,color:'#012a1b',align:'center'})
   ]},
-  {n:'Price Card',r:[1080,1350],f:(w,h)=>[
-    sq({x:0,y:0,w:w,h:h,fill:F.g(D,DK,165)}),
-    sq({x:w*.1,y:h*.06,w:w*.8,h:h*.88,radius:w*.04,fill:F.s('transparent'),stroke:G,strokeW:2}),
-    tx({x:w*.14,y:h*.11,w:w*.72,h:h*.05,text:'IPHONE DUO',size:w*.028,weight:800,color:G,ls:6,align:'center'}),
-    tx({x:w*.1,y:h*.19,w:w*.8,h:h*.05,text:'128GB · Dual eSIM',size:w*.03,weight:600,color:'#8D9793',align:'center'}),
-    tx({x:w*.05,y:h*.27,w:w*.9,h:h*.24,text:'GH₵ 5,499',font:'Archivo Black',size:w*.16,weight:400,color:W,align:'center',lh:.9}),
-    tx({x:w*.1,y:h*.5,w:w*.8,h:h*.06,text:'was GH₵ 6,299',size:w*.036,weight:600,color:'#8D9793',align:'center',under:true}),
-    tx({x:w*.14,y:h*.62,w:w*.72,h:h*.14,text:'Trade-in accepted.\n2-year warranty included.',size:w*.036,weight:600,color:'#A9B6AF',align:'center',lh:1.5}),
-    sq({x:w*.2,y:h*.79,w:w*.6,h:h*.06,radius:h*.03,fill:F.s(G)}),
-    tx({x:w*.2,y:h*.8,w:w*.6,h:h*.04,text:'Order now',size:w*.032,weight:800,color:'#012a1b',align:'center'}),
-    tx({x:w*.1,y:h*.9,w:w*.8,h:h*.04,text:'yourbrand.com',size:w*.026,weight:700,color:'#5E7269',align:'center',ls:2})
+  {n:'Price Card',r:[1080,1080],f:(w,h)=>[
+    sq({x:0,y:0,w:w,h:h,fill:F.s(CR)}),
+    tx({x:w*.08,y:h*.09,w:w*.7,h:h*.04,text:'iPhone Duo · 256GB',size:w*.03,weight:800,color:D}),
+    tx({x:w*.06,y:h*.16,w:w*.9,h:h*.34,text:'GH₵\n34,900',font:'Archivo Black',size:w*.13,weight:400,color:G,lh:.95}),
+    tx({x:w*.08,y:h*.58,w:w*.7,h:h*.1,text:"Global price from $1,999. Ask us for today's landed price with duty.",size:w*.028,weight:500,color:'#5A655F',lh:1.5}),
+    sq({x:w*.08,y:h*.85,w:w*.34,h:h*.075,radius:h*.038,fill:F.s(G)}),
+    tx({x:w*.08,y:h*.874,w:w*.34,h:h*.035,text:'Call 055 123 4567',size:w*.024,weight:800,color:'#012a1b',align:'center'}),
+    sq({x:w*.84,y:h*.85,w:w*.08,h:h*.075,radius:w*.018,fill:F.s(D)}),
+    tx({x:w*.84,y:h*.874,w:w*.08,h:h*.035,text:'KP',size:w*.026,weight:800,color:G,align:'center'})
   ]},
   {n:'In-Stock Card',r:[1080,1080],f:(w,h)=>[
-    sq({x:0,y:0,w:w,h:h,fill:F.s(CR)}),
-    sq({x:0,y:0,w:w,h:h*.38,fill:F.s(D)}),
-    sq({x:w*.08,y:h*.07,w:w*.42,h:h*.05,radius:h*.025,fill:F.s(G)}),
-    tx({x:w*.08,y:h*.083,w:w*.42,h:h*.03,text:'NOW AVAILABLE',size:w*.02,weight:800,color:'#012a1b',align:'center',ls:1}),
-    tx({x:w*.08,y:h*.16,w:w*.86,h:h*.2,text:'iPhone Duo is\nback in stock.',font:'Archivo Black',size:w*.088,weight:400,color:W,lh:1.02}),
-    tx({x:w*.08,y:h*.44,w:w*.5,h:h*.045,text:'✓  In stock today',size:w*.03,weight:700,color:D}),
-    tx({x:w*.08,y:h*.51,w:w*.6,h:h*.045,text:'✓  Same-day delivery',size:w*.03,weight:700,color:D}),
-    tx({x:w*.08,y:h*.58,w:w*.6,h:h*.045,text:'✓  2-year warranty',size:w*.03,weight:700,color:D}),
-    tx({x:w*.08,y:h*.68,w:w*.8,h:h*.08,text:'Limited units — first come, first served.',size:w*.03,weight:500,color:'#5A655F'}),
-    sq({x:w*.08,y:h*.82,w:w*.4,h:h*.08,radius:h*.04,fill:F.s(G)}),
-    tx({x:w*.08,y:h*.842,w:w*.4,h:h*.06,text:'SHOP NOW',size:w*.024,weight:800,color:'#012a1b',align:'center',ls:1}),
-    tx({x:w*.54,y:h*.855,w:w*.38,h:h*.04,text:'yourbrand.com',size:w*.024,weight:600,color:'#5A655F',align:'right'})
+    sq({x:0,y:0,w:w,h:h,fill:F.s(D)}),
+    sq({x:w*.08,y:h*.08,w:w*.28,h:h*.055,radius:h*.0275,fill:F.s(G)}),
+    tx({x:w*.08,y:h*.098,w:w*.28,h:h*.03,text:'In stock today',size:w*.022,weight:800,color:'#012a1b',align:'center'}),
+    tx({x:w*.08,y:h*.19,w:w*.86,h:h*.2,text:'iPhone Duo has landed in Accra.',font:'Hanken Grotesk',size:w*.062,weight:800,color:W,lh:1.12}),
+    tx({x:w*.08,y:h*.42,w:w*.75,h:h*.06,text:'Sealed. Warranty covered. Trade-ins accepted.',size:w*.028,weight:500,color:'#8D9793',lh:1.4}),
+    tx({x:w*.08,y:h*.88,w:w*.86,h:h*.05,text:'Kwabena Phones · Osu Oxford Street · 055 123 4567',size:w*.026,weight:800,color:W})
   ]},
   {n:'WhatsApp Status',r:[1080,1920],f:(w,h)=>[
-    sq({x:0,y:0,w:w,h:h,fill:F.g(G,DK,145)}),
-    tx({x:w*.08,y:h*.1,w:w*.8,h:h*.04,text:'ON WHATSAPP',size:w*.028,weight:800,color:'#012a1b',ls:4}),
-    tx({x:w*.08,y:h*.16,w:w*.86,h:h*.26,text:'iPhone Duo.\nOrder on\nWhatsApp.',font:'Unbounded',size:w*.1,weight:800,color:'#012a1b',lh:1.08}),
-    tx({x:w*.08,y:h*.46,w:w*.84,h:h*.08,text:'GH₵ 5,499 · Preorder open now',size:w*.036,weight:700,color:'#012a1b',lh:1.4}),
-    sq({x:w*.14,y:h*.68,w:w*.72,h:h*.08,fill:F.s(W),radius:h*.04,sh:{on:true,x:0,y:14,blur:30,c:'#00000040'}}),
-    tx({x:w*.14,y:h*.7,w:w*.72,h:h*.05,text:'MESSAGE TO ORDER',size:w*.036,weight:800,color:DK,align:'center'}),
-    tx({x:w*.08,y:h*.9,w:w*.84,h:h*.04,text:'+233 55 000 0000',size:w*.028,weight:700,color:'#012a1b',align:'center'})
+    sq({x:0,y:0,w:w,h:h,fill:F.s(D)}),
+    sq({x:w*.08,y:h*.05,w:w*.24,h:h*.028,radius:h*.014,fill:F.s(G)}),
+    tx({x:w*.08,y:h*.058,w:w*.24,h:h*.015,text:'23 October',size:w*.02,weight:800,color:'#012a1b',align:'center'}),
+    sq({x:w*.18,y:h*.12,w:w*.64,h:w*.64,shape:'ellipse',fill:F.s(G),opacity:.14}),
+    sq({x:w*.28,y:h*.16,w:w*.44,h:h*.28,radius:w*.09,fill:F.s('transparent'),stroke:G,strokeW:2.5}),
+    sq({x:w*.395,y:h*.185,w:w*.028,h:w*.028,shape:'ellipse',fill:F.s('transparent'),stroke:G,strokeW:2}),
+    sq({x:w*.45,y:h*.185,w:w*.028,h:w*.028,shape:'ellipse',fill:F.s('transparent'),stroke:G,strokeW:2}),
+    sq({x:w*.34,y:h*.28,w:w*.32,h:h*.014,radius:h*.007,fill:F.s(G)}),
+    sq({x:w*.34,y:h*.305,w:w*.24,h:h*.012,radius:h*.006,fill:F.s('#5A655F')}),
+    sq({x:w*.34,y:h*.328,w:w*.28,h:h*.012,radius:h*.006,fill:F.s('#5A655F')}),
+    tx({x:w*.08,y:h*.62,w:w*.86,h:h*.16,text:'iPhone Duo.\nLaunch day. We have it.',font:'Hanken Grotesk',size:w*.058,weight:800,color:W,lh:1.15}),
+    tx({x:w*.08,y:h*.79,w:w*.86,h:h*.04,text:'Kwabena Phones · 055 123 4567',size:w*.03,weight:800,color:W})
+  ]}
+],
+'iPhone Duo Press Kit':[
+  {n:'Headline Card',r:[1080,1350],f:(w,h)=>[
+    sq({x:0,y:0,w:w,h:h,fill:F.s(D)}),
+    tx({x:w*.08,y:h*.06,w:w*.6,h:h*.035,text:'THE DAILY BRIEF',font:'Unbounded',size:w*.032,weight:800,color:W,ls:1}),
+    sq({x:w*.84,y:h*.05,w:w*.08,h:h*.055,radius:w*.016,fill:F.s(G)}),
+    tx({x:w*.84,y:h*.07,w:w*.08,h:h*.03,text:'DB',size:w*.026,weight:800,color:'#012a1b',align:'center'}),
+    sq({x:w*.15,y:h*.13,w:w*.70,h:h*.155,radius:w*.035,fill:F.s('transparent'),stroke:G,strokeW:2}),
+    sq({x:w*.503,y:h*.13,w:2,h:h*.155,fill:F.s('#26362F')}),
+    sq({x:w*.185,y:h*.16,w:w*.13,h:h*.016,radius:h*.008,fill:F.s(G)}),
+    sq({x:w*.185,y:h*.19,w:w*.135,h:h*.075,radius:w*.012,fill:F.s('#132420')}),
+    sq({x:w*.53,y:h*.16,w:w*.13,h:h*.016,radius:h*.008,fill:F.s(G)}),
+    sq({x:w*.53,y:h*.188,w:w*.09,h:h*.012,radius:h*.006,fill:F.s('#5A655F')}),
+    sq({x:w*.53,y:h*.213,w:w*.15,h:h*.052,radius:w*.012,fill:F.s('#132420')}),
+    sq({x:w*.08,y:h*.56,w:w*.84,h:h*.32,radius:w*.045,fill:F.s(CR)}),
+    tx({x:w*.13,y:h*.61,w:w*.7,h:h*.03,text:'TECH · 9 SEPT 2026',size:w*.022,weight:800,color:DK,ls:1}),
+    tx({x:w*.13,y:h*.655,w:w*.74,h:h*.16,text:'Apple unveils iPhone Duo, its first foldable, at $1,999',font:'Hanken Grotesk',size:w*.04,weight:800,color:D,lh:1.22}),
+    sq({x:w*.13,y:h*.825,w:w*.09,h:h*.007,radius:6,fill:F.s(G)}),
+    tx({x:w*.08,y:h*.93,w:w*.86,h:h*.03,text:'thedailybrief.com · @dailybriefgh',size:w*.024,weight:700,color:'#8D9793'})
+  ]},
+  {n:'Quote Card',r:[1080,1350],f:(w,h)=>[
+    sq({x:0,y:0,w:w,h:h,fill:F.s(CR)}),
+    tx({x:w*.09,y:h*.08,w:w*.7,h:h*.03,text:'APPLE EVENT · CUPERTINO',size:w*.024,weight:800,color:DK,ls:2}),
+    tx({x:w*.06,y:h*.16,w:w*.3,h:h*.16,text:'"',font:'Archivo Black',size:w*.18,weight:400,color:G,lh:1}),
+    tx({x:w*.09,y:h*.3,w:w*.82,h:h*.3,text:'The most transformational change to iPhone since the original.',font:'Hanken Grotesk',size:w*.058,weight:800,color:D,lh:1.18}),
+    sq({x:w*.09,y:h*.62,w:w*.09,h:h*.007,radius:6,fill:F.s(DK)}),
+    tx({x:w*.09,y:h*.665,w:w*.6,h:h*.04,text:'John Ternus',size:w*.032,weight:800,color:D}),
+    tx({x:w*.09,y:h*.705,w:w*.7,h:h*.04,text:'Chief Executive, Apple — his first keynote',size:w*.026,weight:500,color:'#5A655F'}),
+    tx({x:w*.09,y:h*.92,w:w*.8,h:h*.03,text:'THE DAILY BRIEF · @dailybriefgh',size:w*.022,weight:700,color:'#8D9793',ls:1})
+  ]},
+  {n:'Speed Proof',r:[1080,1080],f:(w,h)=>[
+    sq({x:0,y:0,w:w,h:h,fill:F.s(D)}),
+    sq({x:w*.08,y:h*.08,w:w*.055,h:w*.055,radius:w*.014,fill:F.s(G)}),
+    tx({x:w*.08,y:h*.093,w:w*.055,h:w*.03,text:'z',font:'Unbounded',size:w*.032,weight:800,color:'#012a1b',align:'center'}),
+    tx({x:w*.15,y:h*.093,w:w*.4,h:h*.04,text:'zelvoo',font:'Unbounded',size:w*.03,weight:700,color:W}),
+    tx({x:w*.08,y:h*.24,w:w*.86,h:h*.34,text:'10 cards.\n9 minutes.\n0 designers.',font:'Archivo Black',size:w*.088,weight:400,color:G,lh:1.02}),
+    tx({x:w*.08,y:h*.63,w:w*.8,h:h*.1,text:'The keynote ended at 6pm GMT. We posted by 6:12. Some newsrooms were still choosing a font.',size:w*.028,weight:500,color:'#A9B6AF',lh:1.5}),
+    sq({x:w*.08,y:h*.85,w:w*.38,h:h*.075,radius:h*.038,fill:F.s(G)}),
+    tx({x:w*.08,y:h*.874,w:w*.38,h:h*.035,text:'See it work at zelvoo.app',size:w*.024,weight:800,color:'#012a1b',align:'center'})
   ]}
 ],
 'Tips & How-To':[
