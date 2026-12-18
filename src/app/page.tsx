@@ -30,7 +30,7 @@ const homepageJsonLd = {
       '@type': 'Organization',
       name: 'Zelvoo',
       url: 'https://www.zelvoo.app',
-      logo: 'https://www.zelvoo.app/favicon.ico',
+      logo: 'https://www.zelvoo.app/icon.svg',
       sameAs: [],
     },
     {
