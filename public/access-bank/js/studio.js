@@ -439,6 +439,7 @@ const myActions = () => [...myQueue(), ...myChanges()];
 
 /* ================= hosting config ================= */
 const CFG = Object.assign({ demo: true, cloud: false, aiProxy: false }, window.STUDIO_CONFIG || {});
+const AI_NAME = CFG.aiName || 'Gemini';
 const CLOUD = () => !!(CFG.cloud && window.StudioCloud);
 /* ================= sign in ================= */
 const login = h('div', { id:'zxLogin' });
@@ -1108,7 +1109,7 @@ Return ONLY a JSON array. Each item: {"date":"YYYY-MM-DD","time":"HH:MM","type":
     let arr;
     if (CFG.aiProxy) {
       const tok = CLOUD() ? await window.StudioCloud.token() : '';
-      const r = await fetch('/api/ai-plan', { method:'POST', headers:{ 'Content-Type':'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: JSON.stringify({ model: F.model, prompt }) });
+      const r = await fetch(CFG.aiPath || '/api/ai-plan', { method:'POST', headers:{ 'Content-Type':'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: JSON.stringify({ model: F.model, prompt }) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       arr = JSON.parse((await r.json()).text);
     } else {
@@ -1119,8 +1120,8 @@ Return ONLY a JSON array. Each item: {"date":"YYYY-MM-DD","time":"HH:MM","type":
     S.plan = S.plan.filter(p => !(p.t >= from && p.t <= to + DAY - 1 && p.by === 'brain' && p.status === 'Idea' && !p.edited));
     let n = 0; arr.forEach(x => { const t = new Date(`${x.date}T${x.time || '09:00'}`).getTime(); if (!isFinite(t)) return; const type = TYPES.includes(x.type) ? x.type : 'Animated post';
       S.plan.push({ id: uid(), t, type, channels: TYPE_CH[type].filter(c => F.channels.includes(c)), product: x.product || F.products[0], objective: x.objective || '', title: x.title || '', hook: x.hook || '', caption: x.caption || '', script: x.script || '', design: AX_DESIGNS.includes(x.design) ? x.design : prodInfo(x.product || '').d, status:'Idea', notes:'Gemini', by:'brain' }); n++; });
-    S.plan.sort((a, b) => a.t - b.t); log('AI Brain generated plan (Gemini)', `${fmtD(from)} to ${fmtD(to)} · ${n} items`); save(); return n;
-  } catch (e) { toast('Gemini did not answer (' + e.message + '). Used the built-in planner instead.'); return genRange(from, to); }
+    S.plan.sort((a, b) => a.t - b.t); log(`AI Brain generated plan (${AI_NAME})`, `${fmtD(from)} to ${fmtD(to)} · ${n} items`); save(); return n;
+  } catch (e) { toast(AI_NAME + ' did not answer (' + e.message + '). Used the built-in planner instead.'); return genRange(from, to); }
 }
 
 /* ---- use a brand asset inside Create ---- */
@@ -1251,10 +1252,10 @@ VIEWS.brain = v => {
     let key = ''; try { key = localStorage.getItem('abx_ai_key') || ''; } catch {}
     const k = h('input', { class:'zx-in', type:'password', value:key, placeholder:'Google AI Studio API key', style:{ maxWidth:'360px' } });
     const m = h('input', { class:'zx-in', value:F.model, style:{ maxWidth:'220px' } });
-    const eng = h('div', { class:'zx-seg' }, [['local','Built-in brand rules'],['gemini','Google Gemini']].map(([id, l]) => h('button', { type:'button', 'aria-pressed': F.engine === id ? 'true' : 'false', onclick: e => { F.engine = id; [...eng.children].forEach(b => b.setAttribute('aria-pressed', b === e.currentTarget)); } }, l)));
-    if (CFG.aiProxy) k.hidden = true;
-    v.append(card('AI engine', 'admins only', h('div', { class:'zx-row' }, eng, k, m, h('button', { type:'button', class:'zx-btn pri', onclick: () => { try { localStorage.setItem('abx_ai_key', k.value.trim()); } catch {} F.model = m.value.trim() || 'gemini-2.5-flash'; log('Changed AI engine', F.engine === 'gemini' ? 'Google Gemini · ' + F.model : 'Built-in brand rules'); save(); toast('AI engine saved.'); } }, 'Save')),
-      h('small', { style:{ color:'var(--zx-mut)' } }, 'Built-in rules work offline and only use Access Bank’s brand profile and products. Gemini writes fresher ideas from the same brief; the key stays in this browser. In the hosted workspace the key is held on the server.')));
+    const eng = h('div', { class:'zx-seg' }, [['local','Built-in brand rules'],['gemini', CFG.aiProxy ? AI_NAME : 'Google Gemini']].map(([id, l]) => h('button', { type:'button', 'aria-pressed': F.engine === id ? 'true' : 'false', onclick: e => { F.engine = id; [...eng.children].forEach(b => b.setAttribute('aria-pressed', b === e.currentTarget)); } }, l)));
+    if (CFG.aiProxy) { k.hidden = true; m.hidden = true; }
+    v.append(card('AI engine', 'admins only', h('div', { class:'zx-row' }, eng, k, m, h('button', { type:'button', class:'zx-btn pri', onclick: () => { try { localStorage.setItem('abx_ai_key', k.value.trim()); } catch {} F.model = m.value.trim() || 'gemini-2.5-flash'; log('Changed AI engine', F.engine === 'gemini' ? (CFG.aiProxy ? AI_NAME : 'Google Gemini · ' + F.model) : 'Built-in brand rules'); save(); toast('AI engine saved.'); } }, 'Save')),
+      h('small', { style:{ color:'var(--zx-mut)' } }, CFG.aiProxy ? `Built-in rules work offline and only use Access Bank’s brand profile and products. ${AI_NAME} writes fresher ideas from the same brief, the brand profile and the asset library. It runs on Zelvoo’s servers, so no key is needed.` : 'Built-in rules work offline and only use Access Bank’s brand profile and products. Gemini writes fresher ideas from the same brief; the key stays in this browser. In the hosted workspace the key is held on the server.')));
   }
 };
 async function runGen(scope) {
