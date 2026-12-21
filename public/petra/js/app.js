@@ -157,7 +157,7 @@ $('#d-back').addEventListener('click',()=>openDay(today()));
 function teamRows(d){
   const ids=[...new Set([...Object.keys(team),...Object.keys(sched)])];
   return ids.map(id=>{const s=team[id]?.days?.[d],du=isDuty(id,d);return{id,s,duty:du,shift:entryOf(id,d),st:statusOf(s,du,d),name:nm(id)}})
-    .filter(r=>r.duty||r.s).sort((a,b)=>(b.duty-a.duty)||a.name.localeCompare(b.name));
+    .filter(r=>r.duty||r.s||r.id in sched).sort((a,b)=>(b.duty-a.duty)||a.name.localeCompare(b.name));
 }
 function renderTeam(){
   if(!admin)return;
@@ -223,7 +223,7 @@ function renderWeek(){
     const r={id,name:nm(id),c:0,e:0,v:0,tc:null,te:null,tv:null,duty:0,sent:0,late:0,miss:0};
     for(const d of days){const s=team[id]?.days?.[d];r.c+=s?.c||0;r.e+=s?.e||0;r.v+=s?.v||0;if(s?.sent){r.sent++;if(s.late)r.late++}
       if(isDuty(id,d)){r.duty++;if(!s?.sent&&d<t)r.miss++;for(const[k,f]of[['call','tc'],['email','te'],['visit','tv']]){const x=tgt(id,k);if(x!=null)r[f]=(r[f]||0)+x}}}
-    r.all=r.c+r.e+r.v;return r}).filter(r=>r.all||r.duty||r.sent).sort((a,b)=>b.all-a.all||a.name.localeCompare(b.name));
+    r.all=r.c+r.e+r.v;return r}).filter(r=>r.all||r.duty||r.sent||r.id in sched).sort((a,b)=>b.all-a.all||a.name.localeCompare(b.name));
   if(!rows.length){$('#weektab').innerHTML='<div class="empty-state">Nothing recorded this week yet.</div>';return}
   const max=Math.max(1,...rows.map(r=>r.all)),T=rows.reduce((t,r)=>{for(const k of['c','e','v','all','duty','sent','miss'])t[k]+=r[k];return t},{c:0,e:0,v:0,all:0,duty:0,sent:0,miss:0});
   $('#weektab').innerHTML=`<table class="stack"><thead><tr><th>Name</th><th>Activities</th><th class="n">Calls</th><th class="n">Emails</th><th class="n">Visits</th><th class="n">Duty days</th><th class="n">Reports sent</th><th class="n">Missed</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><div class="wbar"><i style="width:${Math.round(r.all/max*100)}%"></i><b>${r.all}</b></div></td><td class="n">${vt(r.c,r.tc,days[6]<t)}</td><td class="n">${vt(r.e,r.te,days[6]<t)}</td><td class="n">${vt(r.v,r.tv,days[6]<t)}</td><td class="n">${r.duty}</td><td class="n">${r.sent}${r.late?` <span class="m">(${r.late} late)</span>`:''}</td><td class="n">${r.miss?`<span class="st miss">${r.miss}</span>`:'0'}</td></tr>`).join('')}
