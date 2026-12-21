@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <base href="/petra/">
 <meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Petra">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1D3764">
 <title>Petra daily activity tracker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -392,6 +399,11 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
   </div>
   <div class="wrap sect" id="s-signins" hidden>
     <div class="sechead"><div><h2>Sign-ins</h2><p class="sub" style="margin:0">When each person last signed in. While this page is open, you get an alert as soon as someone signs in.</p></div></div>
+    <div class="card" id="push-card" style="margin-top:12px">
+      <h3 style="margin-top:0">Alerts on your phone</h3>
+      <p class="sub" id="push-msg">Get a notification when someone signs in, sends their report, and a summary at 18:00.</p>
+      <div class="btns" style="justify-content:flex-start"><button class="primary" id="push-on" type="button">Turn on alerts on this device</button><button class="ghost" id="push-test" type="button" hidden>Send a test alert</button><button class="ghost" id="push-off" type="button" hidden>Turn off on this device</button></div>
+    </div>
     <p class="m" id="si-sum"></p>
     <div id="si-tab" style="margin-top:12px"></div>
   </div>

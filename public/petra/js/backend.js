@@ -213,8 +213,63 @@ async function enter(session) {
     return;
   }
   launch(cloudStore(sb, me), me, data, signOut, changePassword);
-  if (data.role === 'bdm') watchSignins(sb);
+  if (data.role === 'bdm') { watchSignins(sb); setupPush(sb).catch(e => { $('#push-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
   if (session.user.user_metadata?.must_set_password) changePassword(true);
+}
+
+/* Installable app: the service worker shows phone alerts (registered for everyone; only the BDM subscribes). */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/petra/sw.js', { scope: '/petra' }).catch(() => {});
+
+/* BDM only: phone alerts (Web Push). On iPhone this works once Petra is added to the Home Screen. */
+async function setupPush(sb) {
+  const msg = t => { $('#push-msg').textContent = t; };
+  const on = $('#push-on'), test = $('#push-test'), off = $('#push-off');
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (!supported || (ios && !standalone)) {
+    on.hidden = true;
+    msg(ios ? 'To get alerts on this iPhone: tap the Share button, choose “Add to Home Screen”, then open Petra from the new icon on your Home Screen and sign in. The “Turn on alerts” button appears there.'
+            : 'This browser can’t show alerts. Use Chrome, Edge or Safari, or the Petra app on your iPhone’s Home Screen.');
+    return;
+  }
+  const key = (() => { const b = atob(CFG.vapidPublic.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); })();
+  const reg = await navigator.serviceWorker.ready;
+  const show = sub => {
+    const live = !!sub && Notification.permission === 'granted';
+    on.hidden = live; test.hidden = !live; off.hidden = !live;
+    msg(live ? 'Alerts are on for this device. You’ll be notified when someone signs in, sends their report, and at 18:00 each day.'
+             : Notification.permission === 'denied' ? 'Alerts are blocked for Petra. Allow notifications for Petra in your phone’s Settings, then come back here.'
+             : 'Get a notification when someone signs in, sends their report, and a summary at 18:00.');
+  };
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && Notification.permission === 'granted') await sb.rpc('save_push', { p_sub: sub.toJSON() });
+  show(sub);
+  on.onclick = async () => {
+    on.disabled = true;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { show(null); return; }
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      const { error } = await sb.rpc('save_push', { p_sub: sub.toJSON() });
+      if (error) throw new Error(error.message);
+      show(sub);
+    } catch (e) { msg('Couldn’t turn on alerts: ' + e.message); } finally { on.disabled = false; }
+  };
+  test.onclick = async () => {
+    test.disabled = true;
+    try {
+      const { data } = await sb.auth.getSession();
+      const r = await fetch('/api/petra/push', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token }, body: '{}' });
+      const out = await r.json().catch(() => ({}));
+      msg(r.ok ? (out.sent ? `Test alert sent to ${out.sent} device${out.sent === 1 ? '' : 's'}. It should appear in a few seconds.` : 'No device has alerts on yet.') : (out.error || 'The test alert failed.'));
+    } catch (e) { msg('The test alert failed: ' + e.message); } finally { test.disabled = false; }
+  };
+  off.onclick = async () => {
+    const ep = sub?.endpoint; await sub?.unsubscribe().catch(() => {}); sub = null;
+    if (ep) await sb.rpc('remove_push', { p_endpoint: ep });
+    show(null);
+  };
 }
 
 /* BDM only: when each staff member last signed in, with an alert when someone signs in. */

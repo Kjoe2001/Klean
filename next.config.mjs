@@ -24,6 +24,8 @@ const nextConfig = {
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
       { key: 'Cache-Control', value: 'no-cache' },
+    ] }, { source: '/petra/sw.js', headers: [
+      { key: 'Service-Worker-Allowed', value: '/petra' },
     ] }, { source: '/petra/:path*', headers: [
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },

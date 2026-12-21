@@ -1,0 +1,16 @@
+{
+  "name": "Petra Daily Activity Tracker",
+  "short_name": "Petra",
+  "description": "Log calls, emails and site visits, send end-of-day reports, and get team alerts.",
+  "id": "/petra",
+  "start_url": "/petra",
+  "scope": "/petra",
+  "display": "standalone",
+  "background_color": "#1D3764",
+  "theme_color": "#1D3764",
+  "icons": [
+    { "src": "/petra/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/petra/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/petra/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
