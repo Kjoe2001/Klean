@@ -17,6 +17,7 @@ const nextConfig = {
       { source: '/access-bank', destination: '/access-bank/index.html' },
       { source: '/petra', destination: '/petra/index.html' },
       { source: '/petra/join', destination: '/petra/index.html' },
+      { source: '/petra/download', destination: '/petra/download/index.html' },
     ];
   },
   async headers() {
@@ -24,6 +25,13 @@ const nextConfig = {
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
       { key: 'Cache-Control', value: 'no-cache' },
+    ] }, { source: '/petra/download/Petra.apk', headers: [
+      { key: 'Content-Type', value: 'application/vnd.android.package-archive' },
+      { key: 'Content-Disposition', value: 'attachment; filename="Petra.apk"' },
+    ] }, { source: '/petra/download/Petra.mobileconfig', headers: [
+      { key: 'Content-Type', value: 'application/x-apple-aspen-config' },
+    ] }, { source: '/.well-known/assetlinks.json', headers: [
+      { key: 'Content-Type', value: 'application/json' },
     ] }, { source: '/petra/sw.js', headers: [
       { key: 'Service-Worker-Allowed', value: '/petra' },
     ] }, { source: '/petra/:path*', headers: [
