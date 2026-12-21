@@ -38,6 +38,9 @@ nav a[aria-current=page]{opacity:1;background:#ffffff14;box-shadow:inset 0 -3px 
 .stat{background:none;border:0;color:#fff;padding:0;text-align:left;min-height:0;font-weight:400;cursor:default}
 button.stat{cursor:pointer}
 .stat b{display:block;font:900 44px/1 Lato,sans-serif;color:var(--orange)}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:50;max-width:min(360px,calc(100vw - 32px))}
+.toast{background:var(--navy);color:#fff;border-left:4px solid var(--orange);border-radius:10px;padding:12px 40px 12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);position:relative;font-size:15px}
+.toast b{display:block}.toast button{position:absolute;top:6px;right:6px;background:none;border:0;color:#fff;font-size:20px;min-height:0;padding:4px 8px;cursor:pointer}
 .stat b small{font-size:.45em;font-weight:700;opacity:.8;margin-left:2px}.tnote{flex-basis:100%;margin:4px 0 0;font-size:13px;opacity:.8}
 td.n small{color:var(--mute);margin-left:1px}td.n .hit{color:var(--sent);font-weight:700}td.n .low{color:var(--miss);font-weight:700}
 .stat span{font-size:14px;opacity:.85}
@@ -357,7 +360,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     <p id="outline"></p>
   </div></div>
   <div class="wrap"><div class="jump scroll" aria-label="Sections">
-    <button data-jump="s-team">Team status</button><button data-jump="s-feed">All activity <span id="feed-n"></span></button><button data-jump="s-reports">Reports <span id="rep-n"></span></button><button data-jump="s-week">Week summary</button>
+    <button data-jump="s-team">Team status</button><button data-jump="s-feed">All activity <span id="feed-n"></span></button><button data-jump="s-reports">Reports <span id="rep-n"></span></button><button data-jump="s-week">Week summary</button><button data-jump="s-signins" id="j-signins" hidden>Sign-ins</button>
   </div></div>
   <div class="wrap tcols" id="s-team">
     <div>
@@ -387,7 +390,13 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     <div class="sechead"><div><h2 id="wk-h">Week summary</h2><p class="sub" style="margin:0">Totals for each person across the week that contains the selected day.</p></div></div>
     <div id="weektab" style="margin-top:12px"></div>
   </div>
+  <div class="wrap sect" id="s-signins" hidden>
+    <div class="sechead"><div><h2>Sign-ins</h2><p class="sub" style="margin:0">When each person last signed in. While this page is open, you get an alert as soon as someone signs in.</p></div></div>
+    <p class="m" id="si-sum"></p>
+    <div id="si-tab" style="margin-top:12px"></div>
+  </div>
 </section>
+<div id="toasts" aria-live="polite"></div>
 
 <!-- ROSTER -->
 <section id="v-roster" hidden>

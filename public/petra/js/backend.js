@@ -213,7 +213,40 @@ async function enter(session) {
     return;
   }
   launch(cloudStore(sb, me), me, data, signOut, changePassword);
+  if (data.role === 'bdm') watchSignins(sb);
   if (session.user.user_metadata?.must_set_password) changePassword(true);
+}
+
+/* BDM only: when each staff member last signed in, with an alert when someone signs in. */
+function watchSignins(sb) {
+  $('#s-signins').hidden = false; $('#j-signins').hidden = false;
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const hm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const isToday = d => d.toDateString() === new Date().toDateString();
+  const when = t => { if (!t) return 'Not yet'; const d = new Date(t); return (isToday(d) ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })) + ', ' + hm(d); };
+  let names = {}, seen = null;
+  const toast = (title, text) => {
+    const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+    t.innerHTML = `<b>${esc(title)}</b>${esc(text)}<button type="button" aria-label="Dismiss">×</button>`;
+    t.querySelector('button').onclick = () => t.remove();
+    $('#toasts').append(t); setTimeout(() => t.remove(), 15000);
+  };
+  async function tick() {
+    if (!Object.keys(names).length) { const { data } = await sb.from('members').select('email,name'); for (const m of data || []) names[m.email] = m.name; }
+    const { data, error } = await sb.rpc('team_signins'); if (error || !data) return;
+    const rows = data.map(r => ({ ...r, name: names[r.email] || r.email.split('@')[0], at: r.last_sign_in_at ? Date.parse(r.last_sign_in_at) : 0 }))
+      .sort((a, b) => b.at - a.at || a.name.localeCompare(b.name));
+    if (seen) for (const r of rows) if (r.at && r.at > (seen[r.email] || 0))
+      toast(`${r.name} signed in`, `at ${hm(new Date(r.at))}${r.password_set ? '' : ' (first sign-in: choosing their own password)'}`);
+    seen = Object.fromEntries(rows.map(r => [r.email, r.at]));
+    const today = rows.filter(r => r.at && isToday(new Date(r.at))).length, never = rows.filter(r => !r.at).length;
+    $('#si-sum').textContent = `${today} of ${rows.length} signed in today.` + (never ? ` ${never} ${never === 1 ? 'has' : 'have'} never signed in.` : '');
+    $('#si-tab').innerHTML = `<table class="stack"><thead><tr><th>Name</th><th>Last signed in</th><th>Own password</th></tr></thead><tbody>${rows.map(r =>
+      `<tr><td><b>${esc(r.name)}</b></td><td>${r.at && isToday(new Date(r.at)) ? `<span class="st sent">${esc(when(r.at))}</span>` : esc(when(r.at))}</td><td>${r.password_set ? 'Yes' : '<span class="m">Not yet</span>'}</td></tr>`).join('')}</tbody></table>`;
+  }
+  const run = () => tick().catch(() => {});
+  run(); setInterval(run, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') run(); });
 }
 
 let pwFirst = false;
