@@ -12,14 +12,22 @@ const nextConfig = {
     ],
   },
   async rewrites() {
-    // Access Bank Brand Studio: static app in public/access-bank
-    return [{ source: '/access-bank', destination: '/access-bank/index.html' }];
+    // Static client apps in public/access-bank and public/petra
+    return [
+      { source: '/access-bank', destination: '/access-bank/index.html' },
+      { source: '/petra', destination: '/petra/index.html' },
+    ];
   },
   async headers() {
     return [{ source: '/access-bank/:path*', headers: [
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
       { key: 'Cache-Control', value: 'no-cache' },
+    ] }, { source: '/petra/:path*', headers: [
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+      { key: 'Cache-Control', value: 'no-cache' },
+      { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" },
     ] }];
   },
   async redirects() {

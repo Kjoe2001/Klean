@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="/petra/">
+<meta name="robots" content="noindex, nofollow">
+<title>Petra daily activity tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--navy:#1D3764;--orange:#F89822;--deep:#F47920;--sky:#46C8F3;--miss:#D64545;
+--bg:light-dark(#fff,#0D1830);--ink:light-dark(#1F2A3C,#E9EEF6);--head:light-dark(#1D3764,#fff);--mute:light-dark(#5E6675,#A3AEC2);
+--line:light-dark(#DCE0E8,#2A3C62);--card:light-dark(#F5F7FA,#13213F);--field:light-dark(#fff,#0F1C37);--sent:light-dark(#1D3764,#46C8F3);--onsent:light-dark(#fff,#0B2340);
+--warn:light-dark(#FFF3E2,#3A2A10);--warnink:light-dark(#6B4200,#FFD7A0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lato,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.top{background:var(--navy);color:#fff;border-bottom:1px solid #ffffff1f}
+.top .wrap{display:flex;align-items:center;gap:8px 24px;flex-wrap:wrap;padding-block:10px}
+.top img{height:46px;width:auto;display:block}
+nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+nav a{white-space:nowrap;color:#fff;text-decoration:none;padding:10px 14px;border-radius:6px;font-weight:700;opacity:.78;min-height:44px;display:flex;align-items:center}
+nav a:hover{opacity:1}
+nav a[aria-current=page]{opacity:1;background:#ffffff14;box-shadow:inset 0 -3px var(--orange)}
+#who{font-size:14px;opacity:.85}
+.role{font-size:13px;font-weight:700;padding:4px 12px;border-radius:99px;background:var(--orange);color:#1A1A1A}
+.role.staff{background:var(--sky);color:#0B2340}
+.band{background:var(--navy);color:#fff;padding:28px 0 34px;position:relative;margin-bottom:6px}
+.band::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:linear-gradient(90deg,#1D3764 0 28.9%,#46C8F3 0 46.2%,#F47920 0 62%,#F89822 0 80.5%,#5E5E5E 0 91.5%,#BABABA 0)}
+.band h1{font:900 clamp(32px,5vw,48px)/1.05 Lato,sans-serif;margin:0}
+.band .lead{margin:6px 0 0;font-size:17px;opacity:.88}
+.bandrow{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.stats{display:flex;gap:12px 36px;flex-wrap:wrap;margin-top:22px}
+.stat{background:none;border:0;color:#fff;padding:0;text-align:left;min-height:0;font-weight:400;cursor:default}
+button.stat{cursor:pointer}
+.stat b{display:block;font:900 44px/1 Lato,sans-serif;color:var(--orange)}
+.stat span{font-size:14px;opacity:.85}
+.stat.txt b{font-size:24px;line-height:1.2;color:#fff;padding-top:14px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:99px;font-size:14px;font-weight:700;margin-top:12px}
+.pill.duty{background:var(--sky);color:#0B2340}
+.pill.off{background:#ffffff22;color:#fff}
+.notice{background:var(--warn);color:var(--warnink);padding:12px 16px;border-radius:8px;margin-top:20px;font-weight:700}
+.cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;padding-block:32px 16px;align-items:start}
+@media(max-width:920px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px}
+h2{font:900 22px/1.2 Lato,sans-serif;color:var(--head);margin:0 0 4px}
+h3{font:700 16px/1.3 Lato,sans-serif;color:var(--head);margin:0}
+.sub{color:var(--mute);font-size:14px;margin:0 0 16px}
+.m{color:var(--mute);font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:0;padding:0;margin:0}
+.seg legend{font-size:14px;font-weight:700;color:var(--head);margin-bottom:6px;padding:0}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0}
+.seg span{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border:2px solid var(--line);border-radius:8px;font-weight:700;cursor:pointer;background:var(--field);text-align:center;padding:4px}
+.seg input:checked+span{border-color:var(--orange);background:var(--navy);color:#fff}
+.seg input:focus-visible+span{outline:3px solid var(--sky);outline-offset:2px}
+.seg input:disabled+span{opacity:.5;cursor:not-allowed}
+label.f{display:block;font-size:14px;font-weight:700;color:var(--head);margin-top:14px}
+label.f small{font-weight:400;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);margin-top:5px}
+textarea{resize:vertical;min-height:88px;line-height:1.5}
+#r-summary{min-height:150px}
+:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:8px;border:0;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1px #ffffff30}
+.send{background:var(--orange);color:#1A1A1A;width:100%;font-size:18px;min-height:54px}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.band .ghost{border-color:#ffffff55;color:#fff}
+.formfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+#formmsg{color:var(--miss);font-size:14px;font-weight:700}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.acts{list-style:none;margin:20px 0 0;padding:0}
+.acts li{display:grid;grid-template-columns:50px 38px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+.acts li.empty{display:block;color:var(--mute)}
+.acts time{font-weight:900;color:var(--head);padding-top:8px}
+.acts p{margin:4px 0 0;white-space:pre-wrap}
+.acts b{display:block;padding-top:7px}
+.ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
+.ic.call{background:var(--navy);color:#fff;box-shadow:0 0 0 1px #ffffff30}
+.ic.email{background:var(--sky);color:#0B2340}
+.ic.visit{background:var(--orange);color:#1A1A1A}
+.x{min-height:44px;width:44px;padding:0;background:transparent;color:var(--mute);font-size:22px;font-weight:400}
+.x:hover{color:var(--miss)}
+.report{position:sticky;top:16px}
+@media(max-width:920px){.report{position:static}}
+.check{list-style:none;padding:0;margin:20px 0 14px}
+.check li{display:flex;gap:10px;align-items:center;padding:6px 0;color:var(--mute)}
+.check li.ok{color:var(--ink);font-weight:700}
+.dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center;flex:none;color:transparent}
+.dot svg{width:14px;height:14px;stroke-width:3}
+.check li.ok .dot{background:var(--sent);border-color:var(--sent);color:var(--onsent)}
+#saved{font-size:13px;color:var(--mute);margin:10px 0 0;min-height:20px}
+#saved.err{color:var(--miss);font-weight:700}
+.sentbox{background:var(--navy);color:#fff;border-radius:10px;padding:16px;display:flex;gap:12px;align-items:flex-start;margin-top:18px;box-shadow:inset 4px 0 var(--orange)}
+.private{font-size:13px;color:var(--mute);margin:12px 0 0}
+.histw{padding-block:8px 48px}
+.hist{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;margin-top:12px}
+.hist button{flex:none;width:64px;padding:8px 4px;background:var(--card);border:1px solid var(--line);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:400;font-size:13px}
+.hist button b{font-size:20px;color:var(--head)}
+.hist button.cur{border:2px solid var(--orange)}
+.bar{display:block;height:6px;width:100%;border-radius:3px;background:var(--line);margin-top:4px}
+.k-sent .bar,.dots .k-sent{background:var(--sent)}
+.k-prog .bar,.dots .k-prog{background:var(--orange)}
+.k-miss .bar,.dots .k-miss{background:var(--miss)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;background:var(--line)}
+.st{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap}
+.st.sent{background:var(--sent);color:var(--onsent)}
+.st.prog{background:var(--orange);color:#1A1A1A}
+.st.miss{background:var(--miss);color:#fff}
+.st.none{border:1px solid var(--line);color:var(--mute)}
+.st.off{color:var(--mute)}
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctrl input[type=date]{width:auto;margin:0;background:#ffffff14;color:#fff;border-color:#ffffff55;color-scheme:dark}
+.tcols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;padding-block:28px 48px;align-items:start}
+@media(max-width:1000px){.tcols{grid-template-columns:minmax(0,1fr)}}
+#outline{font-size:16px;margin:18px 0 0;padding:12px 16px;border-radius:8px;background:#ffffff14;box-shadow:inset 4px 0 var(--orange)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:700;padding:8px;border-bottom:2px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.n{font-weight:700;font-size:17px}
+tr.sel td{background:var(--card)}
+.nm{background:none;color:var(--head);padding:0;min-height:44px;text-align:left;font-size:16px;text-decoration:underline;text-decoration-color:var(--orange);text-underline-offset:4px}
+.dots{display:flex;gap:3px}
+.dots i{width:13px;height:13px;border-radius:3px;background:var(--line)}
+.dots i.cur{outline:2px solid var(--head);outline-offset:1px}
+.detail{position:sticky;top:16px}
+@media(max-width:1000px){.detail{position:static}}
+.rep h3{margin-top:16px;font-size:14px}
+.rep p{margin:4px 0 0;white-space:pre-wrap}
+.empty-state{padding:28px;border:2px dashed var(--line);border-radius:12px;color:var(--mute)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding-block:28px 12px}
+@media(max-width:1000px){.week{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.week{grid-template-columns:minmax(0,1fr)}}
+.dayc{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card);min-height:170px}
+.dayc.today{border:2px solid var(--orange)}
+.dayc.wkend{background:transparent}
+.dayc .note{font-size:14px;padding:6px 8px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-flex;align-items:center;gap:2px;background:var(--navy);color:#fff;border-radius:99px;padding:4px 4px 4px 12px;font-size:14px;font-weight:700;box-shadow:0 0 0 1px #ffffff30}
+.chip:not(:has(button)){padding-right:12px}
+.chip.me{background:var(--orange);color:#1A1A1A}
+.chip button{min-height:30px;width:30px;padding:0;background:transparent;color:inherit;font-size:18px;font-weight:400;border-radius:50%}
+.dayc .add{font-size:14px;padding:8px}
+.res{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.res button{text-align:left;background:var(--field);border:1px solid var(--line);color:var(--ink);font-weight:400;font-size:14px;min-height:40px;padding:0 10px}
+.mine{padding-bottom:48px}
+.addm{margin-top:18px;max-width:420px}.addm label{color:#fff}.addm input{background:#ffffff14;color:#fff;border-color:#ffffff55}.addm input::placeholder{color:#ffffffaa}
+.rt{min-width:880px}.rt th{white-space:nowrap}.rt th.today{color:var(--orange)}.rt td{padding:6px;vertical-align:top;border-bottom:1px solid var(--line)}
+.rt td:first-child{min-width:150px;padding-top:12px}.rt tr.cov td{font-weight:900;color:var(--head);text-align:center;border-bottom:0}.rt tr.cov td:first-child{text-align:left}
+.cell{width:100%;min-height:72px;padding:8px;text-align:left;font-weight:400;font-size:13px;line-height:1.35;background:transparent;border:1px dashed var(--line);color:var(--mute);display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.cell b{font-size:14px}.cell .tk{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:.9}
+.t-office{background:var(--navy);color:#fff;border:1px solid #ffffff30}.t-field{background:var(--orange);color:#1A1A1A;border:0}.t-remote{background:var(--sky);color:#0B2340;border:0}
+.t-leave{background:#5E5E5E;color:#fff;border:0}.t-off{border:1px solid var(--line);color:var(--ink)}
+.lnk{background:none;padding:0;min-height:32px;color:var(--mute);font-weight:400;font-size:13px;text-decoration:underline}
+.shift{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;font-size:14px;font-weight:700}.shift.t-none{border:1px dashed var(--line);color:var(--mute)}
+.tasks{margin:10px 0 0;white-space:pre-wrap}
+.seg5{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:600px){.seg5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.seg5 span{min-height:44px;font-size:14px}
+.chk{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px}.chk input{width:22px;height:22px;margin:0}
+#sdlg{max-width:560px}
+.viewas{display:flex;align-items:center;gap:8px;font-size:13px}.viewas select{width:auto;margin:0;padding:6px 10px;font-size:14px;background:#ffffff14;color:#fff;border-color:#ffffff55;min-height:36px}
+.viewas option{color:#1F2A3C;background:#fff}
+.preview{background:var(--orange);color:#1A1A1A;font-weight:700}.preview .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-block:8px}
+.preview button{background:#1A1A1A;color:#fff;min-height:38px}
+.jump{display:flex;gap:8px;padding-top:24px;white-space:nowrap}.jump button{flex:none;background:var(--card);border:1px solid var(--line);color:var(--head)}
+.sect{padding-block:12px 40px;border-top:1px solid var(--line)}
+.sechead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding-top:28px}
+.filters{display:flex;gap:8px;flex-wrap:wrap}.filters select{width:auto;margin:0}
+.who{display:inline-block;font-size:13px;font-weight:700;background:var(--card);border:1px solid var(--line);color:var(--head);border-radius:99px;padding:1px 10px;margin-top:6px}
+.who+b{padding-top:2px}
+.repgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:16px;margin-top:8px}
+.repc{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--card);box-shadow:inset 0 4px var(--sent)}
+.repc.draft{box-shadow:inset 0 4px var(--orange)}
+.repc header{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.repc h4{font-size:13px;color:var(--mute);margin:14px 0 2px}.repc p{margin:0;white-space:pre-wrap}
+.wbar{display:flex;align-items:center;gap:8px}.wbar i{display:block;height:10px;border-radius:5px;background:var(--orange);min-width:2px}
+tr.tot td{font-weight:900;border-top:2px solid var(--line)}
+dialog{border:0;border-radius:14px;padding:26px;max-width:440px;width:calc(100% - 32px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0D1830aa}
+.btns{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+.btns button{flex:1}
+footer{border-top:1px solid var(--line);padding:18px 0;color:var(--mute);font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.row2{grid-template-columns:minmax(0,1fr)}.stat b{font-size:36px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+#signin{min-height:100vh;background:var(--navy);display:grid;place-items:center;padding:32px 16px;position:relative}
+#signin::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,#1D3764 0 28.9%,#46C8F3 0 46.2%,#F47920 0 62%,#F89822 0 80.5%,#5E5E5E 0 91.5%,#BABABA 0)}
+.sbox{width:100%;max-width:440px;color:#fff}.sbox img{height:64px;display:block;margin-bottom:28px}
+.sbox h1{font:900 clamp(32px,6vw,44px)/1.05 Lato,sans-serif;margin:0}.sbox .lead{opacity:.88;margin:8px 0 24px}
+.sbox .card{color:var(--ink);background:var(--bg);margin-top:16px}.sbox .send{margin-top:18px}
+#si-msg,#pw-msg{color:var(--miss);font-weight:700;font-size:14px;margin:10px 0 0;min-height:1px}
+.demo-list{display:grid;gap:8px}.demo-list button{text-align:left;background:var(--card);border:1px solid var(--line);color:var(--ink);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.demo-list small{color:var(--mute);font-weight:400}
+body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!important}
+.acct{min-height:36px;padding:0 12px;font-size:14px}.top .ghost{color:#fff;border-color:#ffffff55}
+</style>
+<script src="js/table-labels.js"></script>
+</head>
+<body class="out">
+<section id="signin" hidden>
+  <div class="sbox">
+    <img src="logo-white.png" alt="Petra Trust — achieve more">
+    <h1>Daily activity tracker</h1>
+    <p class="lead">Log your calls, emails and site visits, and send your end-of-day report.</p>
+    <form id="si-form" class="card" novalidate>
+      <label class="f">Username or work email<input type="text" id="si-email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label class="f">Password<input type="password" id="si-pass" autocomplete="current-password" required></label>
+      <p id="si-msg" role="alert"></p>
+      <button class="send" id="si-go">Sign in</button>
+      <p class="m">Forgotten your password? Ask your BDM to reset it.</p>
+    </form>
+    <div id="si-demo" class="card" hidden>
+      <h2>Demo mode</h2>
+      <p class="sub">Data stays in this browser. Sign in as:</p>
+      <div class="demo-list" id="si-people"></div>
+    </div>
+  </div>
+</section>
+<header class="top"><div class="wrap">
+  <img src="logo-white.png" alt="Petra Trust — achieve more">
+  <nav aria-label="Views">
+    <a href="#day" id="nav-day">My day</a>
+    <a href="#team" id="nav-team" hidden>Team monitor</a>
+    <a href="#roster" id="nav-roster">My schedule</a>
+  </nav>
+  <label class="viewas" id="viewas-w" hidden><span>View as</span><select id="viewas" data-nohot aria-label="Switch between the BDM dashboard and a staff member’s view"><option value="">BDM dashboard</option></select></label>
+  <span class="role" id="role" hidden></span>
+  <span id="who"></span>
+  <button class="ghost acct" id="acct-pw" hidden>Change password</button>
+  <button class="ghost acct" id="acct-out" hidden>Sign out</button>
+</div></header>
+<div class="preview" id="preview" hidden><div class="wrap"><span>Previewing <span id="pv-name"></span>’s staff view. Read-only: nothing here can be changed.</span><button id="pv-exit">Back to BDM dashboard</button></div></div>
+
+<main>
+<!-- MY DAY -->
+<section id="v-day">
+  <div class="band"><div class="wrap">
+    <div class="bandrow">
+      <div>
+        <h1 id="d-title">Today</h1>
+        <p class="lead" id="d-date"></p>
+        <span class="pill off" id="d-duty" hidden></span>
+        <p class="lead" id="d-tasks" hidden></p>
+      </div>
+      <button class="ghost" id="d-back" hidden>Back to today</button>
+    </div>
+    <div class="stats">
+      <button class="stat" data-pick="call"><b id="n-call">0</b><span>Calls</span></button>
+      <button class="stat" data-pick="email"><b id="n-email">0</b><span>Emails</span></button>
+      <button class="stat" data-pick="visit"><b id="n-visit">0</b><span>Site visits</span></button>
+      <div class="stat txt"><b id="n-status">Not started</b><span>End-of-day report</span></div>
+    </div>
+    <div class="notice" id="note" hidden></div>
+  </div></div>
+
+  <div class="wrap cols">
+    <div class="card">
+      <h2>Log an activity</h2>
+      <p class="sub">Add each call, email and site visit as it happens.</p>
+      <form id="logform" novalidate>
+        <fieldset class="seg">
+          <legend>Type</legend>
+          <label><input type="radio" name="atype" id="at-call" value="call" checked><span><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Call</span></label>
+          <label><input type="radio" name="atype" id="at-email" value="email"><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email</span></label>
+          <label><input type="radio" name="atype" id="at-visit" value="visit"><span><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Site visit</span></label>
+        </fieldset>
+        <div class="row2">
+          <label class="f">Time<input type="time" id="a-time"></label>
+          <label class="f"><span id="who-l">Who did you call?</span><input id="a-who" placeholder="Client, company or contact name" autocomplete="off"></label>
+        </div>
+        <label class="f" id="f-where" hidden>Location of visit<input id="a-where" placeholder="Site, office or address" autocomplete="off"></label>
+        <label class="f">Purpose
+          <select id="a-purpose">
+            <option>New business / prospecting</option>
+            <option>Client servicing</option>
+            <option>Follow-up</option>
+            <option>Contributions &amp; collections</option>
+            <option>Benefits &amp; claims</option>
+            <option>Scheme onboarding</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label class="f">Outcome / notes <small>(optional)</small><textarea id="a-outcome" placeholder="What happened, and what is the next step?"></textarea></label>
+        <div class="formfoot"><span id="formmsg" role="status"></span><button class="primary" id="a-add">Add to today’s log</button></div>
+      </form>
+      <ul class="acts" id="acts"></ul>
+    </div>
+
+    <aside class="card report" aria-labelledby="rep-h">
+      <h2 id="rep-h">End-of-day report</h2>
+      <p class="sub">Write it before you leave, then send. Drafts save as you type.</p>
+      <label class="f">Summary of the day<textarea id="r-summary" data-nohot placeholder="What did you work on, who did you see, and how did it go?"></textarea></label>
+      <label class="f">Key outcomes &amp; leads <small>(optional)</small><textarea id="r-outcomes" data-nohot placeholder="Prospects, commitments, issues resolved"></textarea></label>
+      <label class="f">Plan for tomorrow <small>(optional)</small><textarea id="r-next" data-nohot placeholder="Follow-ups and appointments"></textarea></label>
+      <div id="gate">
+        <ul class="check">
+          <li id="ck-acts"><span class="dot"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span><span id="ck-acts-t">Log at least one activity</span></li>
+          <li id="ck-rep"><span class="dot"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span><span id="ck-rep-t">Write your summary</span></li>
+        </ul>
+        <button class="send" id="send" disabled>Send report</button>
+      </div>
+      <div class="sentbox" id="sentbox" hidden><svg viewBox="0 0 24 24" style="width:24px;height:24px;color:var(--orange)"><path d="m5 12 5 5 9-10"/></svg><span id="sent-t"></span></div>
+      <p id="saved" role="status"></p>
+      <p class="private">Your log and report are seen only by you and your BDM.</p>
+    </aside>
+  </div>
+
+  <div class="wrap histw">
+    <h2>Last 14 days</h2>
+    <p class="sub">Pick a day to view it, or to finish a report you missed. Reports sent after the day are marked late.</p>
+    <div class="hist" id="hist"></div>
+    <div class="legend"><span><i style="background:var(--sent)"></i>Sent</span><span><i style="background:var(--orange)"></i>In progress</span><span><i style="background:var(--miss)"></i>Missed (on duty)</span><span><i></i>Nothing logged</span></div>
+  </div>
+</section>
+
+<!-- TEAM MONITOR -->
+<section id="v-team" hidden>
+  <div class="band"><div class="wrap">
+    <div class="bandrow">
+      <div><h1 id="t-title">Today</h1><p class="lead" id="t-sub"></p></div>
+      <div class="ctrl">
+        <button class="ghost" id="t-prev" aria-label="Previous day">‹</button>
+        <input type="date" id="t-date" data-nohot aria-label="Day to monitor">
+        <button class="ghost" id="t-next" aria-label="Next day">›</button>
+        <button class="ghost" id="t-today">Today</button>
+        <button class="ghost" id="t-copy">Copy summary</button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="k-sent">0/0</b><span>Reports sent (on duty)</span></div>
+      <div class="stat"><b id="k-call">0</b><span>Calls</span></div>
+      <div class="stat"><b id="k-email">0</b><span>Emails</span></div>
+      <div class="stat"><b id="k-visit">0</b><span>Site visits</span></div>
+    </div>
+    <p id="outline"></p>
+  </div></div>
+  <div class="wrap"><div class="jump scroll" aria-label="Sections">
+    <button data-jump="s-team">Team status</button><button data-jump="s-feed">All activity <span id="feed-n"></span></button><button data-jump="s-reports">Reports <span id="rep-n"></span></button><button data-jump="s-week">Week summary</button>
+  </div></div>
+  <div class="wrap tcols" id="s-team">
+    <div>
+      <h2>Team status</h2>
+      <p class="sub">Staff on duty first. The squares show the last 7 days, ending on the selected day.</p>
+      <div id="t-wrap"></div>
+      <div class="legend"><span><i style="background:var(--sent)"></i>Sent</span><span><i style="background:var(--orange)"></i>In progress</span><span><i style="background:var(--miss)"></i>Missed (on duty)</span><span><i></i>Off duty / nothing logged</span></div>
+    </div>
+    <aside class="card detail" id="detail"><h2>Daily log</h2><p class="sub">Pick a name to read everything they recorded on this day.</p></aside>
+  </div>
+  <div class="wrap sect" id="s-feed">
+    <div class="sechead">
+      <div><h2>All activity</h2><p class="sub" style="margin:0">Every call, email and site visit the team logged on this day, newest first. It updates as staff log.</p></div>
+      <div class="filters">
+        <select id="f-type" data-nohot aria-label="Filter by activity type"><option value="">All types</option><option value="call">Calls</option><option value="email">Emails</option><option value="visit">Site visits</option></select>
+        <select id="f-person" data-nohot aria-label="Filter by person"><option value="">Everyone</option></select>
+      </div>
+    </div>
+    <ul class="acts" id="feed"></ul>
+  </div>
+  <div class="wrap sect" id="s-reports">
+    <div class="sechead"><div><h2>End-of-day reports</h2><p class="sub" style="margin:0">Sent reports first. Drafts appear as staff write them, marked in orange.</p></div></div>
+    <p class="m" id="rep-missing"></p>
+    <div class="repgrid" id="reports"></div>
+  </div>
+  <div class="wrap sect" id="s-week">
+    <div class="sechead"><div><h2 id="wk-h">Week summary</h2><p class="sub" style="margin:0">Totals for each person across the week that contains the selected day.</p></div></div>
+    <div id="weektab" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- ROSTER -->
+<section id="v-roster" hidden>
+  <div class="band"><div class="wrap">
+    <div class="bandrow">
+      <div><h1 id="w-h1">My schedule</h1><p class="lead" id="w-title"></p></div>
+      <div class="ctrl">
+        <button class="ghost" id="w-prev" aria-label="Previous week">‹</button>
+        <button class="ghost" id="w-today">This week</button>
+        <button class="ghost" id="w-next" aria-label="Next week">›</button>
+        <button class="ghost" id="w-copy" hidden>Copy last week</button>
+      </div>
+    </div>
+    <p class="lead" id="w-help">Your shifts and assignments, set by your manager. Only you and your manager can see them.</p>
+    <div class="addm" id="w-addm" hidden>
+      <label class="f">Add a team member to the roster<input id="m-search" data-nohot placeholder="Search by name" autocomplete="off"></label>
+      <div class="res" id="m-res"></div>
+    </div>
+  </div></div>
+  <div class="wrap mine" id="w-body"></div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>Petra Trust · Daily activity tracker</span><span>achieve more</span></div></footer>
+
+<dialog id="sdlg">
+  <form method="dialog">
+    <h2 id="s-h">Shift</h2>
+    <p class="sub" id="s-sub"></p>
+    <fieldset class="seg seg5">
+      <legend>Shift</legend>
+      <label><input type="radio" name="stype" value="office" data-nohot checked><span>Office</span></label>
+      <label><input type="radio" name="stype" value="field" data-nohot><span>Field</span></label>
+      <label><input type="radio" name="stype" value="remote" data-nohot><span>Remote</span></label>
+      <label><input type="radio" name="stype" value="off" data-nohot><span>Off</span></label>
+      <label><input type="radio" name="stype" value="leave" data-nohot><span>Leave</span></label>
+    </fieldset>
+    <div class="row2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <label class="f">Start<input type="time" id="s-start" data-nohot></label>
+      <label class="f">End<input type="time" id="s-end" data-nohot></label>
+    </div>
+    <label class="f">Assignments &amp; targets <small>(seen only by this person and you)</small><textarea id="s-tasks" data-nohot placeholder="e.g. Visit two scheme employers in Tema; 10 follow-up calls"></textarea></label>
+    <label class="chk"><input type="checkbox" id="s-rep" data-nohot>Apply to Monday–Friday of this week</label>
+    <div class="btns"><button class="ghost" value="clear">Clear day</button><button class="ghost" value="cancel">Cancel</button><button class="primary" value="save">Save shift</button></div>
+  </form>
+</dialog>
+<dialog id="cdlg">
+  <form method="dialog">
+    <h2>Remove from roster?</h2>
+    <p id="c-txt"></p>
+    <div class="btns"><button class="ghost" value="cancel">Cancel</button><button class="primary" value="ok" style="background:var(--miss)">Remove</button></div>
+  </form>
+</dialog>
+<dialog id="pwdlg">
+  <form method="dialog" id="pw-form">
+    <h2>Change password</h2>
+    <label class="f">New password <small>(at least 8 characters)</small><input type="password" id="pw-new" autocomplete="new-password" minlength="8"></label>
+    <label class="f">Type it again<input type="password" id="pw-again" autocomplete="new-password" minlength="8"></label>
+    <p id="pw-msg" role="alert"></p>
+    <div class="btns"><button class="ghost" value="cancel" formnovalidate>Cancel</button><button class="primary" value="save" id="pw-save">Save password</button></div>
+  </form>
+</dialog>
+<dialog id="dlg">
+  <form method="dialog">
+    <h2>Send this report?</h2>
+    <p>Once sent, your activities and report for <b id="dlg-day"></b> are locked and go to your manager.</p>
+    <div class="btns"><button class="ghost" value="cancel">Keep editing</button><button class="send" value="ok" id="dlg-ok">Send report</button></div>
+  </form>
+</dialog>
+
+
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/backend.js"></script>
+</body>
+</html>

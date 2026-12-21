@@ -1,0 +1,247 @@
+/* Petra Daily Activity Tracker: sign-in and data layer.
+   Cloud mode (Supabase settings present): email + password sign-in through Supabase Auth,
+   data in the petra_tracker schema, protected by Row Level Security (see supabase/schema.sql).
+   Demo mode (no settings): "sign in as" buttons, data kept in this browser only.
+   Either way it gives js/app.js the small document API it was written for
+   (window.claude.use('db') and use('user')), then loads app.js. */
+(() => {
+'use strict';
+const CFG = window.PETRA_CONFIG || { demo: true, cloud: false };
+const $ = s => document.querySelector(s);
+const BACK_DAYS = 120;              // how far back history and rosters are read
+const POLL_MS = 20000;              // how often open screens refresh from the server
+const pad = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const since = () => { const d = new Date(); d.setDate(d.getDate() - BACK_DAYS); return iso(d); };
+const fatal = t => { const m = $('#si-msg'); if (m) m.textContent = t; else alert(t); };
+
+/* ---------------- Storage back ends: the same small interface for cloud and demo ----------------
+   members()                     -> [{email,name,role,status}] the signed-in person may see
+   logs(email|null)              -> day_logs rows since BACK_DAYS (all visible rows when null)
+   day(email, day)               -> one day_logs row or null
+   putDay(row)                   -> insert or update one day_logs row
+   shifts(email|null)            -> shifts rows since BACK_DAYS
+   putShifts(rows), delShifts(email, days|null)                                                    */
+
+function cloudStore(sb, me) {
+  const chk = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  return {
+    async members() { return chk(await sb.from('members').select('email,name,role,status')); },
+    async logs(email) { let q = sb.from('day_logs').select('user_email,day,acts,summary,outcomes,next_steps,sent_at,late').gte('day', since()); if (email) q = q.eq('user_email', email); return chk(await q); },
+    async day(email, day) { return chk(await sb.from('day_logs').select('*').eq('user_email', email).eq('day', day).maybeSingle()); },
+    async putDay(row) { chk(await sb.from('day_logs').upsert(row, { onConflict: 'user_email,day' })); },
+    async shifts(email) { let q = sb.from('shifts').select('user_email,day,type,start_time,end_time,tasks').gte('day', since()); if (email) q = q.eq('user_email', email); return chk(await q); },
+    async putShifts(rows) { if (rows.length) chk(await sb.from('shifts').upsert(rows, { onConflict: 'user_email,day' })); },
+    async delShifts(email, days) { let q = sb.from('shifts').delete().eq('user_email', email); if (days) q = q.in('day', days); chk(await q); }
+  };
+}
+
+const DEMO_KEY = 'petra_demo_v1';
+const DEMO_PEOPLE = [
+  { email: 'bdm@demo.petra', name: 'Demo BDM', role: 'bdm', status: 'Active' },
+  { email: 'ama@demo.petra', name: 'Ama Mensah', role: 'staff', status: 'Active' },
+  { email: 'kofi@demo.petra', name: 'Kofi Boateng', role: 'staff', status: 'Active' },
+  { email: 'esi@demo.petra', name: 'Esi Owusu', role: 'staff', status: 'Active' }
+];
+function demoStore(me) {
+  const read = () => { try { return JSON.parse(localStorage.getItem(DEMO_KEY)) || { logs: {}, shifts: {} }; } catch { return { logs: {}, shifts: {} }; } };
+  const write = s => { try { localStorage.setItem(DEMO_KEY, JSON.stringify(s)); } catch {} };
+  const role = DEMO_PEOPLE.find(p => p.email === me)?.role;
+  const can = email => role === 'bdm' || email === me;
+  const rows = (tbl, email) => { const s = read()[tbl], out = []; for (const e in s) if ((!email || e === email) && can(e)) for (const d in s[e]) if (d >= since()) out.push(s[e][d]); return out; };
+  return {
+    async members() { return DEMO_PEOPLE.filter(p => can(p.email)); },
+    async logs(email) { return rows('logs', email); },
+    async day(email, day) { return can(email) ? read().logs[email]?.[day] || null : null; },
+    async putDay(row) {   // the same rules the database enforces (see supabase/schema.sql)
+      if (row.user_email !== me || role !== 'staff') throw new Error('Not allowed.');
+      const s = read(), old = s.logs[me]?.[row.day];
+      if (old?.sent_at) throw new Error('This report was already sent and is locked.');
+      const r = { ...row, updated_at: new Date().toISOString() };
+      if (r.sent_at) {
+        if (!r.acts?.length) throw new Error('Log at least one activity before sending.');
+        if ((r.summary || '').trim().length < 60) throw new Error('Write a summary of at least 60 characters before sending.');
+        r.sent_at = new Date().toISOString(); r.late = r.day < iso(new Date());
+      } else r.late = false;
+      (s.logs[me] ||= {})[row.day] = r; write(s);
+    },
+    async shifts(email) { return rows('shifts', email); },
+    async putShifts(list) { if (role !== 'bdm') throw new Error('Not allowed.'); const s = read(); for (const r of list) (s.shifts[r.user_email] ||= {})[r.day] = r; write(s); },
+    async delShifts(email, days) { if (role !== 'bdm') throw new Error('Not allowed.'); const s = read(); if (!days) delete s.shifts[email]; else for (const d of days) delete s.shifts[email]?.[d]; write(s); }
+  };
+}
+
+/* ---------------- The document API app.js uses, mapped onto the tables ----------------
+   logs                    collection: one doc per person, {days:{date:{c,e,v,len,sent,late}}}
+   logs/<email>            that person's summary doc
+   logs/<email>/days/<d>   one day: {acts,summary,outcomes,next,sentAt,late}
+   sched                   collection: one doc per staff member, {days:{date:{type,start,end,tasks}}}
+   sched/<email>           that person's roster                                                   */
+function makeDb(store, me, refreshAll) {
+  const summary = r => {
+    const c = { call: 0, email: 0, visit: 0 };
+    for (const a of Array.isArray(r.acts) ? r.acts : []) if (a && a.type in c) c[a.type]++;
+    return { c: c.call, e: c.email, v: c.visit, len: (r.summary || '').trim().length, sent: r.sent_at ? Date.parse(r.sent_at) : 0, late: !!r.late };
+  };
+  const dayDoc = r => r ? { acts: Array.isArray(r.acts) ? r.acts : [], summary: r.summary || '', outcomes: r.outcomes || '', next: r.next_steps || '', sentAt: r.sent_at ? Date.parse(r.sent_at) : 0, late: !!r.late } : null;
+  const shiftEntry = r => ({ type: r.type, start: r.start_time || '', end: r.end_time || '', tasks: r.tasks || '' });
+  const group = (rows, fn) => { const o = {}; for (const r of rows) (o[r.user_email] ||= {})[String(r.day).slice(0, 10)] = fn(r); return o; };
+  const docSnap = (id, data) => ({ id, exists: !!data, data: () => data || undefined, metadata: { fromCache: false, hasPendingWrites: false } });
+  const qSnap = docs => ({ docs, size: docs.length, empty: !docs.length, docChanges: () => [], metadata: { fromCache: false, hasPendingWrites: false } });
+
+  const parse = path => path.split('/');
+  const fetchers = {
+    async logsCollection() { const g = group(await store.logs(null), summary); return qSnap(Object.keys(g).map(e => docSnap(e, { days: g[e] }))); },
+    async logsDoc(email) { const g = group(await store.logs(email), summary); return docSnap(email, g[email] ? { days: g[email] } : null); },
+    async day(email, d) { return docSnap(d, dayDoc(await store.day(email, d))); },
+    async schedCollection() {
+      const [people, rows] = await Promise.all([store.members(), store.shifts(null)]), g = group(rows, shiftEntry);
+      return qSnap(people.filter(p => p.role === 'staff' && p.status === 'Active').map(p => docSnap(p.email, { days: g[p.email] || {} })));
+    },
+    async schedDoc(email) { const g = group(await store.shifts(email), shiftEntry); return docSnap(email, { days: g[email] || {} }); }
+  };
+  const resolve = (segs, isDoc) => {
+    if (segs[0] === 'logs') {
+      if (!isDoc) return segs.length === 1 ? () => fetchers.logsCollection() : null;
+      if (segs.length === 2) return () => fetchers.logsDoc(segs[1]);
+      if (segs.length === 4 && segs[2] === 'days') return () => fetchers.day(segs[1], segs[3]);
+    }
+    if (segs[0] === 'sched') {
+      if (!isDoc && segs.length === 1) return () => fetchers.schedCollection();
+      if (isDoc && segs.length === 2) return () => fetchers.schedDoc(segs[1]);
+    }
+    return null;
+  };
+
+  const listeners = new Set();
+  const run = async l => { try { const s = await l.fetch(); const key = JSON.stringify(s.docs ? s.docs.map(d => [d.id, d.data()]) : [s.exists, s.data()]); if (key !== l.last) { l.last = key; l.next(s); } } catch (e) { console.error(e); if (!l.failed) { l.failed = true; l.error?.({ code: 'unavailable', message: e.message }); } } };
+  refreshAll.fn = () => listeners.forEach(run);
+  const listen = (fetch, next, error) => { const l = { fetch, next, error, last: null }; listeners.add(l); run(l); return () => listeners.delete(l); };
+  const changed = () => setTimeout(refreshAll.fn, 250);
+
+  const docRef = path => {
+    const segs = parse(path), fetch = resolve(segs, true);
+    if (!fetch) throw new TypeError('Unknown document path: ' + path);
+    const isDay = segs[0] === 'logs' && segs.length === 4, isLogDoc = segs[0] === 'logs' && segs.length === 2, isSched = segs[0] === 'sched';
+    const writeDay = async b => {
+      await store.putDay({ user_email: segs[1], day: segs[3], acts: Array.isArray(b.acts) ? b.acts : [], summary: b.summary || '', outcomes: b.outcomes || '', next_steps: b.next || '', sent_at: b.sentAt ? new Date(b.sentAt).toISOString() : null });
+      changed();
+    };
+    const writeShifts = async days => {
+      const put = [], del = [];
+      for (const d in days) days[d] ? put.push({ user_email: segs[1], day: d, type: days[d].type, start_time: days[d].start || '', end_time: days[d].end || '', tasks: days[d].tasks || '' }) : del.push(d);
+      await store.putShifts(put); if (del.length) await store.delShifts(segs[1], del); changed();
+    };
+    return {
+      id: segs[segs.length - 1], path,
+      get: fetch,
+      onSnapshot: (next, error) => listen(fetch, next, error),
+      async set(data) { if (isDay) return writeDay(data); if (isSched) return writeShifts(data.days || {}); if (isLogDoc) return; throw new Error('Read-only path'); },
+      async update(data) { if (isDay) return writeDay({ ...dayDoc(await store.day(segs[1], segs[3])), ...data }); if (isSched) return writeShifts(data.days || {}); if (isLogDoc) return; throw new Error('Read-only path'); },
+      async delete() { if (isSched) { await store.delShifts(segs[1], null); changed(); return; } throw new Error('Records cannot be deleted'); },
+      collection: c => colRef(path + '/' + c)
+    };
+  };
+  const colRef = path => {
+    const fetch = resolve(parse(path), false);
+    return { path, doc: id => docRef(path + '/' + id), get: () => fetch(), onSnapshot: (next, error) => fetch ? listen(fetch, next, error) : () => {} };
+  };
+  return Object.freeze({ doc: docRef, collection: colRef });
+}
+
+function makeUser(store, me, profile) {
+  let cache = null;
+  const people = async () => (cache ||= await store.members().catch(() => []));
+  return Object.freeze({
+    id: async () => me,
+    me: async () => ({ id: me, name: profile.name }),
+    isOwner: async () => profile.role === 'bdm',
+    canEdit: async () => profile.role === 'bdm',
+    can: async () => true,
+    profiles: async ids => { const all = await people(); return Object.fromEntries(ids.map(i => [i, all.find(p => p.email === i) ? { id: i, name: all.find(p => p.email === i).name } : { id: i, name: '' }])); },
+    search: async q => (await people()).filter(p => p.role === 'staff' && p.name.toLowerCase().includes(String(q).toLowerCase())).map(p => ({ id: p.email, name: p.name }))
+  });
+}
+
+/* ---------------- Start the app once someone is signed in ---------------- */
+function launch(store, me, profile, signOut, changePassword) {
+  const refresh = {};
+  const db = makeDb(store, me, refresh), user = makeUser(store, me, profile);
+  window.claude = Object.freeze({ use: async name => name === 'db' ? db : name === 'user' ? user : null });
+  setInterval(() => refresh.fn?.(), POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh.fn?.(); });
+  window.addEventListener('focus', () => refresh.fn?.());
+  $('#signin').hidden = true; document.body.classList.remove('out');
+  const out = $('#acct-out'); out.hidden = false; out.onclick = signOut;
+  if (changePassword) { const b = $('#acct-pw'); b.hidden = false; b.onclick = changePassword; }
+  const s = document.createElement('script'); s.src = 'js/app.js'; s.onerror = () => fatal('Could not load js/app.js.'); document.body.append(s);
+}
+
+function showSignin() { document.body.classList.add('out'); $('#signin').hidden = false; }
+
+/* Demo mode */
+if (!CFG.cloud) {
+  showSignin();
+  $('#si-form').hidden = true; $('#si-demo').hidden = false;
+  $('#si-people').innerHTML = '';
+  for (const p of DEMO_PEOPLE) {
+    const b = document.createElement('button'); b.type = 'button';
+    const n = document.createElement('span'); n.textContent = p.name;
+    const r = document.createElement('small'); r.textContent = p.role === 'bdm' ? 'Business Development Manager' : 'Staff';
+    b.append(n, r);
+    b.onclick = () => { try { sessionStorage.setItem('petra_demo_me', p.email); } catch {} launch(demoStore(p.email), p.email, p, () => { try { sessionStorage.removeItem('petra_demo_me'); } catch {} location.reload(); }); };
+    $('#si-people').append(b);
+  }
+  let saved = null; try { saved = sessionStorage.getItem('petra_demo_me'); } catch {}
+  const p = DEMO_PEOPLE.find(x => x.email === saved);
+  if (p) launch(demoStore(p.email), p.email, p, () => { try { sessionStorage.removeItem('petra_demo_me'); } catch {} location.reload(); });
+  return;
+}
+
+/* Cloud mode */
+if (!window.supabase || !CFG.supabaseUrl || !CFG.supabaseAnonKey) { showSignin(); fatal('Cloud mode is on, but the Supabase settings or library are missing. See START-HERE.md.'); return; }
+const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { db: { schema: CFG.dbSchema || 'petra_tracker' }, auth: { persistSession: true, autoRefreshToken: true, storageKey: 'petra-tracker-auth' } });
+const signOut = async () => { await sb.auth.signOut(); location.reload(); };
+
+async function enter(session) {
+  const me = String(session.user.email || '').toLowerCase();
+  const { data, error } = await sb.from('members').select('email,name,role,status').eq('email', me).maybeSingle();
+  if (error || !data || data.status !== 'Active') {
+    await sb.auth.signOut(); showSignin();
+    fatal(error ? 'Could not reach the tracker: ' + error.message : 'This account has not been added to the Petra tracker yet. Ask your BDM to add you.');
+    return;
+  }
+  launch(cloudStore(sb, me), me, data, signOut, changePassword);
+}
+
+function changePassword() {
+  const d = $('#pwdlg'); $('#pw-new').value = ''; $('#pw-again').value = ''; $('#pw-msg').textContent = ''; d.showModal();
+}
+$('#pw-form').addEventListener('submit', async e => {
+  if (e.submitter?.value !== 'save') return;
+  e.preventDefault();
+  const a = $('#pw-new').value, b = $('#pw-again').value;
+  if (a.length < 8) { $('#pw-msg').textContent = 'Use at least 8 characters.'; return; }
+  if (a !== b) { $('#pw-msg').textContent = 'The two passwords don’t match.'; return; }
+  $('#pw-save').disabled = true;
+  const { error } = await sb.auth.updateUser({ password: a });
+  $('#pw-save').disabled = false;
+  if (error) { $('#pw-msg').textContent = error.message; return; }
+  $('#pwdlg').close(); $('#acct-pw').textContent = 'Password changed'; setTimeout(() => $('#acct-pw').textContent = 'Change password', 2500);
+});
+
+$('#si-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  let email = $('#si-email').value.trim().toLowerCase(); const password = $('#si-pass').value;
+  if (email && !email.includes('@') && CFG.loginDomain) email += '@' + CFG.loginDomain;
+  if (!email || !password) { fatal('Enter your username or work email, and your password.'); return; }
+  $('#si-go').disabled = true; $('#si-msg').textContent = '';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  $('#si-go').disabled = false;
+  if (error) { fatal(/invalid/i.test(error.message) ? 'That username and password don’t match. Check them, or ask your BDM to reset your password.' : error.message); return; }
+  $('#si-pass').value = '';
+  enter(data.session);
+});
+
+sb.auth.getSession().then(({ data }) => data.session ? enter(data.session) : showSignin());
+})();
