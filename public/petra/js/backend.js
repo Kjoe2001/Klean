@@ -175,6 +175,7 @@ function launch(store, me, profile, signOut, changePassword) {
   $('#signin').hidden = true; document.body.classList.remove('out');
   const out = $('#acct-out'); out.hidden = false; out.onclick = signOut;
   if (changePassword) { const b = $('#acct-pw'); b.hidden = false; b.onclick = changePassword; }
+  { const r = $('#acct-refresh'); r.hidden = false; r.onclick = () => { r.disabled = true; r.textContent = '↻ Refreshing…'; location.reload(); }; }
   const s = document.createElement('script'); s.src = 'js/app.js'; s.onerror = () => fatal('Could not load js/app.js.'); document.body.append(s);
 }
 
@@ -222,6 +223,32 @@ async function enter(session) {
 
 /* Installable app: the service worker shows phone alerts (registered for everyone; only the BDM subscribes). */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/petra/sw.js', { scope: '/petra' }).catch(() => {});
+
+/* Pull down to refresh, for the iPhone Home Screen app (which has no reload button or built-in pull to refresh). */
+(() => {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (!ios || !standalone) return;
+  const bar = $('#ptr'), label = $('#ptr-t'), FAR = 120;
+  let y0 = null, dy = 0;
+  addEventListener('touchstart', e => {
+    y0 = window.scrollY <= 0 && !document.querySelector('dialog[open]') && !e.target.closest('.c-msgs,.c-list,.scroll,textarea,select,input') ? e.touches[0].clientY : null;
+    dy = 0;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || window.scrollY > 0) { bar.style.height = '0'; return; }
+    bar.classList.add('drag'); bar.style.height = Math.min(dy / 2, 70) + 'px';
+    label.textContent = dy > FAR ? 'Release to refresh' : 'Pull to refresh';
+  }, { passive: true });
+  addEventListener('touchend', () => {
+    if (y0 === null) return;
+    bar.classList.remove('drag'); y0 = null;
+    if (dy > FAR) { bar.style.height = '44px'; label.textContent = 'Refreshing…'; location.reload(); }
+    else bar.style.height = '0';
+  });
+})();
 
 /* BDM only: phone alerts (Web Push). On iPhone this works once Petra is added to the Home Screen. */
 async function setupPush(sb, p = '', what = 'Get a notification when someone signs in, sends their report, and a summary at 18:00.', onNote = 'Alerts are on for this device. You’ll be notified when someone signs in, sends their report, sends you a message, and at 18:00 each day.') {
