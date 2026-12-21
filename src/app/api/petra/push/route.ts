@@ -12,7 +12,7 @@ export const runtime = 'nodejs';
 
 const SUPABASE_URL = 'https://mjjgedhinugcismeenve.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_AHRbmn87KhU5wb6yBkwB1g_asYDA6kI';
-const TITLES: Record<string, string> = { signin: 'Sign-in', report: 'Report sent', daily: 'Daily summary', test: 'Test alert' };
+const TITLES: Record<string, string> = { signin: 'Sign-in', report: 'Report sent', daily: 'Daily summary', test: 'Test alert', chat: 'New message', reminder: 'Reminder: send your report' };
 
 const json = (status: number, body: unknown) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -49,7 +49,7 @@ function encrypt(sub: Sub, payload: Buffer) {
   return Buffer.concat([salt, rs, Buffer.from([asPublic.length]), asPublic, body]);
 }
 
-async function bdmEmail(token: string): Promise<string | null> {
+async function memberEmail(token: string): Promise<string | null> {
   const ur = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` } });
   if (!ur.ok) return null;
   const email = String((await ur.json()).email || '').toLowerCase();
@@ -58,7 +58,7 @@ async function bdmEmail(token: string): Promise<string | null> {
   });
   if (!mr.ok) return null;
   const [m] = await mr.json();
-  return m && m.role === 'bdm' && m.status === 'Active' ? email : null;
+  return m && m.status === 'Active' ? email : null;
 }
 
 export async function POST(req: NextRequest) {
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
   const { data: s } = await admin.from('notify_settings').select('push_secret,vapid_public,vapid_d,vapid_x,vapid_y').eq('id', 1).maybeSingle<Settings>();
   if (!s?.vapid_d) return json(503, { error: 'Alerts are not set up.' });
 
-  let body: { kind?: unknown; body?: unknown };
+  let body: { kind?: unknown; body?: unknown; to?: unknown };
   try { body = await req.json(); } catch { return json(400, { error: 'Bad request.' }); }
 
   // Either the database (shared secret) or a signed-in BDM sending a test to their own phones.
@@ -77,22 +77,30 @@ export async function POST(req: NextRequest) {
   const okSecret = secret.length === s.push_secret.length && crypto.timingSafeEqual(Buffer.from(secret), Buffer.from(s.push_secret));
   if (!okSecret) {
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-    onlyEmail = token ? await bdmEmail(token).catch(() => null) : null;
+    onlyEmail = token ? await memberEmail(token).catch(() => null) : null;
     if (!onlyEmail) return json(401, { error: 'Not allowed.' });
-    kind = 'test'; text = 'Alerts are on. You’ll get a notification here when your team signs in, sends a report, and at 18:00 each day.';
+    kind = 'test'; text = 'Alerts are on for this device.';
   }
   if (!text || text.length > 3500) return json(400, { error: 'Missing or too long.' });
 
-  let q = admin.from('push_subs').select('endpoint,sub,email');
-  if (onlyEmail) q = q.eq('email', onlyEmail);
+  // Who gets it: the caller (test), the listed people (chat), or else the BDMs (team alerts).
+  let to: string[];
+  if (onlyEmail) to = [onlyEmail];
+  else if (Array.isArray(body.to) && body.to.length) to = body.to.map(e => String(e).toLowerCase()).slice(0, 100);
+  else {
+    const { data: bdms } = await admin.from('members').select('email').eq('role', 'bdm').eq('status', 'Active');
+    to = (bdms || []).map((m: { email: string }) => m.email);
+  }
+  if (!to.length) return json(200, { sent: 0 });
+  const q = admin.from('push_subs').select('endpoint,sub,email').in('email', to);
   const { data: subs } = await q;
   if (!subs?.length) return json(200, { sent: 0, note: 'No phone has turned on alerts.' });
 
   const payload = Buffer.from(JSON.stringify({
     title: `Petra · ${TITLES[kind] || 'Alert'}`,
     body: text.replace(/\*/g, '').slice(0, 1800),
-    tag: kind === 'signin' || kind === 'test' ? undefined : `${kind}-${Date.now()}`,
-    url: '/petra',
+    tag: kind === 'reminder' ? 'reminder' : kind === 'signin' || kind === 'test' || kind === 'chat' ? undefined : `${kind}-${Date.now()}`,
+    url: kind === 'chat' ? '/petra#chat' : kind === 'reminder' ? '/petra#day' : '/petra',
   }));
   let sent = 0;
   const gone: string[] = [];

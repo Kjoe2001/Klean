@@ -214,6 +214,9 @@ async function enter(session) {
   }
   launch(cloudStore(sb, me), me, data, signOut, changePassword);
   if (data.role === 'bdm') { watchSignins(sb); setupPush(sb).catch(e => { $('#push-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
+  else { $('#cpush-card').hidden = false; setupPush(sb, 'c', 'Get a notification when your BDM messages you, and a reminder when your report is due.', 'Alerts are on for this device. You’ll be notified when your BDM messages you and when your report is due.').catch(e => { $('#cpush-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
+  window.__petraChat = { sb, me, profile: data };
+  { const s = document.createElement('script'); s.src = 'js/chat.js'; document.body.append(s); }
   if (session.user.user_metadata?.must_set_password) changePassword(true);
 }
 
@@ -221,9 +224,9 @@ async function enter(session) {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/petra/sw.js', { scope: '/petra' }).catch(() => {});
 
 /* BDM only: phone alerts (Web Push). On iPhone this works once Petra is added to the Home Screen. */
-async function setupPush(sb) {
-  const msg = t => { $('#push-msg').textContent = t; };
-  const on = $('#push-on'), test = $('#push-test'), off = $('#push-off');
+async function setupPush(sb, p = '', what = 'Get a notification when someone signs in, sends their report, and a summary at 18:00.', onNote = 'Alerts are on for this device. You’ll be notified when someone signs in, sends their report, sends you a message, and at 18:00 each day.') {
+  const msg = t => { $('#' + p + 'push-msg').textContent = t; };
+  const on = $('#' + p + 'push-on'), test = $('#' + p + 'push-test'), off = $('#' + p + 'push-off');
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -238,9 +241,9 @@ async function setupPush(sb) {
   const show = sub => {
     const live = !!sub && Notification.permission === 'granted';
     on.hidden = live; test.hidden = !live; off.hidden = !live;
-    msg(live ? 'Alerts are on for this device. You’ll be notified when someone signs in, sends their report, and at 18:00 each day.'
+    msg(live ? onNote
              : Notification.permission === 'denied' ? 'Alerts are blocked for Petra. Allow notifications for Petra in your phone’s Settings, then come back here.'
-             : 'Get a notification when someone signs in, sends their report, and a summary at 18:00.');
+             : what);
   };
   let sub = await reg.pushManager.getSubscription();
   if (sub && Notification.permission === 'granted') await sb.rpc('save_push', { p_sub: sub.toJSON() });
