@@ -26,7 +26,7 @@ const fatal = t => { const m = $('#si-msg'); if (m) m.textContent = t; else aler
 function cloudStore(sb, me) {
   const chk = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
   return {
-    async members() { return chk(await sb.from('members').select('email,name,role,status')); },
+    async members() { return chk(await sb.from('members').select('email,name,role,status,target_calls,target_emails,target_visits')); },
     async logs(email) { let q = sb.from('day_logs').select('user_email,day,acts,summary,outcomes,next_steps,sent_at,late').gte('day', since()); if (email) q = q.eq('user_email', email); return chk(await q); },
     async day(email, day) { return chk(await sb.from('day_logs').select('*').eq('user_email', email).eq('day', day).maybeSingle()); },
     async putDay(row) { chk(await sb.from('day_logs').upsert(row, { onConflict: 'user_email,day' })); },
@@ -159,6 +159,7 @@ function makeUser(store, me, profile) {
     canEdit: async () => profile.role === 'bdm',
     can: async () => true,
     profiles: async ids => { const all = await people(); return Object.fromEntries(ids.map(i => [i, all.find(p => p.email === i) ? { id: i, name: all.find(p => p.email === i).name } : { id: i, name: '' }])); },
+    targets: async () => Object.fromEntries((await people()).filter(p => p.target_calls != null || p.target_emails != null || p.target_visits != null).map(p => [p.email, { call: p.target_calls ?? null, email: p.target_emails ?? null, visit: p.target_visits ?? null }])),
     search: async q => (await people()).filter(p => p.role === 'staff' && p.name.toLowerCase().includes(String(q).toLowerCase())).map(p => ({ id: p.email, name: p.name }))
   });
 }

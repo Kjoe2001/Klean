@@ -38,6 +38,8 @@ nav a[aria-current=page]{opacity:1;background:#ffffff14;box-shadow:inset 0 -3px 
 .stat{background:none;border:0;color:#fff;padding:0;text-align:left;min-height:0;font-weight:400;cursor:default}
 button.stat{cursor:pointer}
 .stat b{display:block;font:900 44px/1 Lato,sans-serif;color:var(--orange)}
+.stat b small{font-size:.45em;font-weight:700;opacity:.8;margin-left:2px}.tnote{flex-basis:100%;margin:4px 0 0;font-size:13px;opacity:.8}
+td.n small{color:var(--mute);margin-left:1px}td.n .hit{color:var(--sent);font-weight:700}td.n .low{color:var(--miss);font-weight:700}
 .stat span{font-size:14px;opacity:.85}
 .stat.txt b{font-size:24px;line-height:1.2;color:#fff;padding-top:14px}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:99px;font-size:14px;font-weight:700;margin-top:12px}
@@ -267,6 +269,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
       <button class="stat" data-pick="call"><b id="n-call">0</b><span>Calls</span></button>
       <button class="stat" data-pick="email"><b id="n-email">0</b><span>Emails</span></button>
       <button class="stat" data-pick="visit"><b id="n-visit">0</b><span>Site visits</span></button>
+      <p class="tnote" id="n-tnote" hidden>Your daily target is the number after the slash.</p>
       <div class="stat txt"><b id="n-status">Not started</b><span>End-of-day report</span></div>
     </div>
     <div class="notice" id="note" hidden></div>

@@ -27,6 +27,9 @@ let db=null,U=null,uid=null,admin=false,canWrite=true,live=false;
 let day=blank(),dayDate=today(),dayReady=false,unsubDay=null,dayTimer=0,textTimer=0;
 let mine={},parentOk=false,parentExists=false;
 let team={},names={},sched={},mySched={},schedReady=false,schedExists=new Set(),editing=null,removing=null;
+let TG={};   // daily targets per person on duty days: {email:{call,email,visit}}
+const tgt=(id,k)=>TG[id]?.[k]??null;
+const vt=(n,t,past)=>t==null?String(n):`<span class="${n>=t?'hit':past?'low':''}">${n}</span><small>/${t}</small>`;
 let teamDate=today(),weekStart=monday(today()),selUid=null,lastToday=today(),viewAs=null;
 let dayDocs={},daySubs={},subsDate=null;
 const sid=()=>viewAs||uid,staffMode=()=>!admin||!!viewAs;
@@ -64,7 +67,8 @@ function renderDay(){
   dp.hidden=!schedReady||!uid;dp.className='pill '+(duty?'duty':'off');
   dp.textContent=duty?`On duty · ${SHIFT[en.type]}${hrs(en)?' · '+hrs(en):''}`:(en?SHIFT[en.type]||'Not scheduled':'Not scheduled for this day');
   $('#d-tasks').hidden=!en?.tasks;$('#d-tasks').textContent=en?.tasks?'Assignments: '+en.tasks:'';
-  for(const k in c)$('#n-'+k).textContent=c[k];
+  for(const k in c)$('#n-'+k).innerHTML=vt(c[k],duty?tgt(sid(),k):null,false);
+  $('#n-tnote').hidden=!(duty&&TG[sid()]);
   $('#n-status').textContent=locked?(day.late?'Sent late ':'Sent ')+ftime(day.sentAt):(day.acts.length||day.summary?'In progress':'Not started');
   const list=[...day.acts].sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   $('#acts').innerHTML=list.length?list.map(a=>actLi(a,'',locked||!ok?'':`<button class="x" data-del="${esc(a.id)}" aria-label="Remove this activity">×</button>`)).join(''):'<li class="empty">Nothing logged yet for this day.</li>';
@@ -165,12 +169,13 @@ function renderTeam(){
   const tot=rows.reduce((t,r)=>(t.c+=r.s?.c||0,t.e+=r.s?.e||0,t.v+=r.s?.v||0,t),{c:0,e:0,v:0});
   const onDuty=rows.filter(r=>r.duty),out=onDuty.filter(r=>r.st[0]!=='sent');
   $('#k-sent').textContent=`${onDuty.length-out.length}/${onDuty.length}`;
-  $('#k-call').textContent=tot.c;$('#k-email').textContent=tot.e;$('#k-visit').textContent=tot.v;
+  const tsum=k=>{const xs=onDuty.map(r=>tgt(r.id,k)).filter(v=>v!=null);return xs.length?xs.reduce((a,b)=>a+b,0):null},past=d<today();
+  $('#k-call').innerHTML=vt(tot.c,tsum('call'),past);$('#k-email').innerHTML=vt(tot.e,tsum('email'),past);$('#k-visit').innerHTML=vt(tot.v,tsum('visit'),past);
   $('#outline').textContent=!onDuty.length?'No one has a duty shift on this day. Set shifts in the Roster builder.':out.length?`Still to report: ${out.map(r=>r.name).join(', ')}`:'Everyone on duty has sent their report.';
   if(!rows.length){$('#t-wrap').innerHTML='<div class="empty-state">Nothing logged for this day yet. Staff appear here once they log, or once you give them a shift in the Roster builder.</div>';return}
   $('#t-wrap').innerHTML=`<table class="stack"><thead><tr><th>Name</th><th>Shift</th><th class="n">Calls</th><th class="n">Emails</th><th class="n">Visits</th><th>Report</th><th>Last 7 days</th></tr></thead><tbody>${rows.map(r=>{
     let dots='';for(let i=6;i>=0;i--){const dd=add(d,-i),k=statusOf(team[r.id]?.days?.[dd],isDuty(r.id,dd),dd);dots+=`<i class="k-${k[0]}${i===0?' cur':''}" title="${esc(fday(dd,{weekday:'short',day:'numeric'})+': '+k[1])}"></i>`}
-    return`<tr${r.id===selUid?' class="sel"':''}><td><button class="nm" data-uid="${esc(r.id)}">${esc(r.name)}</button></td><td>${r.shift?esc(SHIFT[r.shift.type]||''):'<span class="m">—</span>'}</td><td class="n">${r.s?.c||0}</td><td class="n">${r.s?.e||0}</td><td class="n">${r.s?.v||0}</td><td><span class="st ${r.st[0]}">${esc(r.st[1])}</span></td><td><div class="dots">${dots}</div></td></tr>`}).join('')}</tbody></table>`;
+    return`<tr${r.id===selUid?' class="sel"':''}><td><button class="nm" data-uid="${esc(r.id)}">${esc(r.name)}</button></td><td>${r.shift?esc(SHIFT[r.shift.type]||''):'<span class="m">—</span>'}</td><td class="n">${vt(r.s?.c||0,r.duty?tgt(r.id,'call'):null,d<today())}</td><td class="n">${vt(r.s?.e||0,r.duty?tgt(r.id,'email'):null,d<today())}</td><td class="n">${vt(r.s?.v||0,r.duty?tgt(r.id,'visit'):null,d<today())}</td><td><span class="st ${r.st[0]}">${esc(r.st[1])}</span></td><td><div class="dots">${dots}</div></td></tr>`}).join('')}</tbody></table>`;
 }
 function showDetail(id){selUid=id;renderTeam();renderDetail()}
 function renderDetail(){
@@ -215,13 +220,13 @@ function renderWeek(){
   const ws=monday(teamDate),days=Array.from({length:7},(_,i)=>add(ws,i)),t=today();
   $('#wk-h').textContent=`Week of ${fday(ws,{day:'numeric',month:'long'})}`;
   const rows=[...new Set([...Object.keys(team),...Object.keys(sched)])].map(id=>{
-    const r={id,name:nm(id),c:0,e:0,v:0,duty:0,sent:0,late:0,miss:0};
+    const r={id,name:nm(id),c:0,e:0,v:0,tc:null,te:null,tv:null,duty:0,sent:0,late:0,miss:0};
     for(const d of days){const s=team[id]?.days?.[d];r.c+=s?.c||0;r.e+=s?.e||0;r.v+=s?.v||0;if(s?.sent){r.sent++;if(s.late)r.late++}
-      if(isDuty(id,d)){r.duty++;if(!s?.sent&&d<t)r.miss++}}
+      if(isDuty(id,d)){r.duty++;if(!s?.sent&&d<t)r.miss++;for(const[k,f]of[['call','tc'],['email','te'],['visit','tv']]){const x=tgt(id,k);if(x!=null)r[f]=(r[f]||0)+x}}}
     r.all=r.c+r.e+r.v;return r}).filter(r=>r.all||r.duty||r.sent).sort((a,b)=>b.all-a.all||a.name.localeCompare(b.name));
   if(!rows.length){$('#weektab').innerHTML='<div class="empty-state">Nothing recorded this week yet.</div>';return}
   const max=Math.max(1,...rows.map(r=>r.all)),T=rows.reduce((t,r)=>{for(const k of['c','e','v','all','duty','sent','miss'])t[k]+=r[k];return t},{c:0,e:0,v:0,all:0,duty:0,sent:0,miss:0});
-  $('#weektab').innerHTML=`<table class="stack"><thead><tr><th>Name</th><th>Activities</th><th class="n">Calls</th><th class="n">Emails</th><th class="n">Visits</th><th class="n">Duty days</th><th class="n">Reports sent</th><th class="n">Missed</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><div class="wbar"><i style="width:${Math.round(r.all/max*100)}%"></i><b>${r.all}</b></div></td><td class="n">${r.c}</td><td class="n">${r.e}</td><td class="n">${r.v}</td><td class="n">${r.duty}</td><td class="n">${r.sent}${r.late?` <span class="m">(${r.late} late)</span>`:''}</td><td class="n">${r.miss?`<span class="st miss">${r.miss}</span>`:'0'}</td></tr>`).join('')}
+  $('#weektab').innerHTML=`<table class="stack"><thead><tr><th>Name</th><th>Activities</th><th class="n">Calls</th><th class="n">Emails</th><th class="n">Visits</th><th class="n">Duty days</th><th class="n">Reports sent</th><th class="n">Missed</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><div class="wbar"><i style="width:${Math.round(r.all/max*100)}%"></i><b>${r.all}</b></div></td><td class="n">${vt(r.c,r.tc,days[6]<t)}</td><td class="n">${vt(r.e,r.te,days[6]<t)}</td><td class="n">${vt(r.v,r.tv,days[6]<t)}</td><td class="n">${r.duty}</td><td class="n">${r.sent}${r.late?` <span class="m">(${r.late} late)</span>`:''}</td><td class="n">${r.miss?`<span class="st miss">${r.miss}</span>`:'0'}</td></tr>`).join('')}
     <tr class="tot"><td>Team</td><td>${T.all}</td><td class="n">${T.c}</td><td class="n">${T.e}</td><td class="n">${T.v}</td><td class="n">${T.duty}</td><td class="n">${T.sent}</td><td class="n">${T.miss}</td></tr></tbody></table>`;
 }
 function setTeamDate(d){teamDate=d;syncDaySubs();renderTeam();renderLive()}
@@ -234,7 +239,7 @@ $('#t-today').addEventListener('click',()=>setTeamDate(today()));
 $('#t-date').addEventListener('change',e=>{if(e.target.value)setTeamDate(e.target.value)});
 $('#t-copy').addEventListener('click',async()=>{
   const d=teamDate,rows=teamRows(d),tot=rows.reduce((t,r)=>(t.c+=r.s?.c||0,t.e+=r.s?.e||0,t.v+=r.s?.v||0,t),{c:0,e:0,v:0});
-  const txt=[`Petra team activity: ${fday(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`,`Reports sent: ${$('#k-sent').textContent} on duty`,`Calls ${tot.c} · Emails ${tot.e} · Site visits ${tot.v}`,'',...rows.map(r=>`- ${r.name}: ${r.st[1]} (${r.s?.c||0} calls, ${r.s?.e||0} emails, ${r.s?.v||0} visits)`),'',$('#outline').textContent].join('\n');
+  const txt=[`Petra team activity: ${fday(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`,`Reports sent: ${$('#k-sent').textContent} on duty`,`Calls ${tot.c} · Emails ${tot.e} · Site visits ${tot.v}`,'',...rows.map(r=>{const f=(n,k)=>{const x=r.duty?tgt(r.id,k):null;return x==null?n:`${n}/${x}`};return`- ${r.name}: ${r.st[1]} (${f(r.s?.c||0,'call')} calls, ${f(r.s?.e||0,'email')} emails, ${f(r.s?.v||0,'visit')} visits)`}),'',$('#outline').textContent].join('\n');
   try{await navigator.clipboard.writeText(txt);$('#t-copy').textContent='Copied'}catch{$('#t-copy').textContent='Copy blocked'}
   setTimeout(()=>$('#t-copy').textContent='Copy summary',1800);
 });
@@ -370,6 +375,7 @@ async function start(){
   admin=!!(await U.canEdit().catch(()=>false));
   const cw=await U.can('data.write').catch(()=>null);canWrite=cw!==false;live=true;
   if(!canWrite)note('Your account can’t save changes. Ask your BDM to check your access.');
+  try{TG=(await U.targets?.())||{}}catch{TG={}}
   try{const me=await U.me();if(me?.name){names[uid]=me.name;$('#who').textContent=me.name}}catch{}
   applyMode();
   if(admin)db.collection('sched').onSnapshot(s=>{
