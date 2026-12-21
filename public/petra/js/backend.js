@@ -165,7 +165,22 @@ function makeUser(store, me, profile) {
 }
 
 /* ---------------- Start the app once someone is signed in ---------------- */
+/* First sign-in on this device: a short "where to go" welcome, after any password step. */
+function welcome(me) {
+  const key = 'petra-welcome-v1:' + me;
+  try { if (localStorage.getItem(key)) return; } catch { return; }
+  const d = $('#wdlg'), pw = $('#pwdlg');
+  const show = () => { d.showModal(); try { localStorage.setItem(key, '1'); } catch {} };
+  d.addEventListener('close', () => { if (d.returnValue === 'guide') location.hash = 'help'; });
+  setTimeout(() => {
+    if (pw.open) pw.addEventListener('close', function f() { pw.removeEventListener('close', f); setTimeout(show, 300); });
+    else show();
+  }, 800);
+}
+
 function launch(store, me, profile, signOut, changePassword) {
+  document.body.dataset.role = profile.role;
+  { const y = $('#f-year'); if (y) y.textContent = new Date().getFullYear(); }
   const refresh = {};
   const db = makeDb(store, me, refresh), user = makeUser(store, me, profile);
   window.claude = Object.freeze({ use: async name => name === 'db' ? db : name === 'user' ? user : null });
@@ -176,6 +191,7 @@ function launch(store, me, profile, signOut, changePassword) {
   const out = $('#acct-out'); out.hidden = false; out.onclick = signOut;
   if (changePassword) { const b = $('#acct-pw'); b.hidden = false; b.onclick = changePassword; }
   { const r = $('#acct-refresh'); r.hidden = false; r.onclick = () => { r.disabled = true; r.textContent = '↻ Refreshing…'; location.reload(); }; }
+  welcome(me);
   const s = document.createElement('script'); s.src = 'js/app.js'; s.onerror = () => fatal('Could not load js/app.js.'); document.body.append(s);
 }
 

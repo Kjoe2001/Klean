@@ -27,9 +27,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lato,system-u
 [hidden]{display:none!important}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
 .top{background:var(--navy);color:#fff;border-bottom:1px solid #ffffff1f}
-.top .wrap{display:flex;align-items:center;gap:8px 24px;flex-wrap:wrap;padding-block:10px}
-.top img{height:46px;width:auto;display:block}
-nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+.top .wrap{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding-block:12px 0}
+.top img{height:46px;width:auto;display:block;margin-right:auto}
+.top nav{order:10;flex:1 1 100%;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 0 2px}.top nav::-webkit-scrollbar{display:none}
+.top nav a{border-radius:6px 6px 0 0}.top nav #nav-help{margin-left:auto}
 nav a{white-space:nowrap;color:#fff;text-decoration:none;padding:10px 14px;border-radius:6px;font-weight:700;opacity:.78;min-height:44px;display:flex;align-items:center}
 nav a:hover{opacity:1}
 nav a[aria-current=page]{opacity:1;background:#ffffff14;box-shadow:inset 0 -3px var(--orange)}
@@ -71,7 +72,7 @@ button.stat{cursor:pointer}
 .c-form textarea{margin:0;min-height:48px;max-height:160px;resize:none}
 .c-form button{min-height:48px}
 @media (min-width:761px){#c-back{display:none}}
-@media (max-width:760px){.top nav{order:10;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto}.chat{grid-template-columns:minmax(0,1fr)}.chat.pick .c-thread{display:none}.chat.open .c-list{display:none}.c-msgs li{max-width:88%}}
+@media (max-width:760px){.chat{grid-template-columns:minmax(0,1fr)}.chat.pick .c-thread{display:none}.chat.open .c-list{display:none}.c-msgs li{max-width:88%}}
 .stat b small{font-size:.45em;font-weight:700;opacity:.8;margin-left:2px}.tnote{flex-basis:100%;margin:4px 0 0;font-size:13px;opacity:.8}
 td.n small{color:var(--mute);margin-left:1px}td.n .hit{color:var(--sent);font-weight:700}td.n .low{color:var(--miss);font-weight:700}
 .stat span{font-size:14px;opacity:.85}
@@ -204,6 +205,9 @@ tr.sel td{background:var(--card)}
 #sdlg{max-width:560px}
 .viewas{display:flex;align-items:center;gap:8px;font-size:13px}.viewas select{width:auto;margin:0;padding:6px 10px;font-size:14px;background:#ffffff14;color:#fff;border-color:#ffffff55;min-height:36px}
 .viewas option{color:#1F2A3C;background:#fff}
+@media(max-width:900px){.top img{height:38px}#role{display:none!important}.top .acct{padding:6px 11px;min-height:38px;font-size:14px}
+ .viewas{order:9;flex:1 1 100%}.viewas select{flex:1}}
+@media(max-width:520px){#who{display:none}}
 .preview{background:var(--orange);color:#1A1A1A;font-weight:700}.preview .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-block:8px}
 .preview button{background:#1A1A1A;color:#fff;min-height:38px}
 .jump{display:flex;gap:8px;padding-top:24px;white-space:nowrap}.jump button{flex:none;background:var(--card);border:1px solid var(--line);color:var(--head)}
@@ -223,8 +227,23 @@ dialog{border:0;border-radius:14px;padding:26px;max-width:440px;width:calc(100% 
 dialog::backdrop{background:#0D1830aa}
 .btns{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
 .btns button{flex:1}
-footer{border-top:1px solid var(--line);padding:18px 0;color:var(--mute);font-size:13px}
-footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.foot{background:var(--navy);color:#fff;margin-top:48px;position:relative;padding-top:40px}
+.foot::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#1D3764 0 28.9%,#46C8F3 0 46.2%,#F47920 0 62%,#F89822 0 80.5%,#5E5E5E 0 91.5%,#BABABA 0)}
+.fgrid{display:grid;grid-template-columns:1.4fr 1fr 1.2fr;gap:28px;padding-bottom:28px}
+.fbrand img{height:44px;display:block;margin-bottom:12px}.foot p{margin:0;opacity:.85;font-size:15px}
+.foot h4{margin:4px 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--orange)}
+.foot a{color:#fff;text-decoration:none;display:block;padding:4px 0;opacity:.9}.foot a:hover{opacity:1;text-decoration:underline}.foot a.inl{display:inline;padding:0;text-decoration:underline}
+.fbase{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #ffffff26;padding-block:16px 22px;font-size:13px;opacity:.8}.fbase a{display:inline;padding:0;text-decoration:underline}
+@media(max-width:760px){.fgrid{grid-template-columns:1fr;gap:20px}}
+.help{padding:24px 20px 8px}.hh{margin:30px 0 12px;font-size:24px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.hcard{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;color:var(--ink);text-decoration:none}
+a.hcard:hover{border-color:var(--orange)}.hcard h3{margin:0 0 6px;font-size:18px}.hcard p{margin:0;color:var(--mute);font-size:15px}.hcard p b{color:var(--ink)}
+.hcard.hl{border-left:5px solid var(--orange);margin-top:6px}.hcard.hl h2{margin:0 0 10px}
+.hgrid+.hcard{margin-top:14px}.steps{margin:0;padding-left:22px}.steps li{margin:8px 0}
+body[data-role=staff] .for-bdm,body[data-role=bdm] .for-staff{display:none}
+#wdlg ol{padding-left:20px;margin:10px 0 0}#wdlg li{margin:6px 0}
+.sfoot{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;opacity:.75;font-size:13px}.sfoot a{color:#fff}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.row2{grid-template-columns:minmax(0,1fr)}.stat b{font-size:36px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
@@ -270,6 +289,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
       <div class="demo-list" id="si-people"></div>
     </div>
   </div>
+  <p class="sfoot"><a href="/petra/download">Get the app</a> · © Petra Trust · Built by Zelvoo</p>
 </section>
 <header class="top"><div class="wrap">
   <img src="logo-white.png" alt="Petra Trust — achieve more">
@@ -278,6 +298,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     <a href="#team" id="nav-team" hidden>Team monitor</a>
     <a href="#roster" id="nav-roster">My schedule</a>
     <a href="#chat" id="nav-chat" hidden>Messages<span class="nbadge" id="chat-badge" hidden></span></a>
+    <a href="#help" id="nav-help">Help</a>
   </nav>
   <label class="viewas" id="viewas-w" hidden><span>View as</span><select id="viewas" data-nohot aria-label="Switch between the BDM dashboard and a staff member’s view"><option value="">BDM dashboard</option></select></label>
   <span class="role" id="role" hidden></span>
@@ -460,6 +481,63 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
   </div></div>
 </section>
 
+<!-- HELP -->
+<section id="v-help" hidden>
+  <div class="band"><div class="wrap"><h1>How to use Petra</h1><p class="lead">Where to go and what to do, step by step.</p></div></div>
+  <div class="wrap help">
+
+  <div class="for-staff">
+    <div class="hcard hl">
+      <h2>Your day in 4 steps</h2>
+      <ol class="steps">
+        <li><b>Open My day.</b> At the top you’ll see if you’re on duty today, your shift, and your targets: for example <b>5/17</b> means 5 calls of your 17 target.</li>
+        <li><b>Log each activity as it happens.</b> Under <b>Log an activity</b>, choose Call, Email or Site visit, fill in who it was with and what happened, then tap <b>Add to today’s log</b>.</li>
+        <li><b>Write your end-of-day report.</b> Fill in <b>Summary of the day</b> (at least 60 characters), <b>Key outcomes &amp; leads</b> and <b>Plan for tomorrow</b>. Drafts save as you type.</li>
+        <li><b>Tap Send report</b> before you leave. Once sent, it goes to your BDM and is locked.</li>
+      </ol>
+      <p class="m">On duty and haven’t sent your report? You’ll get a reminder in <b>Messages</b> every hour from 15:00 to 21:00 until you send it.</p>
+    </div>
+    <h2 class="hh">Where to find things</h2>
+    <div class="hgrid">
+      <a class="hcard" href="#day"><h3>My day</h3><p>Log calls, emails and site visits, see your targets, and send your end-of-day report. <b>Last 14 days</b> lets you finish a report you missed (it’s marked late).</p></a>
+      <a class="hcard" href="#roster"><h3>My schedule</h3><p>Your shifts for each week (Office, Field, Remote, Off, Leave) and any assignments from your BDM.</p></a>
+      <a class="hcard" href="#chat"><h3>Messages</h3><p>Your private chat with your BDM. Only the two of you can see it. Report reminders appear here too.</p></a>
+      <div class="hcard"><h3>Top of the screen</h3><p><b>↻ Refresh</b> reloads the latest. <b>Change password</b> sets a new one. <b>Sign out</b> when you’re done on a shared device.</p></div>
+    </div>
+  </div>
+
+  <div class="for-bdm">
+    <div class="hcard hl">
+      <h2>Your day as BDM</h2>
+      <ol class="steps">
+        <li><b>Set the week in Roster builder.</b> Tap a day in a person’s row to give them a shift (Office, Field, Remote, Off or Leave), hours and assignments. <b>Copy last week</b> saves time.</li>
+        <li><b>Follow the day in Team monitor.</b> The top shows reports sent, and the team’s calls, emails and site visits against target. <b>Still to report</b> lists who hasn’t sent yet.</li>
+        <li><b>Read reports and activity.</b> Tap a name in <b>Team status</b> to read their whole day. <b>All activity</b> is the live feed; <b>Reports</b> shows every end-of-day report.</li>
+        <li><b>Message anyone privately</b> from <b>Messages</b>.</li>
+      </ol>
+    </div>
+    <h2 class="hh">Where to find things</h2>
+    <div class="hgrid">
+      <a class="hcard" href="#team"><h3>Team monitor</h3><p><b>Team status</b>: each person’s numbers vs target and report status. <b>All activity</b>, <b>Reports</b>, <b>Week summary</b>, and <b>Sign-ins</b> (who signed in when). Use the date arrows to look at another day.</p></a>
+      <a class="hcard" href="#roster"><h3>Roster builder</h3><p>Shifts and assignments for everyone, a week at a time. People on Office, Field or Remote are “on duty” and get report reminders.</p></a>
+      <a class="hcard" href="#chat"><h3>Messages</h3><p>A private conversation with each team member. Unread messages show a count; reminders the system sent appear in each chat.</p></a>
+      <div class="hcard"><h3>View as</h3><p>At the top: pick a team member to see Petra exactly as they see it (read-only). Choose <b>BDM dashboard</b> to go back.</p></div>
+    </div>
+    <div class="hcard">
+      <h3>Instant alerts on your phone</h3>
+      <p>Open <b>Team monitor → Sign-ins</b> and tap <b>Turn on alerts on this device</b>. You’ll be notified when someone signs in, sends their report, messages you, and with a summary at 18:00. On iPhone, add Petra to your Home Screen first.</p>
+    </div>
+  </div>
+
+    <h2 class="hh">Get the app</h2>
+    <div class="hgrid">
+      <a class="hcard" href="/petra/download"><h3>Android and iPhone</h3><p>Install Petra on your phone so it opens like an app. Go to <b>zelvoo.app/petra/download</b>.</p></a>
+      <div class="hcard for-staff"><h3>Alerts on your phone</h3><p>In <b>Messages</b>, tap <b>Turn on alerts on this device</b> to be notified when your BDM writes and when your report is due.</p></div>
+      <div class="hcard"><h3>Something not working?</h3><p>Tap <b>↻ Refresh</b> first. Forgotten your password? Ask your BDM to have it reset. “Couldn’t save” usually means the connection dropped: refresh and try again.</p></div>
+    </div>
+  </div>
+</section>
+
 <!-- ROSTER -->
 <section id="v-roster" hidden>
   <div class="band"><div class="wrap">
@@ -482,7 +560,14 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 </section>
 </main>
 
-<footer><div class="wrap"><span>Petra Trust · Daily activity tracker</span><span>achieve more</span></div></footer>
+<footer class="foot">
+  <div class="wrap fgrid">
+    <div class="fbrand"><img src="logo-white.png" alt="Petra Trust — achieve more"><p>Daily activity tracker for the Petra Trust business development team.</p></div>
+    <div><h4>Using Petra</h4><a href="#help">How to use Petra</a><a href="#chat">Messages</a><a href="/petra/download">Get the app</a></div>
+    <div><h4>Need help?</h4><p>Message your BDM from <a href="#chat" class="inl">Messages</a>. Forgotten your password? Ask your BDM to have it reset.</p></div>
+  </div>
+  <div class="wrap fbase"><span>© <span id="f-year">2026</span> Petra Trust. All rights reserved.</span><span>Built by <a href="https://www.zelvoo.app" target="_blank" rel="noopener">Zelvoo</a></span></div>
+</footer>
 
 <dialog id="sdlg">
   <form method="dialog">
@@ -510,6 +595,23 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     <h2>Remove from roster?</h2>
     <p id="c-txt"></p>
     <div class="btns"><button class="ghost" value="cancel">Cancel</button><button class="primary" value="ok" style="background:var(--miss)">Remove</button></div>
+  </form>
+</dialog>
+<dialog id="wdlg">
+  <form method="dialog">
+    <h2 id="w-title">Welcome to Petra</h2>
+    <ol class="for-staff">
+      <li><b>My day</b>: log every call, email and site visit as it happens, and see your targets.</li>
+      <li>Before you leave, write your report and tap <b>Send report</b>. Reminders come every hour from 15:00 until it’s sent.</li>
+      <li><b>My schedule</b> shows your shifts. <b>Messages</b> is your private chat with your BDM.</li>
+    </ol>
+    <ol class="for-bdm">
+      <li><b>Roster builder</b>: set each person’s shifts for the week.</li>
+      <li><b>Team monitor</b>: follow activity against targets, read reports, and see who signed in.</li>
+      <li><b>Messages</b>: chat privately with each team member. Turn on phone alerts in <b>Team monitor → Sign-ins</b>.</li>
+    </ol>
+    <p class="m">You can find this again any time under <b>Help</b>.</p>
+    <div class="btns"><button class="ghost" value="guide">Open the guide</button><button class="primary" value="ok">Got it</button></div>
   </form>
 </dialog>
 <dialog id="pwdlg">

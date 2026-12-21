@@ -331,10 +331,10 @@ async function resolveNames(ids){
 }
 function route(){
   let v=location.hash.slice(1),sm=staffMode();
-  if(!['day','team','roster','chat'].includes(v))v=sm?'day':'team';
+  if(!['day','team','roster','chat','help'].includes(v))v=sm?'day':'team';
   if(v==='team'&&sm)v='day';
   if(v==='day'&&!sm)v='team';
-  for(const k of['day','team','roster','chat']){$('#v-'+k).hidden=k!==v;const a=$('#nav-'+k);k===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
+  for(const k of['day','team','roster','chat','help']){$('#v-'+k).hidden=k!==v;const a=$('#nav-'+k);k===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
 }
 function applyMode(){
   const sm=staffMode();
