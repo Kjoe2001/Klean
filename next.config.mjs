@@ -16,6 +16,7 @@ const nextConfig = {
     return [
       { source: '/access-bank', destination: '/access-bank/index.html' },
       { source: '/petra', destination: '/petra/index.html' },
+      { source: '/petra/join', destination: '/petra/index.html' },
     ];
   },
   async headers() {

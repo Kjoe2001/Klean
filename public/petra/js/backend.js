@@ -253,5 +253,40 @@ $('#si-form').addEventListener('submit', async e => {
   enter(data.session);
 });
 
-sb.auth.getSession().then(({ data }) => data.session ? enter(data.session) : showSignin());
+/* First-time setup: /petra/join. The server creates the login for a name on the team list. */
+const joinMode = on => {
+  $('#si-form').hidden = on; $('#su-form').hidden = !on; $('#si-msg').textContent = ''; $('#su-msg').textContent = '';
+  history.replaceState(null, '', on ? 'join' : './');
+  (on ? $('#su-name') : $('#si-email')).focus();
+};
+$('#to-join').addEventListener('click', e => { e.preventDefault(); joinMode(true); });
+$('#to-signin').addEventListener('click', e => { e.preventDefault(); joinMode(false); });
+$('#su-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const say = t => { $('#su-msg').textContent = t; };
+  let name = $('#su-name').value.trim().toLowerCase().replace(/\s+/g, '.');
+  if (name.endsWith('@' + CFG.loginDomain)) name = name.slice(0, -(CFG.loginDomain.length + 1));
+  const a = $('#su-pass').value, b = $('#su-again').value;
+  if (!name) return say('Enter your name, for example ama.mensah.');
+  if (a.length < 8) return say('Use at least 8 characters.');
+  if (a !== b) return say('The two passwords don’t match.');
+  $('#su-go').disabled = true; say('');
+  try {
+    const r = await fetch('/api/petra/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: a }) });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) { $('#su-go').disabled = false; return say(out.error || 'Could not set up your account. Try again.'); }
+    const { data, error } = await sb.auth.signInWithPassword({ email: name + '@' + CFG.loginDomain, password: a });
+    $('#su-go').disabled = false;
+    if (error) return say('Your account is ready. Sign in with your name and new password.');
+    $('#su-pass').value = ''; $('#su-again').value = '';
+    history.replaceState(null, '', './');
+    enter(data.session);
+  } catch { $('#su-go').disabled = false; say('Could not reach the server. Check your connection and try again.'); }
+});
+
+sb.auth.getSession().then(({ data }) => {
+  if (data.session) { if (/\/join\/?$/.test(location.pathname)) history.replaceState(null, '', './'); return enter(data.session); }
+  showSignin();
+  if (/\/join\/?$/.test(location.pathname)) joinMode(true);
+});
 })();

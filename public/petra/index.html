@@ -216,7 +216,17 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
       <label class="f">Password<input type="password" id="si-pass" autocomplete="current-password" required></label>
       <p id="si-msg" role="alert"></p>
       <button class="send" id="si-go">Sign in</button>
-      <p class="m">Forgotten your password? Ask your BDM to reset it.</p>
+      <p class="m">First time here? <a href="join" id="to-join">Set up your account</a>. Forgotten your password? Ask your BDM to reset it.</p>
+    </form>
+    <form id="su-form" class="card" novalidate hidden>
+      <h2>Set up your account</h2>
+      <p class="sub">Enter your name the way it was given to you, then choose your password.</p>
+      <label class="f">Your name <small>(for example ama.mensah)</small><input type="text" id="su-name" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label class="f">Choose a password <small>(at least 8 characters)</small><input type="password" id="su-pass" autocomplete="new-password" minlength="8" required></label>
+      <label class="f">Type it again<input type="password" id="su-again" autocomplete="new-password" minlength="8" required></label>
+      <p id="su-msg" role="alert"></p>
+      <button class="send" id="su-go">Create my password</button>
+      <p class="m">Already set up? <a href="./" id="to-signin">Sign in</a>.</p>
     </form>
     <div id="si-demo" class="card" hidden>
       <h2>Demo mode</h2>
