@@ -212,22 +212,32 @@ async function enter(session) {
     return;
   }
   launch(cloudStore(sb, me), me, data, signOut, changePassword);
+  if (session.user.user_metadata?.must_set_password) changePassword(true);
 }
 
-function changePassword() {
-  const d = $('#pwdlg'); $('#pw-new').value = ''; $('#pw-again').value = ''; $('#pw-msg').textContent = ''; d.showModal();
+let pwFirst = false;
+function changePassword(first) {
+  pwFirst = first === true;
+  const d = $('#pwdlg'); $('#pw-cur').value = ''; $('#pw-new').value = ''; $('#pw-again').value = ''; $('#pw-msg').textContent = '';
+  $('#pw-title').textContent = pwFirst ? 'Choose your password' : 'Change password';
+  $('#pw-cur-l').textContent = pwFirst ? 'Starting password you were given' : 'Current password';
+  $('#pw-intro').hidden = !pwFirst; $('#pw-cancel').hidden = pwFirst;
+  d.showModal();
 }
+$('#pwdlg').addEventListener('cancel', e => { if (pwFirst) e.preventDefault(); });
 $('#pw-form').addEventListener('submit', async e => {
-  if (e.submitter?.value !== 'save') return;
+  if (e.submitter?.value !== 'save') { if (pwFirst) e.preventDefault(); return; }
   e.preventDefault();
-  const a = $('#pw-new').value, b = $('#pw-again').value;
+  const cur = $('#pw-cur').value, a = $('#pw-new').value, b = $('#pw-again').value;
+  if (!cur) { $('#pw-msg').textContent = pwFirst ? 'Enter the starting password you were given.' : 'Enter your current password.'; return; }
   if (a.length < 8) { $('#pw-msg').textContent = 'Use at least 8 characters.'; return; }
   if (a !== b) { $('#pw-msg').textContent = 'The two passwords don’t match.'; return; }
+  if (a === cur) { $('#pw-msg').textContent = 'Choose a password different from the current one.'; return; }
   $('#pw-save').disabled = true;
-  const { error } = await sb.auth.updateUser({ password: a });
+  const { error } = await sb.auth.updateUser(pwFirst ? { password: a, current_password: cur, data: { must_set_password: false } } : { password: a, current_password: cur });
   $('#pw-save').disabled = false;
-  if (error) { $('#pw-msg').textContent = error.message; return; }
-  $('#pwdlg').close(); $('#acct-pw').textContent = 'Password changed'; setTimeout(() => $('#acct-pw').textContent = 'Change password', 2500);
+  if (error) { $('#pw-msg').textContent = error.code === 'current_password_invalid' ? (pwFirst ? 'That starting password isn’t right.' : 'Your current password isn’t right.') : error.message; return; }
+  pwFirst = false; $('#pwdlg').close(); $('#acct-pw').textContent = 'Password changed'; setTimeout(() => $('#acct-pw').textContent = 'Change password', 2500);
 });
 
 $('#si-form').addEventListener('submit', async e => {

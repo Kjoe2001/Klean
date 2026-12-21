@@ -430,11 +430,13 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 </dialog>
 <dialog id="pwdlg">
   <form method="dialog" id="pw-form">
-    <h2>Change password</h2>
+    <h2 id="pw-title">Change password</h2>
+    <p id="pw-intro" class="sub" hidden>Welcome. Before you start, choose your own password. The starting password you were given will stop working.</p>
+    <label class="f"><span id="pw-cur-l">Current password</span><input type="password" id="pw-cur" autocomplete="current-password"></label>
     <label class="f">New password <small>(at least 8 characters)</small><input type="password" id="pw-new" autocomplete="new-password" minlength="8"></label>
     <label class="f">Type it again<input type="password" id="pw-again" autocomplete="new-password" minlength="8"></label>
     <p id="pw-msg" role="alert"></p>
-    <div class="btns"><button class="ghost" value="cancel" formnovalidate>Cancel</button><button class="primary" value="save" id="pw-save">Save password</button></div>
+    <div class="btns"><button class="ghost" value="cancel" id="pw-cancel" formnovalidate>Cancel</button><button class="primary" value="save" id="pw-save">Save password</button></div>
   </form>
 </dialog>
 <dialog id="dlg">
