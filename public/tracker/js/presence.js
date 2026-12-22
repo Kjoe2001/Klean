@@ -83,7 +83,11 @@
       let h;
       if (!office) {
         card.className = 'card ci';
-        h = `<h2>Office check-in</h2><p class="sub">You’re on an office shift today${hrs ? ` (${esc(hrs)})` : ''}. Your BDM hasn’t set the office location yet, so there’s nothing to check in to. Log your activities as usual.</p>`;
+        card.className = 'card ci need';
+        h = `<h2>Record the office location and check in</h2>
+          <p class="sub">You’re on an office shift today${hrs ? ` (${esc(hrs)})` : ''}. The exact location of the office at <b>113 Airport West</b> hasn’t been recorded yet. If you are <b>inside the office now</b>, tap the button: your current location becomes the office pin and you’re checked in. Everyone will then need to be within <b>15 m</b> of it to check in, and <b>it can’t be changed</b>, so only do this from inside the office.</p>
+          <div class="btns" style="justify-content:flex-start"><button class="primary" id="ci-pin" type="button"${busy ? ' disabled' : ''}>${busy ? 'Finding your exact location…' : '📍 I’m in the office: record it and check me in'}</button></div>
+          <p class="m">Not in the office yet? Log your activities as usual and do this when you arrive.</p>`;
       } else if (!ci) {
         card.className = 'card ci need';
         h = `<h2>Check in at the office</h2>
@@ -101,6 +105,7 @@
       }
       card.innerHTML = h + `<p class="ci-msg${bad ? ' bad' : ''}" role="status">${esc(msg)}</p>`;
       $('#ci-go')?.addEventListener('click', checkIn);
+      $('#ci-pin')?.addEventListener('click', pinAndCheckIn);
       $('#ci-out')?.addEventListener('click', checkOut);
       if (ci && !ci.out_at) startPings(); else stopPings();
     }
@@ -122,6 +127,29 @@
         st.ci = data.checkin; busy = false; render('You’re checked in. You can log activities now.');
         const m = $('#formmsg'); if (m && /Check in at the office/.test(m.textContent)) m.textContent = '';
       } catch (e) { busy = false; render(errText(e), true); }
+    }
+
+    async function pinAndCheckIn() {
+      if (busy) return;
+      if (!confirm('Are you inside the office at 113 Airport West right now? Your current location will be locked as the office for everyone.')) return;
+      busy = true; render();
+      let c;
+      try { c = await getPos(acc => { const b = $('#ci-pin'); if (b) b.textContent = `Finding your exact location… ±${acc} m`; }, 10, 60000); }
+      catch (e) {
+        busy = false; render(errText(e), true);
+        sb.rpc('log_checkin_problem', { p_note: `phone: ${e.code || 'error'} while recording office` }).then(() => {}, () => {});
+        return;
+      }
+      const set = await sb.rpc('set_office', { p_lat: c.latitude, p_lng: c.longitude, p_acc: c.accuracy });
+      if (set.error && !/locked/.test(set.error.message)) { busy = false; return render(errText(set.error), true); }
+      if (set.data) st.office = set.data;
+      else { const o = await sb.from('office').select('name,lat,lng,radius_m').eq('id', 1).maybeSingle(); st.office = o.data; }
+      const { data, error } = await sb.rpc('check_in', { p_lat: c.latitude, p_lng: c.longitude, p_acc: c.accuracy });
+      busy = false;
+      if (error) return render(errText(error), true);
+      if (!data?.ok) return render(data?.message || 'Check-in refused.', true);
+      st.ci = data.checkin;
+      render(set.data ? 'Office location recorded and locked. You’re checked in.' : 'You’re checked in.');
     }
 
     async function checkOut() {
@@ -206,7 +234,7 @@
     const map = office ? `<a href="https://www.google.com/maps?q=${office.lat},${office.lng}" target="_blank" rel="noopener">View on map</a>` : '';
     let h = office
       ? `<p class="sub" style="margin:0"><b>🔒 ${esc(office.name)}</b>: staff on an Office shift must be within <b>${office.radius_m} m</b> of this point to check in. ${map}<br><span class="m">Pinned ${esc(new Date(office.updated_at).toLocaleString('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}. The office location is locked and can’t be changed.</span></p>`
-      : `<p class="notice" style="margin:0">Office: <b>113 Airport West, Accra</b>. Its exact pin hasn’t been recorded yet, so staff can’t check in. ${bdm ? 'Do this once, from inside the office: see below.' : 'The BDM records it once from inside the office.'}</p>`;
+      : `<p class="notice" style="margin:0">Office: <b>113 Airport West, Accra</b>. Its exact pin hasn’t been recorded yet. The first person on an Office shift to arrive can record it from their phone (My day)${bdm ? ', or you can do it below' : ', or the BDM can'}. It must be done from inside the office and is then locked.</p>`;
     if (bdm && !office) h += `<div class="offset">
       <p class="sub"><b>Record the office pin (one time only).</b> Stand inside the office at 113 Airport West on your phone, with Location / GPS on, and wait a few seconds. Staff will need to be within <b>15 m</b> of this exact spot to check in. <b>Once recorded it’s locked and can’t be changed</b>, so make sure you’re in the office.</p>
       <div class="btns" style="justify-content:flex-start"><button class="primary" id="off-set" type="button">📍 I’m in the office: record and lock the pin</button></div>
