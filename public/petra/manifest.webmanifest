@@ -1,6 +1,6 @@
 {
-  "name": "Petra Daily Activity Tracker",
-  "short_name": "Petra",
+  "name": "Petra Team Tracker",
+  "short_name": "Team Tracker",
   "description": "Log calls, emails and site visits, send end-of-day reports, and get team alerts.",
   "id": "/petra",
   "start_url": "/petra",

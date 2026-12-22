@@ -9,10 +9,10 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Petra">
+<meta name="apple-mobile-web-app-title" content="Team Tracker">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#1D3764">
-<title>Petra daily activity tracker</title>
+<title>Petra Team Tracker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
@@ -230,7 +230,7 @@ dialog::backdrop{background:#0D1830aa}
 .foot{background:var(--navy);color:#fff;margin-top:48px;position:relative;padding-top:40px}
 .foot::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#1D3764 0 28.9%,#46C8F3 0 46.2%,#F47920 0 62%,#F89822 0 80.5%,#5E5E5E 0 91.5%,#BABABA 0)}
 .fgrid{display:grid;grid-template-columns:1.4fr 1fr 1.2fr;gap:28px;padding-bottom:28px}
-.fbrand img{height:44px;display:block;margin-bottom:12px}.foot p{margin:0;opacity:.85;font-size:15px}
+.fbrand img{height:44px;display:block;margin-bottom:12px}.foot p.fname{font-size:20px;font-weight:700;opacity:1;margin-bottom:6px}.foot p{margin:0;opacity:.85;font-size:15px}
 .foot h4{margin:4px 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--orange)}
 .foot a{color:#fff;text-decoration:none;display:block;padding:4px 0;opacity:.9}.foot a:hover{opacity:1;text-decoration:underline}.foot a.inl{display:inline;padding:0;text-decoration:underline}
 .fbase{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #ffffff26;padding-block:16px 22px;font-size:13px;opacity:.8}.fbase a{display:inline;padding:0;text-decoration:underline}
@@ -264,7 +264,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 <section id="signin" hidden>
   <div class="sbox">
     <img src="logo-white.png" alt="Petra Trust — achieve more">
-    <h1>Daily activity tracker</h1>
+    <h1>Petra Team Tracker</h1>
     <p class="lead">Log your calls, emails and site visits, and send your end-of-day report.</p>
     <form id="si-form" class="card" novalidate>
       <label class="f">Username or work email<input type="text" id="si-email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -289,7 +289,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
       <div class="demo-list" id="si-people"></div>
     </div>
   </div>
-  <p class="sfoot"><a href="/petra/download">Get the app</a> · © Petra Trust · Built by Zelvoo</p>
+  <p class="sfoot">Petra Team Tracker · <a href="/petra/download">Get the app</a> · © Petra Trust · Built by Zelvoo</p>
 </section>
 <header class="top"><div class="wrap">
   <img src="logo-white.png" alt="Petra Trust — achieve more">
@@ -483,7 +483,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 
 <!-- HELP -->
 <section id="v-help" hidden>
-  <div class="band"><div class="wrap"><h1>How to use Petra</h1><p class="lead">Where to go and what to do, step by step.</p></div></div>
+  <div class="band"><div class="wrap"><h1>How to use Petra Team Tracker</h1><p class="lead">Where to go and what to do, step by step.</p></div></div>
   <div class="wrap help">
 
   <div class="for-staff">
@@ -521,17 +521,17 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
       <a class="hcard" href="#team"><h3>Team monitor</h3><p><b>Team status</b>: each person’s numbers vs target and report status. <b>All activity</b>, <b>Reports</b>, <b>Week summary</b>, and <b>Sign-ins</b> (who signed in when). Use the date arrows to look at another day.</p></a>
       <a class="hcard" href="#roster"><h3>Roster builder</h3><p>Shifts and assignments for everyone, a week at a time. People on Office, Field or Remote are “on duty” and get report reminders.</p></a>
       <a class="hcard" href="#chat"><h3>Messages</h3><p>A private conversation with each team member. Unread messages show a count; reminders the system sent appear in each chat.</p></a>
-      <div class="hcard"><h3>View as</h3><p>At the top: pick a team member to see Petra exactly as they see it (read-only). Choose <b>BDM dashboard</b> to go back.</p></div>
+      <div class="hcard"><h3>View as</h3><p>At the top: pick a team member to see Petra Team Tracker exactly as they see it (read-only). Choose <b>BDM dashboard</b> to go back.</p></div>
     </div>
     <div class="hcard">
       <h3>Instant alerts on your phone</h3>
-      <p>Open <b>Team monitor → Sign-ins</b> and tap <b>Turn on alerts on this device</b>. You’ll be notified when someone signs in, sends their report, messages you, and with a summary at 18:00. On iPhone, add Petra to your Home Screen first.</p>
+      <p>Open <b>Team monitor → Sign-ins</b> and tap <b>Turn on alerts on this device</b>. You’ll be notified when someone signs in, sends their report, messages you, and with a summary at 18:00. On iPhone, add Petra Team Tracker to your Home Screen first.</p>
     </div>
   </div>
 
     <h2 class="hh">Get the app</h2>
     <div class="hgrid">
-      <a class="hcard" href="/petra/download"><h3>Android and iPhone</h3><p>Install Petra on your phone so it opens like an app. Go to <b>zelvoo.app/petra/download</b>.</p></a>
+      <a class="hcard" href="/petra/download"><h3>Android and iPhone</h3><p>Install Petra Team Tracker on your phone so it opens like an app. Go to <b>zelvoo.app/petra/download</b>.</p></a>
       <div class="hcard for-staff"><h3>Alerts on your phone</h3><p>In <b>Messages</b>, tap <b>Turn on alerts on this device</b> to be notified when your BDM writes and when your report is due.</p></div>
       <div class="hcard"><h3>Something not working?</h3><p>Tap <b>↻ Refresh</b> first. Forgotten your password? Ask your BDM to have it reset. “Couldn’t save” usually means the connection dropped: refresh and try again.</p></div>
     </div>
@@ -562,11 +562,11 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 
 <footer class="foot">
   <div class="wrap fgrid">
-    <div class="fbrand"><img src="logo-white.png" alt="Petra Trust — achieve more"><p>Daily activity tracker for the Petra Trust business development team.</p></div>
-    <div><h4>Using Petra</h4><a href="#help">How to use Petra</a><a href="#chat">Messages</a><a href="/petra/download">Get the app</a></div>
+    <div class="fbrand"><img src="logo-white.png" alt="Petra Trust — achieve more"><p class="fname">Petra Team Tracker</p><p>Daily activity tracking for the Petra Trust business development team.</p></div>
+    <div><h4>Petra Team Tracker</h4><a href="#help">How to use Petra Team Tracker</a><a href="#chat">Messages</a><a href="/petra/download">Get the app</a></div>
     <div><h4>Need help?</h4><p>Message your BDM from <a href="#chat" class="inl">Messages</a>. Forgotten your password? Ask your BDM to have it reset.</p></div>
   </div>
-  <div class="wrap fbase"><span>© <span id="f-year">2026</span> Petra Trust. All rights reserved.</span><span>Built by <a href="https://www.zelvoo.app" target="_blank" rel="noopener">Zelvoo</a></span></div>
+  <div class="wrap fbase"><span>© <span id="f-year">2026</span> Petra Trust · Petra Team Tracker. All rights reserved.</span><span>Built by <a href="https://www.zelvoo.app" target="_blank" rel="noopener">Zelvoo</a></span></div>
 </footer>
 
 <dialog id="sdlg">
@@ -599,7 +599,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 </dialog>
 <dialog id="wdlg">
   <form method="dialog">
-    <h2 id="w-title">Welcome to Petra</h2>
+    <h2 id="w-title">Welcome to Petra Team Tracker</h2>
     <ol class="for-staff">
       <li><b>My day</b>: log every call, email and site visit as it happens, and see your targets.</li>
       <li>Before you leave, write your report and tap <b>Send report</b>. Reminders come every hour from 15:00 until it’s sent.</li>

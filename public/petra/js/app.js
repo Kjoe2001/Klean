@@ -239,7 +239,7 @@ $('#t-today').addEventListener('click',()=>setTeamDate(today()));
 $('#t-date').addEventListener('change',e=>{if(e.target.value)setTeamDate(e.target.value)});
 $('#t-copy').addEventListener('click',async()=>{
   const d=teamDate,rows=teamRows(d),tot=rows.reduce((t,r)=>(t.c+=r.s?.c||0,t.e+=r.s?.e||0,t.v+=r.s?.v||0,t),{c:0,e:0,v:0});
-  const txt=[`Petra team activity: ${fday(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`,`Reports sent: ${$('#k-sent').textContent} on duty`,`Calls ${tot.c} · Emails ${tot.e} · Site visits ${tot.v}`,'',...rows.map(r=>{const f=(n,k)=>{const x=r.duty?tgt(r.id,k):null;return x==null?n:`${n}/${x}`};return`- ${r.name}: ${r.st[1]} (${f(r.s?.c||0,'call')} calls, ${f(r.s?.e||0,'email')} emails, ${f(r.s?.v||0,'visit')} visits)`}),'',$('#outline').textContent].join('\n');
+  const txt=[`Petra Team Tracker: team activity, ${fday(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`,`Reports sent: ${$('#k-sent').textContent} on duty`,`Calls ${tot.c} · Emails ${tot.e} · Site visits ${tot.v}`,'',...rows.map(r=>{const f=(n,k)=>{const x=r.duty?tgt(r.id,k):null;return x==null?n:`${n}/${x}`};return`- ${r.name}: ${r.st[1]} (${f(r.s?.c||0,'call')} calls, ${f(r.s?.e||0,'email')} emails, ${f(r.s?.v||0,'visit')} visits)`}),'',$('#outline').textContent].join('\n');
   try{await navigator.clipboard.writeText(txt);$('#t-copy').textContent='Copied'}catch{$('#t-copy').textContent='Copy blocked'}
   setTimeout(()=>$('#t-copy').textContent='Copy summary',1800);
 });
