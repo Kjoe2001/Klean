@@ -262,6 +262,29 @@ body[data-role=staff] .for-bdm,body[data-role=bdm] .for-staff,body:not([data-rol
 .demo-list small{color:var(--mute);font-weight:400}
 body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!important}
 .acct{min-height:36px;padding:0 12px;font-size:14px}.top .ghost{color:#fff;border-color:#ffffff55}
+/* Weekly report */
+.wr-exp{margin-top:20px}
+.wr-hl{margin:8px 0 0;padding:18px 22px 18px 40px}.wr-hl li{margin:4px 0;line-height:1.5}
+.wr-bar.ok i{background:var(--sent)}.wr-bar.mid i{background:var(--orange)}.wr-bar.bad i{background:var(--miss)}
+.wr-grid{border-collapse:collapse;width:100%;min-width:860px;font-size:13px;margin-top:8px}
+.wr-grid th,.wr-grid td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+.wr-grid th{background:var(--bg);font-size:12px}.wr-grid th.is-today{color:var(--deep)}
+.wr-grid td.off{color:var(--mute);background:rgba(0,0,0,.02)}
+.wr-grid td.hitc{background:rgba(31,140,90,.10)}.wr-grid td.missc{background:rgba(200,50,50,.08)}
+.wr-grid td b{display:block;font-size:14px}.wr-grid .m.bad{color:var(--miss)}
+.wr-rep{margin-top:10px;padding:14px 18px}.wr-rep summary{cursor:pointer;font-size:16px}
+.wr-day{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.wr-day h4{margin:0 0 6px;font-size:15px}.wr-day p{margin:4px 0;white-space:pre-wrap}
+.wr-gen{margin-top:24px;margin-bottom:24px}
+@media print{
+  @page{margin:12mm}
+  body{background:#fff}
+  .top,.foot,#toasts,.wr-ctrl,section:not(#v-weekly),dialog{display:none!important}
+  #v-weekly{display:block!important}
+  .band{-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:16px 0}
+  .wr-grid{min-width:0;font-size:10px}.scroll{overflow:visible!important}
+  .sect,.wr-rep,tr{break-inside:avoid}.wr-rep summary::marker{content:''}
+  a{color:inherit;text-decoration:none}
+}
 </style>
 <script src="js/table-labels.js"></script>
 </head>
@@ -301,6 +324,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
   <nav aria-label="Views">
     <a href="#day" id="nav-day">My day</a>
     <a href="#team" id="nav-team" hidden>Team monitor</a>
+    <a href="#weekly" id="nav-weekly" hidden>Weekly report</a>
     <a href="#roster" id="nav-roster">My schedule</a>
     <a href="#chat" id="nav-chat" hidden>Messages<span class="nbadge" id="chat-badge" hidden></span></a>
     <a href="#help" id="nav-help">Help</a>
@@ -493,6 +517,27 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
   </div></div>
 </section>
 
+<!-- WEEKLY REPORT -->
+<section id="v-weekly" hidden>
+  <div class="band"><div class="wrap">
+    <div class="bandrow">
+      <div><h1>Weekly report</h1><p class="lead" id="wr-range"></p></div>
+      <div class="ctrl wr-ctrl">
+        <button class="ghost" id="wr-prev" aria-label="Previous week">‹</button>
+        <button class="ghost" id="wr-last">Last week</button>
+        <button class="ghost" id="wr-this">This week</button>
+        <button class="ghost" id="wr-next" aria-label="Next week">›</button>
+      </div>
+    </div>
+    <div class="stats" id="wr-stats"></div>
+    <div class="ctrl wr-ctrl wr-exp">
+      <button class="ghost" id="wr-print">Print / Save as PDF</button>
+      <button class="ghost" id="wr-csv">Download CSV</button>
+      <button class="ghost" id="wr-copy">Copy summary</button>
+    </div>
+  </div></div>
+  <div id="wr-body"><p class="wrap m">Loading…</p></div>
+</section>
 <!-- HELP -->
 <section id="v-help" hidden>
   <div class="band"><div class="wrap"><h1>How to use Tracker Homes Unit</h1><p class="lead">Where to go and what to do, step by step.</p></div></div>
@@ -528,6 +573,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
         <li><b>Read reports and activity.</b> Tap a name in <b>Team status</b> to read their whole day. <b>All activity</b> is the live feed; <b>Reports</b> shows every end-of-day report.</li>
         <li><b>Message anyone privately</b> from <b>Messages</b>.</li>
         <li><b>Check office attendance.</b> In <b>Team monitor → Office check-ins</b>, see who checked in at the office, when, how far from the office, and whether they stayed. Record the office pin there once, standing inside 113 Airport West with your phone; it’s then locked.</li>
+        <li><b>Review the week in Weekly report.</b> Every Saturday at 08:00 you get the week’s summary on your phone. Open <b>Weekly report</b> for the full picture: scorecard against target, day by day, office attendance, site visits and every end-of-day report. <b>Print / Save as PDF</b> or <b>Download CSV</b> to share it.</li>
       </ol>
     </div>
     <h2 class="hh">Where to find things</h2>
@@ -539,7 +585,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     </div>
     <div class="hcard">
       <h3>Instant alerts on your phone</h3>
-      <p>Open <b>Team monitor → Sign-ins</b> and tap <b>Turn on alerts on this device</b>. You’ll be notified when someone signs in, sends their report, messages you, and with a summary at 18:00. On iPhone, add Tracker Homes Unit to your Home Screen first.</p>
+      <p>Open <b>Team monitor → Sign-ins</b> and tap <b>Turn on alerts on this device</b>. You’ll be notified when someone signs in, sends their report, messages you, with a summary at 18:00, and with the weekly report every Saturday at 08:00. On iPhone, add Tracker Homes Unit to your Home Screen first.</p>
     </div>
   </div>
 
@@ -552,6 +598,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
         <li><b>Follow the activity.</b> <b>All activity</b> is the live feed, <b>Reports</b> has every end-of-day report, and <b>Week summary</b> totals the week for each person.</li>
         <li><b>Check the roster.</b> <b>Team roster</b> shows who is on duty each day, as the BDM set it.</li>
         <li><b>Check office attendance.</b> <b>Office check-ins</b> shows who checked in at the office, when, how far away, refused attempts, and whether they stayed during their shift.</li>
+        <li><b>Review the week.</b> <b>Weekly report</b> has the complete week for the team: scorecard, day by day, attendance, site visits and reports. Print it, save it as a PDF or download a CSV.</li>
       </ol>
       <p class="m">Your access is view only: shifts are set by the BDM, and staff chats stay private between each person and the BDM.</p>
     </div>
@@ -643,6 +690,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     <ol class="for-bdm">
       <li><b>Roster builder</b>: set each person’s shifts for the week.</li>
       <li><b>Team monitor</b>: follow activity against targets, read reports, and see who signed in.</li>
+      <li><b>Weekly report</b>: the complete week, sent to your phone every Saturday at 08:00.</li>
       <li><b>Messages</b>: chat privately with each team member. Turn on phone alerts in <b>Team monitor → Sign-ins</b>.</li>
     </ol>
     <ol class="for-hod">

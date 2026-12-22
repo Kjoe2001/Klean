@@ -332,15 +332,15 @@ async function resolveNames(ids){
 }
 function route(){
   let v=location.hash.slice(1),sm=staffMode();
-  if(!['day','team','roster','chat','help'].includes(v))v=sm?'day':'team';
-  if(v==='team'&&sm)v='day';
+  if(!['day','team','weekly','roster','chat','help'].includes(v))v=sm?'day':'team';
+  if((v==='team'||v==='weekly')&&sm)v='day';
   if(v==='day'&&!sm)v='team';
   if(v==='chat'&&ro)v='team';
-  for(const k of['day','team','roster','chat','help']){$('#v-'+k).hidden=k!==v;const a=$('#nav-'+k);k===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
+  for(const k of['day','team','weekly','roster','chat','help']){$('#v-'+k).hidden=k!==v;const a=$('#nav-'+k);k===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
 }
 function applyMode(){
   const sm=staffMode();
-  $('#nav-team').hidden=sm;$('#nav-day').hidden=!sm;
+  $('#nav-team').hidden=sm;$('#nav-weekly').hidden=sm;$('#nav-day').hidden=!sm;
   $('#nav-roster').textContent=sm?'My schedule':ro?'Team roster':'Roster builder';
   $('#w-h1').textContent=sm?'My schedule':ro?'Team roster':'Roster builder';
   $('#w-help').textContent=sm?'Your shifts and assignments, set by your manager. Only you and your manager can see them.':ro?'Each team member’s shifts, hours and assignments, as set by the BDM. View only.':'Set each team member’s shift, hours and assignments for every day. Each person sees only their own schedule, never their colleagues’.';

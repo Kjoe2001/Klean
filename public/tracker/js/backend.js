@@ -235,8 +235,11 @@ async function enter(session) {
   else if (data.role === 'bdm') { watchSignins(sb); setupPush(sb).catch(e => { $('#push-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
   else { $('#cpush-card').hidden = false; setupPush(sb, 'c', 'Get a notification when your BDM messages you, and a reminder when your report is due.', 'Alerts are on for this device. You’ll be notified when your BDM messages you and when your report is due.').catch(e => { $('#cpush-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
   window.__petraChat = { sb, me, profile: data };
-  { const s = document.createElement('script'); s.src = 'js/presence.js'; document.body.append(s); }
-  if (data.role !== 'hod') { const s = document.createElement('script'); s.src = 'js/chat.js'; document.body.append(s); }
+  // async=false keeps these in order: chat.js removes window.__petraChat, so it must run last.
+  const load = src => { const s = document.createElement('script'); s.src = src; s.async = false; document.body.append(s); };
+  load('js/presence.js');
+  if (data.role === 'bdm' || data.role === 'hod') load('js/weekly.js');
+  if (data.role !== 'hod') load('js/chat.js');
   if (session.user.user_metadata?.must_set_password) changePassword(true);
 }
 
