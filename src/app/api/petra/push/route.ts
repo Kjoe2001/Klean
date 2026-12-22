@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
   if (!subs?.length) return json(200, { sent: 0, note: 'No phone has turned on alerts.' });
 
   const payload = Buffer.from(JSON.stringify({
-    title: `Petra Team Tracker · ${TITLES[kind] || 'Alert'}`,
+    title: `Tracker Homes Unit · ${TITLES[kind] || 'Alert'}`,
     body: text.replace(/\*/g, '').slice(0, 1800),
     tag: kind === 'reminder' ? 'reminder' : kind === 'signin' || kind === 'test' || kind === 'chat' ? undefined : `${kind}-${Date.now()}`,
     url: kind === 'chat' ? '/petra#chat' : kind === 'reminder' ? '/petra#day' : '/petra',

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Tracker Homes Unit">
+  <rect width="64" height="64" rx="14" fill="#E5B53F"/>
+  <path d="M12 30 32 13l20 17" fill="none" stroke="#143D35" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M17 28v21h30V28" fill="none" stroke="#143D35" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="23.5" y="38" width="4.5" height="8" rx="1" fill="#143D35"/>
+  <rect x="30" y="33" width="4.5" height="13" rx="1" fill="#143D35"/>
+  <rect x="36.5" y="28" width="4.5" height="18" rx="1" fill="#143D35"/>
+</svg>

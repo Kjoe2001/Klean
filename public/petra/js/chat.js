@@ -21,7 +21,7 @@
   $('#c-list').hidden = !bdm;
 
   const visible = () => !$('#v-chat').hidden && document.visibilityState === 'visible';
-  const nameOf = e => e === 'system' ? 'Petra Team Tracker reminder' : e === me ? 'You' : names[e] || e.split('@')[0];
+  const nameOf = e => e === 'system' ? 'Tracker Homes Unit reminder' : e === me ? 'You' : names[e] || e.split('@')[0];
   const unreadFor = staffEmail => msgs.filter(m => m.staff_email === staffEmail && !m.read_at && m.sender_email !== me && (bdm ? m.sender_email === staffEmail : true)).length;
 
   async function loadPeople() {

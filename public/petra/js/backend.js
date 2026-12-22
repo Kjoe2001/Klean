@@ -227,7 +227,7 @@ async function enter(session) {
   const { data, error } = await sb.from('members').select('email,name,role,status').eq('email', me).maybeSingle();
   if (error || !data || data.status !== 'Active') {
     await sb.auth.signOut(); showSignin();
-    fatal(error ? 'Could not reach the tracker: ' + error.message : 'This account has not been added to Petra Team Tracker yet. Ask your BDM to add you.');
+    fatal(error ? 'Could not reach the tracker: ' + error.message : 'This account has not been added to Tracker Homes Unit yet. Ask your BDM to add you.');
     return;
   }
   launch(cloudStore(sb, me), me, data, signOut, changePassword);
@@ -277,8 +277,8 @@ async function setupPush(sb, p = '', what = 'Get a notification when someone sig
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   if (!supported || (ios && !standalone)) {
     on.hidden = true;
-    msg(ios ? 'To get alerts on this iPhone: tap the Share button, choose “Add to Home Screen”, then open Petra Team Tracker from the new icon on your Home Screen and sign in. The “Turn on alerts” button appears there.'
-            : 'This browser can’t show alerts. Use Chrome, Edge or Safari, or the Petra Team Tracker app on your iPhone’s Home Screen.');
+    msg(ios ? 'To get alerts on this iPhone: tap the Share button, choose “Add to Home Screen”, then open Tracker Homes Unit from the new icon on your Home Screen and sign in. The “Turn on alerts” button appears there.'
+            : 'This browser can’t show alerts. Use Chrome, Edge or Safari, or the Tracker Homes Unit app on your iPhone’s Home Screen.');
     return;
   }
   const key = (() => { const b = atob(CFG.vapidPublic.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); })();
@@ -287,7 +287,7 @@ async function setupPush(sb, p = '', what = 'Get a notification when someone sig
     const live = !!sub && Notification.permission === 'granted';
     on.hidden = live; test.hidden = !live; off.hidden = !live;
     msg(live ? onNote
-             : Notification.permission === 'denied' ? 'Alerts are blocked for Petra Team Tracker. Allow notifications for Petra Team Tracker in your phone’s Settings, then come back here.'
+             : Notification.permission === 'denied' ? 'Alerts are blocked for Tracker Homes Unit. Allow notifications for Tracker Homes Unit in your phone’s Settings, then come back here.'
              : what);
   };
   let sub = await reg.pushManager.getSubscription();

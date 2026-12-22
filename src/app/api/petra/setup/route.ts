@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     .from('members').select('name,status').eq('email', email).maybeSingle();
   if (mErr) return json(502, { error: 'Could not reach the tracker. Try again shortly.' });
   if (!member || member.status !== 'Active')
-    return json(404, { error: 'That name isn’t on the Petra team list. Check the spelling (for example ama.mensah), or ask your BDM.' });
+    return json(404, { error: 'That name isn’t on the Tracker Homes Unit team list. Check the spelling (for example ama.mensah), or ask your BDM.' });
 
   const { error } = await admin.auth.admin.createUser({
     email,

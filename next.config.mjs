@@ -25,10 +25,10 @@ const nextConfig = {
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
       { key: 'Cache-Control', value: 'no-cache' },
-    ] }, { source: '/petra/download/Petra.apk', headers: [
+    ] }, { source: '/petra/download/TrackerHomesUnit.apk', headers: [
       { key: 'Content-Type', value: 'application/vnd.android.package-archive' },
-      { key: 'Content-Disposition', value: 'attachment; filename="Petra.apk"' },
-    ] }, { source: '/petra/download/Petra.mobileconfig', headers: [
+      { key: 'Content-Disposition', value: 'attachment; filename="TrackerHomesUnit.apk"' },
+    ] }, { source: '/petra/download/TrackerHomesUnit.mobileconfig', headers: [
       { key: 'Content-Type', value: 'application/x-apple-aspen-config' },
     ] }, { source: '/.well-known/assetlinks.json', headers: [
       { key: 'Content-Type', value: 'application/json' },

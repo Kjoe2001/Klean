@@ -11,15 +11,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Team Tracker">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#1D3764">
-<title>Petra Team Tracker</title>
+<meta name="theme-color" content="#143D35">
+<title>Tracker Homes Unit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--navy:#1D3764;--orange:#F89822;--deep:#F47920;--sky:#46C8F3;--miss:#D64545;
---bg:light-dark(#fff,#0D1830);--ink:light-dark(#1F2A3C,#E9EEF6);--head:light-dark(#1D3764,#fff);--mute:light-dark(#5E6675,#A3AEC2);
---line:light-dark(#DCE0E8,#2A3C62);--card:light-dark(#F5F7FA,#13213F);--field:light-dark(#fff,#0F1C37);--sent:light-dark(#1D3764,#46C8F3);--onsent:light-dark(#fff,#0B2340);
+:root{color-scheme:light dark;--navy:#143D35;--orange:#E5B53F;--deep:#C98A1C;--sky:#74D3A8;--miss:#D64545;
+--bg:light-dark(#fff,#0A1C18);--ink:light-dark(#1F2A3C,#E9EEF6);--head:light-dark(#143D35,#fff);--mute:light-dark(#5E6675,#A3AEC2);
+--line:light-dark(#DCE0E8,#24453B);--card:light-dark(#F5F7FA,#10261F);--field:light-dark(#fff,#0C211B);--sent:light-dark(#143D35,#74D3A8);--onsent:light-dark(#fff,#0B2A24);
 --warn:light-dark(#FFF3E2,#3A2A10);--warnink:light-dark(#6B4200,#FFD7A0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -28,7 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lato,system-u
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
 .top{background:var(--navy);color:#fff;border-bottom:1px solid #ffffff1f}
 .top .wrap{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding-block:12px 0}
-.top img{height:46px;width:auto;display:block;margin-right:auto}
+.top .brand{display:flex;align-items:center;gap:12px;margin-right:auto;color:#fff;text-decoration:none;font-weight:900;font-size:21px;letter-spacing:-.01em;white-space:nowrap}.top .brand img{height:42px;width:42px;display:block}
 .top nav{order:10;flex:1 1 100%;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 0 2px}.top nav::-webkit-scrollbar{display:none}
 .top nav a{border-radius:6px 6px 0 0}.top nav #nav-help{margin-left:auto}
 nav a{white-space:nowrap;color:#fff;text-decoration:none;padding:10px 14px;border-radius:6px;font-weight:700;opacity:.78;min-height:44px;display:flex;align-items:center}
@@ -36,9 +36,9 @@ nav a:hover{opacity:1}
 nav a[aria-current=page]{opacity:1;background:#ffffff14;box-shadow:inset 0 -3px var(--orange)}
 #who{font-size:14px;opacity:.85}
 .role{font-size:13px;font-weight:700;padding:4px 12px;border-radius:99px;background:var(--orange);color:#1A1A1A}
-.role.staff{background:var(--sky);color:#0B2340}
+.role.staff{background:var(--sky);color:#0B2A24}
 .band{background:var(--navy);color:#fff;padding:28px 0 34px;position:relative;margin-bottom:6px}
-.band::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:linear-gradient(90deg,#1D3764 0 28.9%,#46C8F3 0 46.2%,#F47920 0 62%,#F89822 0 80.5%,#5E5E5E 0 91.5%,#BABABA 0)}
+.band::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:linear-gradient(90deg,var(--orange),var(--sky))}
 .band h1{font:900 clamp(32px,5vw,48px)/1.05 Lato,sans-serif;margin:0}
 .band .lead{margin:6px 0 0;font-size:17px;opacity:.88}
 .bandrow{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
@@ -64,7 +64,7 @@ button.stat{cursor:pointer}
 .c-msgs{list-style:none;margin:0;padding:16px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:8px}
 .c-msgs li{max-width:78%;padding:9px 13px;border-radius:14px;background:var(--card);border:1px solid var(--line);align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
 .c-msgs li.me{align-self:flex-end;background:var(--navy);color:#fff;border-color:var(--navy)}
-.c-msgs li.sys{align-self:center;max-width:92%;background:#FFF4E5;color:#5A3A00;border-color:#F8982266;font-size:15px}
+.c-msgs li.sys{align-self:center;max-width:92%;background:#FFF4E5;color:#5A3A00;border-color:#E5B53F66;font-size:15px}
 .c-msgs li small{display:block;font-size:12px;opacity:.7;margin-top:3px}
 .c-msgs .day{align-self:center;background:none;border:0;color:var(--mute);font-size:13px;padding:2px}
 .c-msgs .empty{align-self:center;background:none;border:0;color:var(--mute)}
@@ -78,7 +78,7 @@ td.n small{color:var(--mute);margin-left:1px}td.n .hit{color:var(--sent);font-we
 .stat span{font-size:14px;opacity:.85}
 .stat.txt b{font-size:24px;line-height:1.2;color:#fff;padding-top:14px}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:99px;font-size:14px;font-weight:700;margin-top:12px}
-.pill.duty{background:var(--sky);color:#0B2340}
+.pill.duty{background:var(--sky);color:#0B2A24}
 .pill.off{background:#ffffff22;color:#fff}
 .notice{background:var(--warn);color:var(--warnink);padding:12px 16px;border-radius:8px;margin-top:20px;font-weight:700}
 .cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;padding-block:32px 16px;align-items:start}
@@ -120,7 +120,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .acts b{display:block;padding-top:7px}
 .ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
 .ic.call{background:var(--navy);color:#fff;box-shadow:0 0 0 1px #ffffff30}
-.ic.email{background:var(--sky);color:#0B2340}
+.ic.email{background:var(--sky);color:#0B2A24}
 .ic.visit{background:var(--orange);color:#1A1A1A}
 .x{min-height:44px;width:44px;padding:0;background:transparent;color:var(--mute);font-size:22px;font-weight:400}
 .x:hover{color:var(--miss)}
@@ -194,7 +194,7 @@ tr.sel td{background:var(--card)}
 .rt td:first-child{min-width:150px;padding-top:12px}.rt tr.cov td{font-weight:900;color:var(--head);text-align:center;border-bottom:0}.rt tr.cov td:first-child{text-align:left}
 .cell{width:100%;min-height:72px;padding:8px;text-align:left;font-weight:400;font-size:13px;line-height:1.35;background:transparent;border:1px dashed var(--line);color:var(--mute);display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .cell b{font-size:14px}.cell .tk{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:.9}
-.t-office{background:var(--navy);color:#fff;border:1px solid #ffffff30}.t-field{background:var(--orange);color:#1A1A1A;border:0}.t-remote{background:var(--sky);color:#0B2340;border:0}
+.t-office{background:var(--navy);color:#fff;border:1px solid #ffffff30}.t-field{background:var(--orange);color:#1A1A1A;border:0}.t-remote{background:var(--sky);color:#0B2A24;border:0}
 .t-leave{background:#5E5E5E;color:#fff;border:0}.t-off{border:1px solid var(--line);color:var(--ink)}
 .lnk{background:none;padding:0;min-height:32px;color:var(--mute);font-weight:400;font-size:13px;text-decoration:underline}
 .shift{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;font-size:14px;font-weight:700}.shift.t-none{border:1px dashed var(--line);color:var(--mute)}
@@ -205,7 +205,7 @@ tr.sel td{background:var(--card)}
 #sdlg{max-width:560px}
 .viewas{display:flex;align-items:center;gap:8px;font-size:13px}.viewas select{width:auto;margin:0;padding:6px 10px;font-size:14px;background:#ffffff14;color:#fff;border-color:#ffffff55;min-height:36px}
 .viewas option{color:#1F2A3C;background:#fff}
-@media(max-width:900px){.top img{height:38px}#role{display:none!important}.top .acct{padding:6px 11px;min-height:38px;font-size:14px}
+@media(max-width:900px){.top .brand{font-size:18px;gap:10px}.top .brand img{height:36px;width:36px}#role{display:none!important}.top .acct{padding:6px 11px;min-height:38px;font-size:14px}
  .viewas{order:9;flex:1 1 100%}.viewas select{flex:1}}
 @media(max-width:520px){#who{display:none}}
 .preview{background:var(--orange);color:#1A1A1A;font-weight:700}.preview .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-block:8px}
@@ -224,13 +224,13 @@ tr.sel td{background:var(--card)}
 .wbar{display:flex;align-items:center;gap:8px}.wbar i{display:block;height:10px;border-radius:5px;background:var(--orange);min-width:2px}
 tr.tot td{font-weight:900;border-top:2px solid var(--line)}
 dialog{border:0;border-radius:14px;padding:26px;max-width:440px;width:calc(100% - 32px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
-dialog::backdrop{background:#0D1830aa}
+dialog::backdrop{background:#0A1C18aa}
 .btns{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
 .btns button{flex:1}
 .foot{background:var(--navy);color:#fff;margin-top:48px;position:relative;padding-top:40px}
-.foot::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#1D3764 0 28.9%,#46C8F3 0 46.2%,#F47920 0 62%,#F89822 0 80.5%,#5E5E5E 0 91.5%,#BABABA 0)}
+.foot::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,var(--orange),var(--sky))}
 .fgrid{display:grid;grid-template-columns:1.4fr 1fr 1.2fr;gap:28px;padding-bottom:28px}
-.fbrand img{height:44px;display:block;margin-bottom:12px}.foot p.fname{font-size:20px;font-weight:700;opacity:1;margin-bottom:6px}.foot p{margin:0;opacity:.85;font-size:15px}
+.fbrand img{height:48px;width:48px;display:block;margin-bottom:12px}.foot p.fname{font-size:20px;font-weight:700;opacity:1;margin-bottom:6px}.foot p{margin:0;opacity:.85;font-size:15px}
 .foot h4{margin:4px 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--orange)}
 .foot a{color:#fff;text-decoration:none;display:block;padding:4px 0;opacity:.9}.foot a:hover{opacity:1;text-decoration:underline}.foot a.inl{display:inline;padding:0;text-decoration:underline}
 .fbase{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #ffffff26;padding-block:16px 22px;font-size:13px;opacity:.8}.fbase a{display:inline;padding:0;text-decoration:underline}
@@ -249,8 +249,8 @@ body[data-role=staff] .for-bdm,body[data-role=bdm] .for-staff,body:not([data-rol
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 #signin{min-height:100vh;background:var(--navy);display:grid;place-items:center;padding:32px 16px;position:relative}
-#signin::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,#1D3764 0 28.9%,#46C8F3 0 46.2%,#F47920 0 62%,#F89822 0 80.5%,#5E5E5E 0 91.5%,#BABABA 0)}
-.sbox{width:100%;max-width:440px;color:#fff}.sbox img{height:64px;display:block;margin-bottom:28px}
+#signin::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,var(--orange),var(--sky))}
+.sbox{width:100%;max-width:440px;color:#fff}.sbox img{height:72px;width:72px;display:block;margin-bottom:24px}
 .sbox h1{font:900 clamp(32px,6vw,44px)/1.05 Lato,sans-serif;margin:0}.sbox .lead{opacity:.88;margin:8px 0 24px}
 .sbox .card{color:var(--ink);background:var(--bg);margin-top:16px}.sbox .send{margin-top:18px}
 #si-msg,#pw-msg{color:var(--miss);font-weight:700;font-size:14px;margin:10px 0 0;min-height:1px}
@@ -264,8 +264,8 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 <body class="out">
 <section id="signin" hidden>
   <div class="sbox">
-    <img src="logo-white.png" alt="Petra Trust — achieve more">
-    <h1>Petra Team Tracker</h1>
+    <img src="mark.svg" alt="">
+    <h1>Tracker Homes Unit</h1>
     <p class="lead">Log your calls, emails and site visits, and send your end-of-day report.</p>
     <form id="si-form" class="card" novalidate>
       <label class="f">Username or work email<input type="text" id="si-email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -290,10 +290,10 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
       <div class="demo-list" id="si-people"></div>
     </div>
   </div>
-  <p class="sfoot">Petra Team Tracker · <a href="/petra/download">Get the app</a> · © Petra Trust · Built by Zelvoo</p>
+  <p class="sfoot"><a href="/petra/download">Get the app</a> · © Tracker Homes Unit · Built by Zelvoo</p>
 </section>
 <header class="top"><div class="wrap">
-  <img src="logo-white.png" alt="Petra Trust — achieve more">
+  <a class="brand" href="#"><img src="mark.svg" alt=""><span>Tracker Homes Unit</span></a>
   <nav aria-label="Views">
     <a href="#day" id="nav-day">My day</a>
     <a href="#team" id="nav-team" hidden>Team monitor</a>
@@ -484,7 +484,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 
 <!-- HELP -->
 <section id="v-help" hidden>
-  <div class="band"><div class="wrap"><h1>How to use Petra Team Tracker</h1><p class="lead">Where to go and what to do, step by step.</p></div></div>
+  <div class="band"><div class="wrap"><h1>How to use Tracker Homes Unit</h1><p class="lead">Where to go and what to do, step by step.</p></div></div>
   <div class="wrap help">
 
   <div class="for-staff">
@@ -522,11 +522,11 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
       <a class="hcard" href="#team"><h3>Team monitor</h3><p><b>Team status</b>: each person’s numbers vs target and report status. <b>All activity</b>, <b>Reports</b>, <b>Week summary</b>, and <b>Sign-ins</b> (who signed in when). Use the date arrows to look at another day.</p></a>
       <a class="hcard" href="#roster"><h3>Roster builder</h3><p>Shifts and assignments for everyone, a week at a time. People on Office, Field or Remote are “on duty” and get report reminders.</p></a>
       <a class="hcard" href="#chat"><h3>Messages</h3><p>A private conversation with each team member. Unread messages show a count; reminders the system sent appear in each chat.</p></a>
-      <div class="hcard"><h3>View as</h3><p>At the top: pick a team member to see Petra Team Tracker exactly as they see it (read-only). Choose <b>BDM dashboard</b> to go back.</p></div>
+      <div class="hcard"><h3>View as</h3><p>At the top: pick a team member to see Tracker Homes Unit exactly as they see it (read-only). Choose <b>BDM dashboard</b> to go back.</p></div>
     </div>
     <div class="hcard">
       <h3>Instant alerts on your phone</h3>
-      <p>Open <b>Team monitor → Sign-ins</b> and tap <b>Turn on alerts on this device</b>. You’ll be notified when someone signs in, sends their report, messages you, and with a summary at 18:00. On iPhone, add Petra Team Tracker to your Home Screen first.</p>
+      <p>Open <b>Team monitor → Sign-ins</b> and tap <b>Turn on alerts on this device</b>. You’ll be notified when someone signs in, sends their report, messages you, and with a summary at 18:00. On iPhone, add Tracker Homes Unit to your Home Screen first.</p>
     </div>
   </div>
 
@@ -551,7 +551,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 
     <h2 class="hh">Get the app</h2>
     <div class="hgrid">
-      <a class="hcard" href="/petra/download"><h3>Android and iPhone</h3><p>Install Petra Team Tracker on your phone so it opens like an app. Go to <b>zelvoo.app/petra/download</b>.</p></a>
+      <a class="hcard" href="/petra/download"><h3>Android and iPhone</h3><p>Install Tracker Homes Unit on your phone so it opens like an app. Go to <b>zelvoo.app/petra/download</b>.</p></a>
       <div class="hcard for-staff"><h3>Alerts on your phone</h3><p>In <b>Messages</b>, tap <b>Turn on alerts on this device</b> to be notified when your BDM writes and when your report is due.</p></div>
       <div class="hcard"><h3>Something not working?</h3><p>Tap <b>↻ Refresh</b> first. Forgotten your password? Ask your BDM to have it reset. “Couldn’t save” usually means the connection dropped: refresh and try again.</p></div>
     </div>
@@ -582,11 +582,11 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 
 <footer class="foot">
   <div class="wrap fgrid">
-    <div class="fbrand"><img src="logo-white.png" alt="Petra Trust — achieve more"><p class="fname">Petra Team Tracker</p><p>Daily activity tracking for the Petra Trust business development team.</p></div>
-    <div><h4>Petra Team Tracker</h4><a href="#help">How to use Petra Team Tracker</a><a href="#chat">Messages</a><a href="/petra/download">Get the app</a></div>
+    <div class="fbrand"><img src="mark.svg" alt=""><p class="fname">Tracker Homes Unit</p><p>Daily activity tracking for the business development team.</p></div>
+    <div><h4>Tracker Homes Unit</h4><a href="#help">How to use Tracker Homes Unit</a><a href="#chat">Messages</a><a href="/petra/download">Get the app</a></div>
     <div><h4>Need help?</h4><p>Message your BDM from <a href="#chat" class="inl">Messages</a>. Forgotten your password? Ask your BDM to have it reset.</p></div>
   </div>
-  <div class="wrap fbase"><span>© <span id="f-year">2026</span> Petra Trust · Petra Team Tracker. All rights reserved.</span><span>Built by <a href="https://www.zelvoo.app" target="_blank" rel="noopener">Zelvoo</a></span></div>
+  <div class="wrap fbase"><span>© <span id="f-year">2026</span> Tracker Homes Unit. All rights reserved.</span><span>Built by <a href="https://www.zelvoo.app" target="_blank" rel="noopener">Zelvoo</a></span></div>
 </footer>
 
 <dialog id="sdlg">
@@ -619,7 +619,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 </dialog>
 <dialog id="wdlg">
   <form method="dialog">
-    <h2 id="w-title">Welcome to Petra Team Tracker</h2>
+    <h2 id="w-title">Welcome to Tracker Homes Unit</h2>
     <ol class="for-staff">
       <li><b>My day</b>: log every call, email and site visit as it happens, and see your targets.</li>
       <li>Before you leave, write your report and tap <b>Send report</b>. Reminders come every hour from 15:00 until it’s sent.</li>
