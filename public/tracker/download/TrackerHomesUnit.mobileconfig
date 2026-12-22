@@ -11,9 +11,9 @@
       <key>IsRemovable</key><true/>
       <key>Label</key><string>Team Tracker</string>
       <key>Precomposed</key><true/>
-      <key>URL</key><string>https://www.zelvoo.app/petra</string>
+      <key>URL</key><string>https://www.zelvoo.app/tracker</string>
       <key>PayloadType</key><string>com.apple.webClip.managed</string>
-      <key>PayloadIdentifier</key><string>app.zelvoo.petra.webclip</string>
+      <key>PayloadIdentifier</key><string>app.zelvoo.trackerhomes.webclip</string>
       <key>PayloadUUID</key><string>BD2247E3-FB59-4F02-BA6E-89D5D4912547</string>
       <key>PayloadVersion</key><integer>1</integer>
       <key>PayloadDisplayName</key><string>Tracker Homes Unit icon</string>
@@ -22,7 +22,7 @@
   <key>PayloadDisplayName</key><string>Tracker Homes Unit</string>
   <key>PayloadDescription</key><string>Adds Tracker Homes Unit to your Home Screen.</string>
   <key>PayloadOrganization</key><string>Zelvoo</string>
-  <key>PayloadIdentifier</key><string>app.zelvoo.petra</string>
+  <key>PayloadIdentifier</key><string>app.zelvoo.trackerhomes</string>
   <key>PayloadRemovalDisallowed</key><false/>
   <key>PayloadType</key><string>Configuration</string>
   <key>PayloadUUID</key><string>D44D878A-39EC-4125-BFA1-28E97A8685D0</string>

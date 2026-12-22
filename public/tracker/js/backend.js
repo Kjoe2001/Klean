@@ -240,7 +240,7 @@ async function enter(session) {
 }
 
 /* Installable app: the service worker shows phone alerts (registered for everyone; only the BDM subscribes). */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/petra/sw.js', { scope: '/petra' }).catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/tracker/sw.js', { scope: '/tracker' }).catch(() => {});
 
 /* Pull down to refresh, for the iPhone Home Screen app (which has no reload button or built-in pull to refresh). */
 (() => {
@@ -308,7 +308,7 @@ async function setupPush(sb, p = '', what = 'Get a notification when someone sig
     test.disabled = true;
     try {
       const { data } = await sb.auth.getSession();
-      const r = await fetch('/api/petra/push', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token }, body: '{}' });
+      const r = await fetch('/api/tracker/push', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token }, body: '{}' });
       const out = await r.json().catch(() => ({}));
       msg(r.ok ? (out.sent ? `Test alert sent to ${out.sent} device${out.sent === 1 ? '' : 's'}. It should appear in a few seconds.` : 'No device has alerts on yet.') : (out.error || 'The test alert failed.'));
     } catch (e) { msg('The test alert failed: ' + e.message); } finally { test.disabled = false; }
@@ -390,7 +390,7 @@ $('#si-form').addEventListener('submit', async e => {
   enter(data.session);
 });
 
-/* First-time setup: /petra/join. The server creates the login for a name on the team list. */
+/* First-time setup: /tracker/join. The server creates the login for a name on the team list. */
 const joinMode = on => {
   $('#si-form').hidden = on; $('#su-form').hidden = !on; $('#si-msg').textContent = ''; $('#su-msg').textContent = '';
   history.replaceState(null, '', on ? 'join' : './');
@@ -409,7 +409,7 @@ $('#su-form').addEventListener('submit', async e => {
   if (a !== b) return say('The two passwords don’t match.');
   $('#su-go').disabled = true; say('');
   try {
-    const r = await fetch('/api/petra/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: a }) });
+    const r = await fetch('/api/tracker/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: a }) });
     const out = await r.json().catch(() => ({}));
     if (!r.ok) { $('#su-go').disabled = false; return say(out.error || 'Could not set up your account. Try again.'); }
     const { data, error } = await sb.auth.signInWithPassword({ email: name + '@' + CFG.loginDomain, password: a });

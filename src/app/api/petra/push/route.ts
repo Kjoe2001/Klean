@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
     title: `Tracker Homes Unit · ${TITLES[kind] || 'Alert'}`,
     body: text.replace(/\*/g, '').slice(0, 1800),
     tag: kind === 'reminder' ? 'reminder' : kind === 'signin' || kind === 'test' || kind === 'chat' ? undefined : `${kind}-${Date.now()}`,
-    url: kind === 'chat' ? '/petra#chat' : kind === 'reminder' ? '/petra#day' : '/petra',
+    url: kind === 'chat' ? '/tracker#chat' : kind === 'reminder' ? '/tracker#day' : '/tracker',
   }));
   let sent = 0;
   const gone: string[] = [];

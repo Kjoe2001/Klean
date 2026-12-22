@@ -1,0 +1,16 @@
+{
+  "name": "Tracker Homes Unit",
+  "short_name": "Team Tracker",
+  "description": "Log calls, emails and site visits, send end-of-day reports, and get team alerts.",
+  "id": "/tracker",
+  "start_url": "/tracker",
+  "scope": "/tracker",
+  "display": "standalone",
+  "background_color": "#143D35",
+  "theme_color": "#143D35",
+  "icons": [
+    { "src": "/tracker/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/tracker/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/tracker/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

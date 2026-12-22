@@ -12,12 +12,12 @@ const nextConfig = {
     ],
   },
   async rewrites() {
-    // Static client apps in public/access-bank and public/petra
+    // Static client apps in public/access-bank and public/tracker
     return [
       { source: '/access-bank', destination: '/access-bank/index.html' },
-      { source: '/petra', destination: '/petra/index.html' },
-      { source: '/petra/join', destination: '/petra/index.html' },
-      { source: '/petra/download', destination: '/petra/download/index.html' },
+      { source: '/tracker', destination: '/tracker/index.html' },
+      { source: '/tracker/join', destination: '/tracker/index.html' },
+      { source: '/tracker/download', destination: '/tracker/download/index.html' },
     ];
   },
   async headers() {
@@ -25,16 +25,16 @@ const nextConfig = {
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
       { key: 'Cache-Control', value: 'no-cache' },
-    ] }, { source: '/petra/download/TrackerHomesUnit.apk', headers: [
+    ] }, { source: '/tracker/download/TrackerHomesUnit.apk', headers: [
       { key: 'Content-Type', value: 'application/vnd.android.package-archive' },
       { key: 'Content-Disposition', value: 'attachment; filename="TrackerHomesUnit.apk"' },
-    ] }, { source: '/petra/download/TrackerHomesUnit.mobileconfig', headers: [
+    ] }, { source: '/tracker/download/TrackerHomesUnit.mobileconfig', headers: [
       { key: 'Content-Type', value: 'application/x-apple-aspen-config' },
     ] }, { source: '/.well-known/assetlinks.json', headers: [
       { key: 'Content-Type', value: 'application/json' },
-    ] }, { source: '/petra/sw.js', headers: [
-      { key: 'Service-Worker-Allowed', value: '/petra' },
-    ] }, { source: '/petra/:path*', headers: [
+    ] }, { source: '/tracker/sw.js', headers: [
+      { key: 'Service-Worker-Allowed', value: '/tracker' },
+    ] }, { source: '/tracker/:path*', headers: [
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
       { key: 'Cache-Control', value: 'no-cache' },
@@ -44,6 +44,9 @@ const nextConfig = {
   async redirects() {
     return [
       { source: '/image-studio', destination: '/creative-studio', permanent: true },
+      // The team tracker moved from /petra to /tracker: keep old links and installed icons working.
+      { source: '/petra', destination: '/tracker', permanent: true },
+      { source: '/petra/:path*', destination: '/tracker/:path*', permanent: true },
     ];
   },
 };

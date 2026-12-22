@@ -1,10 +1,26 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "app.zelvoo.petra",
-      "sha256_cert_fingerprints": ["03:EE:E2:82:88:5E:77:F1:0A:39:C6:E5:04:78:1D:4E:00:41:5B:25:F8:5E:06:A3:85:D7:B2:66:27:CD:9C:33"]
+      "sha256_cert_fingerprints": [
+        "03:EE:E2:82:88:5E:77:F1:0A:39:C6:E5:04:78:1D:4E:00:41:5B:25:F8:5E:06:A3:85:D7:B2:66:27:CD:9C:33"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.zelvoo.trackerhomes",
+      "sha256_cert_fingerprints": [
+        "03:EE:E2:82:88:5E:77:F1:0A:39:C6:E5:04:78:1D:4E:00:41:5B:25:F8:5E:06:A3:85:D7:B2:66:27:CD:9C:33"
+      ]
     }
   }
 ]
