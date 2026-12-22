@@ -241,7 +241,8 @@ dialog::backdrop{background:#0D1830aa}
 a.hcard:hover{border-color:var(--orange)}.hcard h3{margin:0 0 6px;font-size:18px}.hcard p{margin:0;color:var(--mute);font-size:15px}.hcard p b{color:var(--ink)}
 .hcard.hl{border-left:5px solid var(--orange);margin-top:6px}.hcard.hl h2{margin:0 0 10px}
 .hgrid+.hcard{margin-top:14px}.steps{margin:0;padding-left:22px}.steps li{margin:8px 0}
-body[data-role=staff] .for-bdm,body[data-role=bdm] .for-staff{display:none}
+body[data-role=staff] .for-bdm,body[data-role=bdm] .for-staff,body:not([data-role=hod]) .for-hod,body[data-role=hod] .for-bdm,body[data-role=hod] .for-staff{display:none}
+.cell[aria-disabled=true]{cursor:default}
 #wdlg ol{padding-left:20px;margin:10px 0 0}#wdlg li{margin:6px 0}
 .sfoot{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;opacity:.75;font-size:13px}.sfoot a{color:#fff}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.row2{grid-template-columns:minmax(0,1fr)}.stat b{font-size:36px}}
@@ -529,6 +530,25 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     </div>
   </div>
 
+  <div class="for-hod">
+    <div class="hcard hl">
+      <h2>Your view as Head of Department</h2>
+      <ol class="steps">
+        <li><b>Open Team monitor.</b> The top shows how many on-duty staff have sent their report, and the team’s calls, emails and site visits against target. <b>Still to report</b> lists who hasn’t sent yet.</li>
+        <li><b>See each person’s day.</b> In <b>Team status</b>, tap a name to read everything they logged and their end-of-day report.</li>
+        <li><b>Follow the activity.</b> <b>All activity</b> is the live feed, <b>Reports</b> has every end-of-day report, and <b>Week summary</b> totals the week for each person.</li>
+        <li><b>Check the roster.</b> <b>Team roster</b> shows who is on duty each day, as the BDM set it.</li>
+      </ol>
+      <p class="m">Your access is view only: shifts are set by the BDM, and staff chats stay private between each person and the BDM.</p>
+    </div>
+    <h2 class="hh">Where to find things</h2>
+    <div class="hgrid">
+      <a class="hcard" href="#team"><h3>Team monitor</h3><p><b>Team status</b>, <b>All activity</b>, <b>Reports</b>, <b>Week summary</b> and <b>Sign-ins</b> (who signed in when). Use the date arrows to look at another day, and <b>Copy summary</b> to paste the day’s numbers into an email.</p></a>
+      <a class="hcard" href="#roster"><h3>Team roster</h3><p>Everyone’s shifts and assignments, a week at a time. Office, Field and Remote count as on duty.</p></a>
+      <div class="hcard"><h3>View as</h3><p>At the top: pick a team member to see the tracker exactly as they see it. Choose <b>Team dashboard</b> to go back.</p></div>
+    </div>
+  </div>
+
     <h2 class="hh">Get the app</h2>
     <div class="hgrid">
       <a class="hcard" href="/petra/download"><h3>Android and iPhone</h3><p>Install Petra Team Tracker on your phone so it opens like an app. Go to <b>zelvoo.app/petra/download</b>.</p></a>
@@ -609,6 +629,11 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
       <li><b>Roster builder</b>: set each person’s shifts for the week.</li>
       <li><b>Team monitor</b>: follow activity against targets, read reports, and see who signed in.</li>
       <li><b>Messages</b>: chat privately with each team member. Turn on phone alerts in <b>Team monitor → Sign-ins</b>.</li>
+    </ol>
+    <ol class="for-hod">
+      <li><b>Team monitor</b>: the team’s calls, emails and site visits against target, and who has sent their report.</li>
+      <li>Tap a name in <b>Team status</b> to read that person’s whole day and report.</li>
+      <li><b>Team roster</b> shows who is on duty each day. Your access is view only.</li>
     </ol>
     <p class="m">You can find this again any time under <b>Help</b>.</p>
     <div class="btns"><button class="ghost" value="guide">Open the guide</button><button class="primary" value="ok">Got it</button></div>

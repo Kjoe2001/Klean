@@ -155,8 +155,9 @@ function makeUser(store, me, profile) {
   return Object.freeze({
     id: async () => me,
     me: async () => ({ id: me, name: profile.name }),
-    isOwner: async () => profile.role === 'bdm',
-    canEdit: async () => profile.role === 'bdm',
+    isOwner: async () => profile.role === 'bdm' || profile.role === 'hod',
+    canEdit: async () => profile.role === 'bdm' || profile.role === 'hod',
+    readOnly: async () => profile.role === 'hod',
     can: async () => true,
     profiles: async ids => { const all = await people(); return Object.fromEntries(ids.map(i => [i, all.find(p => p.email === i) ? { id: i, name: all.find(p => p.email === i).name } : { id: i, name: '' }])); },
     targets: async () => Object.fromEntries((await people()).filter(p => p.target_calls != null || p.target_emails != null || p.target_visits != null).map(p => [p.email, { call: p.target_calls ?? null, email: p.target_emails ?? null, visit: p.target_visits ?? null }])),
@@ -205,7 +206,7 @@ if (!CFG.cloud) {
   for (const p of DEMO_PEOPLE) {
     const b = document.createElement('button'); b.type = 'button';
     const n = document.createElement('span'); n.textContent = p.name;
-    const r = document.createElement('small'); r.textContent = p.role === 'bdm' ? 'Business Development Manager' : 'Staff';
+    const r = document.createElement('small'); r.textContent = p.role === 'bdm' ? 'Business Development Manager' : p.role === 'hod' ? 'Head of Department' : 'Staff';
     b.append(n, r);
     b.onclick = () => { try { sessionStorage.setItem('petra_demo_me', p.email); } catch {} launch(demoStore(p.email), p.email, p, () => { try { sessionStorage.removeItem('petra_demo_me'); } catch {} location.reload(); }); };
     $('#si-people').append(b);
@@ -230,10 +231,11 @@ async function enter(session) {
     return;
   }
   launch(cloudStore(sb, me), me, data, signOut, changePassword);
-  if (data.role === 'bdm') { watchSignins(sb); setupPush(sb).catch(e => { $('#push-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
+  if (data.role === 'hod') { watchSignins(sb); $('#push-card').hidden = true; }
+  else if (data.role === 'bdm') { watchSignins(sb); setupPush(sb).catch(e => { $('#push-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
   else { $('#cpush-card').hidden = false; setupPush(sb, 'c', 'Get a notification when your BDM messages you, and a reminder when your report is due.', 'Alerts are on for this device. You’ll be notified when your BDM messages you and when your report is due.').catch(e => { $('#cpush-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
   window.__petraChat = { sb, me, profile: data };
-  { const s = document.createElement('script'); s.src = 'js/chat.js'; document.body.append(s); }
+  if (data.role !== 'hod') { const s = document.createElement('script'); s.src = 'js/chat.js'; document.body.append(s); }
   if (session.user.user_metadata?.must_set_password) changePassword(true);
 }
 

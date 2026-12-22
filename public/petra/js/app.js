@@ -23,7 +23,7 @@ const WHO={call:'Who did you call?',email:'Who did you email?',visit:'Who did yo
 const MIN=60, FIELDS=['summary','outcomes','next'];
 const blank=()=>({acts:[],summary:'',outcomes:'',next:'',sentAt:0,late:false});
 
-let db=null,U=null,uid=null,admin=false,canWrite=true,live=false;
+let db=null,U=null,uid=null,admin=false,ro=false,canWrite=true,live=false;
 let day=blank(),dayDate=today(),dayReady=false,unsubDay=null,dayTimer=0,textTimer=0;
 let mine={},parentOk=false,parentExists=false;
 let team={},names={},sched={},mySched={},schedReady=false,schedExists=new Set(),editing=null,removing=null;
@@ -248,7 +248,7 @@ $('#t-copy').addEventListener('click',async()=>{
 const weekDays=()=>Array.from({length:7},(_,i)=>add(weekStart,i));
 function renderRoster(){
   $('#w-title').textContent=`Week of ${fday(weekStart,{weekday:'long',day:'numeric',month:'long'})}`;
-  $('#w-copy').hidden=staffMode();$('#w-addm').hidden=true;
+  $('#w-copy').hidden=staffMode()||ro;$('#w-addm').hidden=true;
   staffMode()?renderMine():renderBuilder();
 }
 function renderBuilder(){
@@ -256,7 +256,7 @@ function renderBuilder(){
   if(!ids.length){$('#w-body').innerHTML='<div class="empty-state" style="margin-top:28px">No staff accounts yet. Add your team as described in START-HERE.md; they appear here automatically. Then click a day to set each person’s shift.</div>';return}
   const head=days.map(d=>`<th class="${d===today()?'today':''}">${esc(fday(d,{weekday:'short',day:'numeric',month:'short'}))}</th>`).join('');
   const rows=ids.map(id=>`<tr><td><b>${esc(nm(id))}</b></td>${days.map(d=>{const e=entryOf(id,d),lab=fday(d)+', '+nm(id);
-    return`<td><button class="cell t-${e?esc(e.type):'none'}" data-cell="${esc(id)}" data-d="${d}" aria-label="${esc((e?'Edit ':'Set ')+'shift for '+lab)}"><b>${e?esc(SHIFT[e.type]||''):'+ Set shift'}</b>${hrs(e)?`<span>${esc(hrs(e))}</span>`:''}${e?.tasks?`<span class="tk">${esc(e.tasks)}</span>`:''}</button></td>`}).join('')}</tr>`).join('');
+    return`<td><button ${ro?'aria-disabled="true" ':''}class="cell t-${e?esc(e.type):'none'}" data-cell="${esc(id)}" data-d="${d}" aria-label="${esc((e?'Edit ':'Set ')+'shift for '+lab)}"><b>${e?esc(SHIFT[e.type]||''):ro?'Not set':'+ Set shift'}</b>${hrs(e)?`<span>${esc(hrs(e))}</span>`:''}${e?.tasks?`<span class="tk">${esc(e.tasks)}</span>`:''}</button></td>`}).join('')}</tr>`).join('');
   const cov=days.map(d=>`<td>${ids.filter(id=>isDuty(id,d)).length}</td>`).join('');
   $('#w-body').innerHTML=`<div class="scroll" style="padding-top:28px"><table class="rt"><thead><tr><th>Team member</th>${head}</tr></thead><tbody>${rows}<tr class="cov"><td>On duty</td>${cov}</tr></tbody></table></div>
     <div class="legend"><span><i style="background:var(--navy)"></i>Office</span><span><i style="background:var(--orange)"></i>Field / site visits</span><span><i style="background:var(--sky)"></i>Remote</span><span><i style="background:#5E5E5E"></i>Leave</span><span><i style="background:transparent;border:1px solid var(--line)"></i>Off</span></div>
@@ -270,7 +270,7 @@ function renderMine(){
   $('#w-body').innerHTML=`<div class="week">${h}</div><p class="m">${!uid?'Sign in to see your schedule.':n?`You are on duty ${n} day${n>1?'s':''} this week.`:'No duty days set for you this week yet.'}</p>`;
 }
 function saveSched(id,patch){
-  if(!admin||!schedReady||!live||!Object.keys(patch).length)return;
+  if(!admin||ro||!schedReady||!live||!Object.keys(patch).length)return;
   const cur=sched[id]||{},days={...(cur.days||{})};
   for(const k in patch)patch[k]?days[k]=patch[k]:delete days[k];
   sched={...sched,[id]:{...cur,days}};
@@ -279,6 +279,7 @@ function saveSched(id,patch){
   renderRoster();renderTeam();
 }
 $('#w-body').addEventListener('click',e=>{
+  if(ro)return;
   const c=e.target.closest('[data-cell]'),rm=e.target.closest('[data-rmm]');
   if(c){const id=c.dataset.cell,d=c.dataset.d,en=entryOf(id,d)||{type:'office',start:'08:00',end:'17:00',tasks:''};
     editing={id,d};$('#s-h').textContent=nm(id);$('#s-sub').textContent=fday(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
@@ -334,15 +335,16 @@ function route(){
   if(!['day','team','roster','chat','help'].includes(v))v=sm?'day':'team';
   if(v==='team'&&sm)v='day';
   if(v==='day'&&!sm)v='team';
+  if(v==='chat'&&ro)v='team';
   for(const k of['day','team','roster','chat','help']){$('#v-'+k).hidden=k!==v;const a=$('#nav-'+k);k===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
 }
 function applyMode(){
   const sm=staffMode();
   $('#nav-team').hidden=sm;$('#nav-day').hidden=!sm;
-  $('#nav-roster').textContent=sm?'My schedule':'Roster builder';
-  $('#w-h1').textContent=sm?'My schedule':'Roster builder';
-  $('#w-help').textContent=sm?'Your shifts and assignments, set by your manager. Only you and your manager can see them.':'Set each team member’s shift, hours and assignments for every day. Each person sees only their own schedule, never their colleagues’.';
-  const rl=$('#role');rl.hidden=!uid;rl.className='role'+(sm?' staff':'');rl.textContent=sm?'Staff':'Business Development Manager';
+  $('#nav-roster').textContent=sm?'My schedule':ro?'Team roster':'Roster builder';
+  $('#w-h1').textContent=sm?'My schedule':ro?'Team roster':'Roster builder';
+  $('#w-help').textContent=sm?'Your shifts and assignments, set by your manager. Only you and your manager can see them.':ro?'Each team member’s shifts, hours and assignments, as set by the BDM. View only.':'Set each team member’s shift, hours and assignments for every day. Each person sees only their own schedule, never their colleagues’.';
+  const rl=$('#role');rl.hidden=!uid;rl.className='role'+(sm?' staff':'');rl.textContent=sm?'Staff':ro?'Head of Department':'Business Development Manager';
   $('#viewas-w').hidden=!admin;$('#preview').hidden=!viewAs;$('#pv-name').textContent=viewAs?nm(viewAs):'';
   $('#who').textContent=viewAs?nm(viewAs):(names[uid]||'');
   route();renderRoster();
@@ -350,7 +352,7 @@ function applyMode(){
 function fillViewAs(){
   const sel=$('#viewas');if(!admin||document.activeElement===sel)return;
   const ids=[...new Set([...Object.keys(team),...Object.keys(sched)])].filter(i=>i!==uid).sort((a,b)=>nm(a).localeCompare(nm(b)));
-  const html='<option value="">BDM dashboard</option>'+ids.map(i=>`<option value="${esc(i)}">${esc(nm(i))} (staff view)</option>`).join('');
+  const html=`<option value="">${ro?'Team dashboard':'BDM dashboard'}</option>`+ids.map(i=>`<option value="${esc(i)}">${esc(nm(i))} (staff view)</option>`).join('');
   if(sel.dataset.h!==html){sel.innerHTML=html;sel.dataset.h=html}
   sel.value=viewAs||'';
 }
@@ -372,7 +374,7 @@ async function start(){
   if(!db||!U){note('Sign in to log activities and send your report.');return}
   uid=await U.id();
   if(!uid){note('Sign in to log activities and send your report.');return}
-  admin=!!(await U.canEdit().catch(()=>false));
+  admin=!!(await U.canEdit().catch(()=>false));ro=admin&&!!(await U.readOnly?.().catch(()=>false));
   const cw=await U.can('data.write').catch(()=>null);canWrite=cw!==false;live=true;
   if(!canWrite)note('Your account can’t save changes. Ask your BDM to check your access.');
   try{TG=(await U.targets?.())||{}}catch{TG={}}
