@@ -16,13 +16,37 @@
   const far = m => m == null ? '' : m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m';
   const errText = e => String(e?.message || e || 'Something went wrong.');
 
-  function getPos() {
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isMobile = isIOS || /Android/i.test(navigator.userAgent);
+  const BLOCKED = isIOS
+    ? 'Location is blocked. On your iPhone: Settings → Privacy & Security → Location Services → turn it On, then Safari Websites → “While Using the App” and turn on Precise Location. Then come back and tap the button again.'
+    : /Android/i.test(navigator.userAgent)
+      ? 'Location is blocked. Pull down from the top of the screen and turn Location on. Then tap the ⓘ or lock icon next to the web address (or long-press the app icon → App info → Permissions) and allow Location. Then tap the button again.'
+      : 'This computer won’t share its location. Please check in on your phone instead: open zelvoo.app/tracker on your phone, sign in, and tap Check in.';
+  const errCode = e => e?.code || 0;
+
+  /* Listens for up to `maxMs`, keeping the most precise reading; stops early once it's good enough.
+     onProgress gets the accuracy (metres) of each reading so the button can show it improving. */
+  function getPos(onProgress, goodEnough = 15, maxMs = 45000) {
     return new Promise((res, rej) => {
-      if (!navigator.geolocation) return rej(new Error('This device can’t share its location. Use your phone.'));
-      navigator.geolocation.getCurrentPosition(p => res(p.coords), e => rej(new Error(
-        e.code === 1 ? 'Location is blocked for this app. Allow location access in your phone’s settings for this site/app, then try again.'
-        : e.code === 3 ? 'Finding your location took too long. Step near a window or outside and try again.'
-        : 'Your location couldn’t be found. Turn on Location / GPS and try again.')), { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
+      if (!navigator.geolocation) { const e = new Error(BLOCKED); e.code = 'none'; return rej(e); }
+      let best = null, done = false, id = null;
+      const finish = (ok, err) => {
+        if (done) return; done = true; clearTimeout(timer);
+        if (id !== null) navigator.geolocation.clearWatch(id);
+        ok ? res(best) : rej(err);
+      };
+      const timer = setTimeout(() => best ? finish(true) : finish(false, Object.assign(new Error(
+        isMobile ? 'Your phone couldn’t find its location. Turn on Location / GPS, step near a window or the door for a moment, and try again.'
+                 : 'This computer couldn’t find its location. Please check in on your phone instead.'), { code: 'timeout' })), maxMs);
+      id = navigator.geolocation.watchPosition(p => {
+        if (!best || p.coords.accuracy < best.accuracy) best = p.coords;
+        onProgress?.(Math.round(best.accuracy));
+        if (best.accuracy <= goodEnough) finish(true);
+      }, e => {
+        if (e.code === 1) finish(false, Object.assign(new Error(BLOCKED), { code: 'blocked' }));
+        // other errors: keep listening until the time limit, a later reading may still arrive
+      }, { enableHighAccuracy: true, maximumAge: 0, timeout: maxMs });
     });
   }
 
@@ -63,7 +87,7 @@
       } else if (!ci) {
         card.className = 'card ci need';
         h = `<h2>Check in at the office</h2>
-          <p class="sub">You’re on an office shift today${hrs ? ` (${esc(hrs)})` : ''}. When you arrive, tap the button: your phone’s location is checked against the office and your check-in is then locked for your shift. You need to check in before you can log activities or send your report.</p>
+          <p class="sub">You’re on an office shift today${hrs ? ` (${esc(hrs)})` : ''}. When you arrive, tap the button: your phone’s location must be within 15 m of the office at 113 Airport West, and your check-in is then locked for your shift. You need to check in before you can log activities or send your report.</p>
           <div class="btns" style="justify-content:flex-start"><button class="primary" id="ci-go" type="button"${busy ? ' disabled' : ''}>${busy ? 'Finding your location…' : '📍 Check in at the office'}</button></div>`;
       } else if (!ci.out_at) {
         card.className = 'card ci ok';
@@ -83,8 +107,15 @@
 
     async function checkIn() {
       if (busy) return; busy = true; render();
+      const prog = acc => { const b = $('#ci-go'); if (b) b.textContent = `Finding your location… ±${acc} m`; };
+      let c;
+      try { c = await getPos(prog, 15, 45000); }
+      catch (e) {
+        busy = false; render(errText(e), true);
+        sb.rpc('log_checkin_problem', { p_note: `phone: ${e.code || 'error'} (${isIOS ? 'iPhone' : /Android/i.test(navigator.userAgent) ? 'Android' : 'computer'})` }).then(() => {}, () => {});
+        return;
+      }
       try {
-        const c = await getPos();
         const { data, error } = await sb.rpc('check_in', { p_lat: c.latitude, p_lng: c.longitude, p_acc: c.accuracy });
         if (error) throw error;
         if (!data?.ok) { busy = false; st.refused++; return render(data?.message || 'Check-in refused.', true); }
@@ -98,7 +129,7 @@
       const end = st.shift?.end_time;
       if (end && /^\d\d:\d\d$/.test(end) && nowHM() < end && !confirm(`Your shift ends at ${end}. Checking out now records that you left early. Check out?`)) return;
       busy = true; render();
-      let c = null; try { c = await getPos(); } catch {}
+      let c = null; try { c = await getPos(null, 30, 20000); } catch {}
       const { data, error } = await sb.rpc('check_out', { p_lat: c?.latitude ?? null, p_lng: c?.longitude ?? null, p_acc: c?.accuracy ?? null });
       busy = false;
       if (error) return render(errText(error), true);
@@ -109,7 +140,7 @@
       if (document.visibilityState !== 'visible' || !st.ci || st.ci.out_at) return;
       const end = st.shift?.end_time; if (end && /^\d\d:\d\d$/.test(end) && nowHM() > end) return;
       try {
-        const c = await getPos();
+        const c = await getPos(null, 20, 30000);
         const { data } = await sb.rpc('presence_ping', { p_lat: c.latitude, p_lng: c.longitude, p_acc: c.accuracy });
         if (data !== null && data !== undefined) { st.pings.push({ kind: 'ping', inside: data }); render(); }
       } catch {}
@@ -161,7 +192,8 @@
       else status = (past || (isToday && nowHM() > due)) ? '<span class="st miss">Not checked in</span>' : '<span class="st none">Not yet</span>';
       if (late) status += ' <span class="st prog">Late</span>';
       const outside = pings.filter(x => !x.inside).length;
-      const refNote = ref.length ? `<div class="m">${ref.length} refused attempt${ref.length > 1 ? 's' : ''}, last ${esc(far(ref[ref.length - 1].dist))} away at ${esc(hm(ref[ref.length - 1].at))}</div>` : '';
+      const last = ref[ref.length - 1];
+      const refNote = ref.length ? `<div class="m">${ref.length} failed attempt${ref.length > 1 ? 's' : ''}; last at ${esc(hm(last.at))}: ${last.dist != null ? esc(far(last.dist)) + ' away' : esc(last.note || 'location failed on the phone')}</div>` : '';
       return `<tr><td><b>${esc(names[id])}</b>${refNote}</td><td>${esc(sh ? (sh.type === 'office' ? 'Office' : sh.type) + (sh.start_time ? ` ${sh.start_time}–${sh.end_time || ''}` : '') : '—')}</td>
         <td>${ci ? esc(hm(ci.in_at)) : '—'}</td><td>${ci ? esc(far(ci.in_dist)) : '—'}</td>
         <td>${pings.length ? `${pings.length - outside} of ${pings.length} at office${outside ? ` <span class="st miss">${outside} away</span>` : ''}` : '—'}</td>
@@ -173,33 +205,27 @@
     const box = $('#off-loc');
     const map = office ? `<a href="https://www.google.com/maps?q=${office.lat},${office.lng}" target="_blank" rel="noopener">View on map</a>` : '';
     let h = office
-      ? `<p class="sub" style="margin:0"><b>${esc(office.name)}</b>: staff must be within <b>${office.radius_m} m</b> of this point to check in. ${map}<br><span class="m">Set ${esc(new Date(office.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}.</span></p>`
-      : `<p class="notice" style="margin:0">The office location isn’t set yet, so staff can’t check in. ${bdm ? 'Stand in the office and tap the button below.' : 'The BDM sets it.'}</p>`;
-    if (bdm) h += `<details class="offset"${office ? '' : ' open'}><summary>${office ? 'Change the office location' : 'Set the office location'}</summary>
-      <p class="m">Do this while you are standing inside the office, on your phone with Location turned on.</p>
-      <div class="offrow"><label class="f">Office name<input id="off-name" value="${esc(office?.name || 'Head office')}" maxlength="120"></label>
-      <label class="f">Allowed distance<select id="off-rad">${[75, 100, 150, 250, 500].map(r => `<option value="${r}"${(office?.radius_m || 150) === r ? ' selected' : ''}>${r} m</option>`).join('')}</select></label></div>
-      <div class="btns" style="justify-content:flex-start"><button class="primary" id="off-set" type="button">📍 Set office location to where I am now</button></div>
-      <p class="ci-msg" id="off-msg" role="status"></p></details>`;
+      ? `<p class="sub" style="margin:0"><b>🔒 ${esc(office.name)}</b>: staff on an Office shift must be within <b>${office.radius_m} m</b> of this point to check in. ${map}<br><span class="m">Pinned ${esc(new Date(office.updated_at).toLocaleString('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}. The office location is locked and can’t be changed.</span></p>`
+      : `<p class="notice" style="margin:0">Office: <b>113 Airport West, Accra</b>. Its exact pin hasn’t been recorded yet, so staff can’t check in. ${bdm ? 'Do this once, from inside the office: see below.' : 'The BDM records it once from inside the office.'}</p>`;
+    if (bdm && !office) h += `<div class="offset">
+      <p class="sub"><b>Record the office pin (one time only).</b> Stand inside the office at 113 Airport West on your phone, with Location / GPS on, and wait a few seconds. Staff will need to be within <b>15 m</b> of this exact spot to check in. <b>Once recorded it’s locked and can’t be changed</b>, so make sure you’re in the office.</p>
+      <div class="btns" style="justify-content:flex-start"><button class="primary" id="off-set" type="button">📍 I’m in the office: record and lock the pin</button></div>
+      <p class="ci-msg" id="off-msg" role="status"></p></div>`;
     if (box.dataset.h === h) return;
-    const open = box.querySelector('details')?.open;
     box.innerHTML = h; box.dataset.h = h;
-    if (open) box.querySelector('details').open = true;
     $('#off-set')?.addEventListener('click', setOffice);
   }
 
   async function setOffice() {
     const b = $('#off-set'), msg = $('#off-msg');
-    if (office && !confirm('Replace the office location with where you are now?')) return;
-    b.disabled = true; b.textContent = 'Finding your location…'; msg.textContent = ''; msg.classList.remove('bad');
+    if (!confirm('Record your current location as the office at 113 Airport West? It will be locked permanently. Only do this while you are inside the office.')) return;
+    b.disabled = true; b.textContent = 'Finding your exact location…'; msg.textContent = ''; msg.classList.remove('bad');
     try {
-      const c = await getPos();
-      if (c.accuracy > 100) throw new Error(`Your location is only accurate to about ${Math.round(c.accuracy)} m. Use your phone with GPS on, step near a window, and try again.`);
-      const { data, error } = await sb.rpc('set_office', { p_name: $('#off-name').value, p_lat: c.latitude, p_lng: c.longitude, p_radius: +$('#off-rad').value });
+      const c = await getPos(acc => { const bb = $('#off-set'); if (bb) bb.textContent = `Finding your exact location… ±${acc} m`; }, 10, 60000);
+      const { data, error } = await sb.rpc('set_office', { p_lat: c.latitude, p_lng: c.longitude, p_acc: c.accuracy });
       if (error) throw error;
       office = data; delete $('#off-loc').dataset.h; renderOffice();
-      $('#off-msg').textContent = `Office location saved (accurate to about ${Math.round(c.accuracy)} m).`;
-    } catch (e) { const m = $('#off-msg'); m.textContent = errText(e); m.classList.add('bad'); const bb = $('#off-set'); if (bb) { bb.disabled = false; bb.textContent = '📍 Set office location to where I am now'; } }
+    } catch (e) { const m = $('#off-msg'); m.textContent = errText(e); m.classList.add('bad'); const bb = $('#off-set'); if (bb) { bb.disabled = false; bb.textContent = '📍 I’m in the office: record and lock the pin'; } }
   }
 
   loadTeam(true).catch(() => {});
