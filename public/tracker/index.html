@@ -240,7 +240,11 @@ dialog::backdrop{background:#0A1C18aa}
 .hcard{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;color:var(--ink);text-decoration:none}
 a.hcard:hover{border-color:var(--orange)}.hcard h3{margin:0 0 6px;font-size:18px}.hcard p{margin:0;color:var(--mute);font-size:15px}.hcard p b{color:var(--ink)}
 .hcard.hl{border-left:5px solid var(--orange);margin-top:6px}.hcard.hl h2{margin:0 0 10px}
-.hgrid+.hcard{margin-top:14px}.steps{margin:0;padding-left:22px}.steps li{margin:8px 0}
+.hgrid+.hcard{margin-top:14px}
+#ci-wrap{margin-top:24px}.ci h2{margin:0 0 6px}.ci.need{border-left:5px solid var(--orange)}.ci.ok{border-left:5px solid var(--sent)}.ci .btns{margin-top:14px}
+.ci-msg{margin:10px 0 0;font-weight:700;color:var(--sent)}.ci-msg:empty{display:none}.ci-msg.bad{color:var(--miss)}
+@keyframes nudge{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}.ci.nudge{animation:nudge .3s 2}
+.offset{margin-top:14px}.offset summary{cursor:pointer;font-weight:700}.offrow{display:flex;gap:12px;flex-wrap:wrap}.offrow .f{flex:1 1 220px}.steps{margin:0;padding-left:22px}.steps li{margin:8px 0}
 body[data-role=staff] .for-bdm,body[data-role=bdm] .for-staff,body:not([data-role=hod]) .for-hod,body[data-role=hod] .for-bdm,body[data-role=hod] .for-staff{display:none}
 .cell[aria-disabled=true]{cursor:default}
 #wdlg ol{padding-left:20px;margin:10px 0 0}#wdlg li{margin:6px 0}
@@ -333,6 +337,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     <div class="notice" id="note" hidden></div>
   </div></div>
 
+  <div class="wrap" id="ci-wrap" hidden><div class="card ci" id="ci-card"></div></div>
   <div class="wrap cols">
     <div class="card">
       <h2>Log an activity</h2>
@@ -415,7 +420,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     <p id="outline"></p>
   </div></div>
   <div class="wrap"><div class="jump scroll" aria-label="Sections">
-    <button data-jump="s-team">Team status</button><button data-jump="s-feed">All activity <span id="feed-n"></span></button><button data-jump="s-reports">Reports <span id="rep-n"></span></button><button data-jump="s-week">Week summary</button><button data-jump="s-signins" id="j-signins" hidden>Sign-ins</button>
+    <button data-jump="s-team">Team status</button><button data-jump="s-feed">All activity <span id="feed-n"></span></button><button data-jump="s-reports">Reports <span id="rep-n"></span></button><button data-jump="s-week">Week summary</button><button data-jump="s-office" id="j-office" hidden>Office check-ins</button><button data-jump="s-signins" id="j-signins" hidden>Sign-ins</button>
   </div></div>
   <div class="wrap tcols" id="s-team">
     <div>
@@ -444,6 +449,12 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
   <div class="wrap sect" id="s-week">
     <div class="sechead"><div><h2 id="wk-h">Week summary</h2><p class="sub" style="margin:0">Totals for each person across the week that contains the selected day.</p></div></div>
     <div id="weektab" style="margin-top:12px"></div>
+  </div>
+  <div class="wrap sect" id="s-office" hidden>
+    <div class="sechead"><div><h2>Office check-ins</h2><p class="sub" style="margin:0">Staff on an Office shift check in with their phone’s location when they arrive. Check-ins from outside the office are refused, and an accepted check-in is locked. While their app is open, presence is re-checked every 20 minutes.</p></div></div>
+    <div class="card" id="off-loc" style="margin-top:12px"></div>
+    <p class="m" id="off-sum"></p>
+    <div id="off-tab" style="margin-top:12px"></div>
   </div>
   <div class="wrap sect" id="s-signins" hidden>
     <div class="sechead"><div><h2>Sign-ins</h2><p class="sub" style="margin:0">When each person last signed in. While this page is open, you get an alert as soon as someone signs in.</p></div></div>
@@ -489,9 +500,10 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
 
   <div class="for-staff">
     <div class="hcard hl">
-      <h2>Your day in 4 steps</h2>
+      <h2>Your day, step by step</h2>
       <ol class="steps">
         <li><b>Open My day.</b> At the top you’ll see if you’re on duty today, your shift, and your targets: for example <b>5/17</b> means 5 calls of your 17 target.</li>
+        <li><b>On an Office shift, check in when you arrive.</b> Tap <b>Check in at the office</b> at the top of My day with your phone’s Location on. It only works inside the office, and once accepted it’s locked for your shift. You must check in before you can log or send your report. Tap <b>Check out</b> when you leave.</li>
         <li><b>Log each activity as it happens.</b> Under <b>Log an activity</b>, choose Call, Email or Site visit, fill in who it was with and what happened, then tap <b>Add to today’s log</b>.</li>
         <li><b>Write your end-of-day report.</b> Fill in <b>Summary of the day</b> (at least 60 characters), <b>Key outcomes &amp; leads</b> and <b>Plan for tomorrow</b>. Drafts save as you type.</li>
         <li><b>Tap Send report</b> before you leave. Once sent, it goes to your BDM and is locked.</li>
@@ -515,6 +527,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
         <li><b>Follow the day in Team monitor.</b> The top shows reports sent, and the team’s calls, emails and site visits against target. <b>Still to report</b> lists who hasn’t sent yet.</li>
         <li><b>Read reports and activity.</b> Tap a name in <b>Team status</b> to read their whole day. <b>All activity</b> is the live feed; <b>Reports</b> shows every end-of-day report.</li>
         <li><b>Message anyone privately</b> from <b>Messages</b>.</li>
+        <li><b>Check office attendance.</b> In <b>Team monitor → Office check-ins</b>, see who checked in at the office, when, how far from the office, and whether they stayed. Set the office location there once, standing in the office with your phone.</li>
       </ol>
     </div>
     <h2 class="hh">Where to find things</h2>
@@ -538,6 +551,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
         <li><b>See each person’s day.</b> In <b>Team status</b>, tap a name to read everything they logged and their end-of-day report.</li>
         <li><b>Follow the activity.</b> <b>All activity</b> is the live feed, <b>Reports</b> has every end-of-day report, and <b>Week summary</b> totals the week for each person.</li>
         <li><b>Check the roster.</b> <b>Team roster</b> shows who is on duty each day, as the BDM set it.</li>
+        <li><b>Check office attendance.</b> <b>Office check-ins</b> shows who checked in at the office, when, how far away, refused attempts, and whether they stayed during their shift.</li>
       </ol>
       <p class="m">Your access is view only: shifts are set by the BDM, and staff chats stay private between each person and the BDM.</p>
     </div>
@@ -622,6 +636,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     <h2 id="w-title">Welcome to Tracker Homes Unit</h2>
     <ol class="for-staff">
       <li><b>My day</b>: log every call, email and site visit as it happens, and see your targets.</li>
+      <li>On Office shift days, tap <b>Check in at the office</b> when you arrive (Location on). You need to check in before you can log.</li>
       <li>Before you leave, write your report and tap <b>Send report</b>. Reminders come every hour from 15:00 until it’s sent.</li>
       <li><b>My schedule</b> shows your shifts. <b>Messages</b> is your private chat with your BDM.</li>
     </ol>

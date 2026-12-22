@@ -12,7 +12,7 @@ export const runtime = 'nodejs';
 
 const SUPABASE_URL = 'https://mjjgedhinugcismeenve.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_AHRbmn87KhU5wb6yBkwB1g_asYDA6kI';
-const TITLES: Record<string, string> = { signin: 'Sign-in', report: 'Report sent', daily: 'Daily summary', test: 'Test alert', chat: 'New message', reminder: 'Reminder: send your report' };
+const TITLES: Record<string, string> = { signin: 'Sign-in', report: 'Report sent', daily: 'Daily summary', test: 'Test alert', chat: 'New message', reminder: 'Reminder: send your report', checkin: 'Office check-in', checkin_due: 'Check in at the office' };
 
 const json = (status: number, body: unknown) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -99,8 +99,8 @@ export async function POST(req: NextRequest) {
   const payload = Buffer.from(JSON.stringify({
     title: `Tracker Homes Unit · ${TITLES[kind] || 'Alert'}`,
     body: text.replace(/\*/g, '').slice(0, 1800),
-    tag: kind === 'reminder' ? 'reminder' : kind === 'signin' || kind === 'test' || kind === 'chat' ? undefined : `${kind}-${Date.now()}`,
-    url: kind === 'chat' ? '/tracker#chat' : kind === 'reminder' ? '/tracker#day' : '/tracker',
+    tag: kind === 'reminder' || kind === 'checkin_due' ? kind : kind === 'signin' || kind === 'test' || kind === 'chat' ? undefined : `${kind}-${Date.now()}`,
+    url: kind === 'chat' ? '/tracker#chat' : kind === 'reminder' || kind === 'checkin_due' ? '/tracker#day' : kind === 'checkin' ? '/tracker#team' : '/tracker',
   }));
   let sent = 0;
   const gone: string[] = [];
