@@ -1,6 +1,6 @@
 {
   "name": "Tracker Homes Unit",
-  "short_name": "Team Tracker",
+  "short_name": "Tracker Homes Unit",
   "description": "Log calls, emails and site visits, send end-of-day reports, and get team alerts.",
   "id": "/tracker",
   "start_url": "/tracker",
