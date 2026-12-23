@@ -24,6 +24,31 @@
       ? 'Location is blocked. Pull down from the top of the screen and turn Location on. Then tap the ⓘ or lock icon next to the web address (or long-press the app icon → App info → Permissions) and allow Location. Then tap the button again.'
       : 'This computer won’t share its location. Please check in on your phone instead: open zelvoo.app/tracker on your phone, sign in, and tap Check in.';
   const errCode = e => e?.code || 0;
+  const ua = navigator.userAgent, isAndroid = /Android/i.test(ua), iosChrome = isIOS && /CriOS/.test(ua);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const RADIUS = 45;
+  /* Step-by-step "allow location" instructions for this phone and browser. */
+  const STEPS = isIOS ? (iosChrome ? [
+      'Open <b>Settings</b> → <b>Privacy &amp; Security</b> → <b>Location Services</b> and turn it <b>On</b>.',
+      'On the same screen tap <b>Chrome</b> → choose <b>While Using the App</b> and turn on <b>Precise Location</b>.',
+      'Come back here, reload the page and tap <b>Check in</b>. When asked, tap <b>Allow</b>.'
+    ] : [
+      'Open <b>Settings</b> → <b>Privacy &amp; Security</b> → <b>Location Services</b> and turn it <b>On</b>.',
+      'On the same screen scroll to <b>Safari Websites</b> → choose <b>While Using the App</b> (or <b>Ask Next Time</b>) and turn on <b>Precise Location</b>.',
+      standalone ? 'Come back to the Tracker Homes app and tap <b>Check in</b>. When asked, tap <b>Allow</b>.'
+                 : 'In Safari, tap <b>aA</b> (or the icon) beside the web address → <b>Website Settings</b> → <b>Location</b> → <b>Allow</b>.',
+      ...(standalone ? [] : ['Tap <b>Check in</b> again. When asked, tap <b>Allow</b>.'])
+    ]) : isAndroid ? [
+      'Pull down from the top of the screen and turn <b>Location</b> on.',
+      standalone ? 'Press and hold the <b>Tracker Homes</b> app icon → <b>App info</b> → <b>Permissions</b> → <b>Location</b> → <b>Allow only while using the app</b>, and turn on <b>Use precise location</b>.'
+                 : 'In Chrome, tap the icon to the left of the web address → <b>Permissions</b> (or <b>Site settings</b>) → <b>Location</b> → <b>Allow</b>.',
+      'Come back here and tap <b>Check in</b>. When asked, tap <b>Allow</b> and choose <b>Precise</b>.'
+    ] : [
+      'Computers can’t give an exact location. Open <b>zelvoo.app/tracker</b> on your <b>phone</b>, sign in and check in there.'
+    ];
+  const stepsHTML = () => `<ol class="ci-steps">${STEPS.map(x => `<li>${x}</li>`).join('')}</ol>`;
+  let perm = 'unknown';
+  const watchPerm = cb => { try { navigator.permissions?.query({ name: 'geolocation' }).then(r => { perm = r.state; cb(); r.onchange = () => { perm = r.state; cb(); }; }, () => {}); } catch {} };
 
   /* Listens for up to `maxMs`, keeping the most precise reading; stops early once it's good enough.
      onProgress gets the accuracy (metres) of each reading so the button can show it improving. */
@@ -53,7 +78,8 @@
   /* ---------------- Staff: check in, stay locked, check out ---------------- */
   if (profile.role === 'staff') {
     const wrap = $('#ci-wrap'), card = $('#ci-card');
-    let st = { shift: null, office: null, ci: null, pings: [], refused: 0 }, locked = false, busy = false, pingTimer = null;
+    let st = { shift: null, office: null, ci: null, pings: [], refused: 0 }, locked = false, busy = false, pingTimer = null, blockedNow = false;
+    watchPerm(() => { if (perm === 'granted') blockedNow = false; if (!busy) render(); });
 
     const onToday = () => $('#d-back')?.hidden !== false;
     const blockMsg = () => { const m = $('#formmsg'); if (m) m.textContent = 'Check in at the office first (top of this page).'; card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.remove('nudge'); void card.offsetWidth; card.classList.add('nudge'); };
@@ -85,13 +111,13 @@
         card.className = 'card ci';
         card.className = 'card ci need';
         h = `<h2>Record the office location and check in</h2>
-          <p class="sub">You’re on an office shift today${hrs ? ` (${esc(hrs)})` : ''}. The exact location of the office at <b>113 Airport West</b> hasn’t been recorded yet. If you are <b>inside the office now</b>, tap the button: your current location becomes the office pin and you’re checked in. Everyone will then need to be within <b>15 m</b> of it to check in, and <b>it can’t be changed</b>, so only do this from inside the office.</p>
+          <p class="sub">You’re on an office shift today${hrs ? ` (${esc(hrs)})` : ''}. The exact location of the office at <b>113 Airport West</b> hasn’t been recorded yet. If you are <b>inside the office now</b>, tap the button: your current location becomes the office pin and you’re checked in. Everyone will then need to be within <b>${RADIUS} m</b> of it to check in, and <b>it can’t be changed</b>, so only do this from inside the office.</p>
           <div class="btns" style="justify-content:flex-start"><button class="primary" id="ci-pin" type="button"${busy ? ' disabled' : ''}>${busy ? 'Finding your exact location…' : '📍 I’m in the office: record it and check me in'}</button></div>
           <p class="m">Not in the office yet? Log your activities as usual and do this when you arrive.</p>`;
       } else if (!ci) {
         card.className = 'card ci need';
         h = `<h2>Check in at the office</h2>
-          <p class="sub">You’re on an office shift today${hrs ? ` (${esc(hrs)})` : ''}. When you arrive, tap the button: your phone’s location must be within 15 m of the office at 113 Airport West, and your check-in is then locked for your shift. You need to check in before you can log activities or send your report.</p>
+          <p class="sub">You’re on an office shift today${hrs ? ` (${esc(hrs)})` : ''}. When you arrive, tap the button: your phone’s location must be within ${st.office?.radius_m || RADIUS} m of the office at 113 Airport West, and your check-in is then locked for your shift. You need to check in before you can log activities or send your report.</p>
           <div class="btns" style="justify-content:flex-start"><button class="primary" id="ci-go" type="button"${busy ? ' disabled' : ''}>${busy ? 'Finding your location…' : '📍 Check in at the office'}</button></div>`;
       } else if (!ci.out_at) {
         card.className = 'card ci ok';
@@ -103,7 +129,13 @@
         card.className = 'card ci ok';
         h = `<h2>✓ Office day recorded</h2><p class="sub">Checked in at ${esc(hm(ci.in_at))}, checked out at ${esc(hm(ci.out_at))}${ci.left_early ? ' (before your shift ended)' : ''}. This record is locked.</p>`;
       }
-      card.innerHTML = h + `<p class="ci-msg${bad ? ' bad' : ''}" role="status">${esc(msg)}</p>`;
+      let help = '';
+      if (!ci) {
+        if (blockedNow || perm === 'denied') help = `<div class="ci-help bad"><b>📍 Location is turned off for Tracker Homes Unit.</b> You can’t check in until you allow it:${stepsHTML()}</div>`;
+        else if (!isMobile) help = `<div class="ci-help"><b>📍 Check in on your phone.</b> ${STEPS[0]}</div>`;
+        else if (perm !== 'granted') help = `<div class="ci-help"><b>📍 Allow your location.</b> When you tap the button, your phone will ask to use your location: tap <b>Allow</b>${isIOS ? ' (or <b>Allow While Using App</b>)' : ''} and keep <b>Precise</b> on. Make sure Location / GPS is switched on. <details><summary>Not asked, or tapped Don’t Allow?</summary>${stepsHTML()}</details></div>`;
+      }
+      card.innerHTML = h + `<p class="ci-msg${bad ? ' bad' : ''}" role="status">${esc(msg)}</p>` + help;
       $('#ci-go')?.addEventListener('click', checkIn);
       $('#ci-pin')?.addEventListener('click', pinAndCheckIn);
       $('#ci-out')?.addEventListener('click', checkOut);
@@ -114,9 +146,10 @@
       if (busy) return; busy = true; render();
       const prog = acc => { const b = $('#ci-go'); if (b) b.textContent = `Finding your location… ±${acc} m`; };
       let c;
-      try { c = await getPos(prog, 15, 45000); }
+      try { c = await getPos(prog, 15, 45000); blockedNow = false; }
       catch (e) {
-        busy = false; render(errText(e), true);
+        busy = false; blockedNow = e.code === 'blocked' || e.code === 'none';
+        render(blockedNow ? 'Your phone refused to share your location. Follow the steps below, then tap the button again.' : errText(e), true);
         sb.rpc('log_checkin_problem', { p_note: `phone: ${e.code || 'error'} (${isIOS ? 'iPhone' : /Android/i.test(navigator.userAgent) ? 'Android' : 'computer'})` }).then(() => {}, () => {});
         return;
       }
@@ -134,9 +167,10 @@
       if (!confirm('Are you inside the office at 113 Airport West right now? Your current location will be locked as the office for everyone.')) return;
       busy = true; render();
       let c;
-      try { c = await getPos(acc => { const b = $('#ci-pin'); if (b) b.textContent = `Finding your exact location… ±${acc} m`; }, 10, 60000); }
+      try { c = await getPos(acc => { const b = $('#ci-pin'); if (b) b.textContent = `Finding your exact location… ±${acc} m`; }, 10, 60000); blockedNow = false; }
       catch (e) {
-        busy = false; render(errText(e), true);
+        busy = false; blockedNow = e.code === 'blocked' || e.code === 'none';
+        render(blockedNow ? 'Your phone refused to share your location. Follow the steps below, then tap the button again.' : errText(e), true);
         sb.rpc('log_checkin_problem', { p_note: `phone: ${e.code || 'error'} while recording office` }).then(() => {}, () => {});
         return;
       }
@@ -236,7 +270,7 @@
       ? `<p class="sub" style="margin:0"><b>🔒 ${esc(office.name)}</b>: staff on an Office shift must be within <b>${office.radius_m} m</b> of this point to check in. ${map}<br><span class="m">Pinned ${esc(new Date(office.updated_at).toLocaleString('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}. The office location is locked and can’t be changed.</span></p>`
       : `<p class="notice" style="margin:0">Office: <b>113 Airport West, Accra</b>. Its exact pin hasn’t been recorded yet. The first person on an Office shift to arrive can record it from their phone (My day)${bdm ? ', or you can do it below' : ', or the BDM can'}. It must be done from inside the office and is then locked.</p>`;
     if (bdm && !office) h += `<div class="offset">
-      <p class="sub"><b>Record the office pin (one time only).</b> Stand inside the office at 113 Airport West on your phone, with Location / GPS on, and wait a few seconds. Staff will need to be within <b>15 m</b> of this exact spot to check in. <b>Once recorded it’s locked and can’t be changed</b>, so make sure you’re in the office.</p>
+      <p class="sub"><b>Record the office pin (one time only).</b> Stand inside the office at 113 Airport West on your phone, with Location / GPS on, and wait a few seconds. Staff will need to be within <b>${RADIUS} m</b> of this exact spot to check in. <b>Once recorded it’s locked and can’t be changed</b>, so make sure you’re in the office.</p>
       <div class="btns" style="justify-content:flex-start"><button class="primary" id="off-set" type="button">📍 I’m in the office: record and lock the pin</button></div>
       <p class="ci-msg" id="off-msg" role="status"></p></div>`;
     if (box.dataset.h === h) return;

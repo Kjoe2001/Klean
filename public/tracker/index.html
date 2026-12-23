@@ -242,6 +242,7 @@ a.hcard:hover{border-color:var(--orange)}.hcard h3{margin:0 0 6px;font-size:18px
 .hcard.hl{border-left:5px solid var(--orange);margin-top:6px}.hcard.hl h2{margin:0 0 10px}
 .hgrid+.hcard{margin-top:14px}
 #ci-wrap{margin-top:24px}.ci h2{margin:0 0 6px}.ci.need{border-left:5px solid var(--orange)}.ci.ok{border-left:5px solid var(--sent)}.ci .btns{margin-top:14px}
+.ci-help{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:rgba(255,153,0,.10);font-size:.92rem;line-height:1.45}.ci-help.bad{background:rgba(220,38,38,.09);border:1px solid rgba(220,38,38,.35)}.ci-help details{margin-top:6px}.ci-help summary{cursor:pointer;font-weight:700}.ci-steps{margin:8px 0 0;padding-left:20px}.ci-steps li{margin:4px 0}
 .ci-msg{margin:10px 0 0;font-weight:700;color:var(--sent)}.ci-msg:empty{display:none}.ci-msg.bad{color:var(--miss)}
 @keyframes nudge{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}.ci.nudge{animation:nudge .3s 2}
 .offset{margin-top:14px}.offset summary{cursor:pointer;font-weight:700}.offrow{display:flex;gap:12px;flex-wrap:wrap}.offrow .f{flex:1 1 220px}.steps{margin:0;padding-left:22px}.steps li{margin:8px 0}
@@ -475,7 +476,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
     <div id="weektab" style="margin-top:12px"></div>
   </div>
   <div class="wrap sect" id="s-office" hidden>
-    <div class="sechead"><div><h2>Office check-ins</h2><p class="sub" style="margin:0">Staff on an Office shift check in with their phone’s location when they arrive at 113 Airport West. Check-ins more than 15 m from the office are refused, and an accepted check-in is locked. While their app is open, presence is re-checked every 20 minutes.</p></div></div>
+    <div class="sechead"><div><h2>Office check-ins</h2><p class="sub" style="margin:0">Staff on an Office shift check in with their phone’s location when they arrive at 113 Airport West. Check-ins more than 45 m from the office are refused, and an accepted check-in is locked. While their app is open, presence is re-checked every 20 minutes.</p></div></div>
     <div class="card" id="off-loc" style="margin-top:12px"></div>
     <p class="m" id="off-sum"></p>
     <div id="off-tab" style="margin-top:12px"></div>
@@ -548,7 +549,7 @@ body.out>header,body.out>main,body.out>footer,body.out>.preview{display:none!imp
       <h2>Your day, step by step</h2>
       <ol class="steps">
         <li><b>Open My day.</b> At the top you’ll see if you’re on duty today, your shift, and your targets: for example <b>5/17</b> means 5 calls of your 17 target.</li>
-        <li><b>On an Office shift, check in when you arrive.</b> Tap <b>Check in at the office</b> at the top of My day with your phone’s Location on. It only works within 15 m of the office at 113 Airport West, and once accepted it’s locked for your shift. You must check in before you can log or send your report. Tap <b>Check out</b> when you leave. If the office location hasn’t been recorded yet, the first person in the office records it from My day (<b>I’m in the office: record it and check me in</b>); it’s then locked.</li>
+        <li><b>On an Office shift, check in when you arrive.</b> Tap <b>Check in at the office</b> at the top of My day. Your phone will ask to use your location: tap <b>Allow</b> and keep Precise location on. It only works within 45 m of the office at 113 Airport West, and once accepted it’s locked for your shift. You must check in before you can log or send your report. Tap <b>Check out</b> when you leave. If the office location hasn’t been recorded yet, the first person in the office records it from My day (<b>I’m in the office: record it and check me in</b>); it’s then locked.</li>
         <li><b>Log each activity as it happens.</b> Under <b>Log an activity</b>, choose Call, Email or Site visit, fill in who it was with and what happened, then tap <b>Add to today’s log</b>.</li>
         <li><b>Write your end-of-day report.</b> Fill in <b>Summary of the day</b> (at least 60 characters), <b>Key outcomes &amp; leads</b> and <b>Plan for tomorrow</b>. Drafts save as you type.</li>
         <li><b>Tap Send report</b> before you leave. Once sent, it goes to your BDM and is locked.</li>
