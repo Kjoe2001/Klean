@@ -96,27 +96,39 @@ function serverPrice(store: Any, prod: Any, tier: number, overrides: Map<string,
 }
 
 /* ---------- Integrations ---------- */
+// FullPot's own keys: a FULLPOT_-prefixed Vercel env var, else the locked fullpot.secrets table.
+// Deliberately NOT the site-wide PAYSTACK_SECRET_KEY, which belongs to another product's account.
+const SECRET_CACHE: Record<string, string> = {};
+async function key(name: string) {
+  const env = process.env['FULLPOT_' + name] || (name === 'ARKESEL_API_KEY' ? process.env.ARKESEL_API_KEY : undefined);
+  if (env) return env;
+  if (SECRET_CACHE[name] !== undefined) return SECRET_CACHE[name];
+  const { data } = await db().from('secrets').select('value').eq('name', name).maybeSingle();
+  SECRET_CACHE[name] = data?.value || '';
+  setTimeout(() => { delete SECRET_CACHE[name]; }, 60000);
+  return SECRET_CACHE[name];
+}
 async function sendSms(phone: string, message: string) {
-  const key = process.env.ARKESEL_API_KEY;
-  if (!key) return { sent: false, test: true };
+  const k = await key('ARKESEL_API_KEY');
+  if (!k) return { sent: false, test: true };
   const r = await fetch('https://sms.arkesel.com/api/v2/sms/send', {
-    method: 'POST', headers: { 'api-key': key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sender: process.env.ARKESEL_SENDER || 'FullPot', message, recipients: ['233' + phone] }),
+    method: 'POST', headers: { 'api-key': k, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sender: (await key('ARKESEL_SENDER')) || 'FullPot', message, recipients: ['233' + phone] }),
   });
   const body = await r.json().catch(() => ({}));
-  if (!r.ok || (body.status && body.status !== 'success')) throw new HttpError(502, "We couldn't send the text right now. Please try again in a minute.");
+  if (!r.ok || (body.status && body.status !== 'success')) { console.error('arkesel', r.status, JSON.stringify(body).slice(0, 300)); throw new HttpError(502, "We couldn't send the text right now. Please try again in a minute."); }
   return { sent: true, test: false };
 }
 async function paystack(path: string, init?: Any) {
-  const key = process.env.PAYSTACK_SECRET_KEY;
-  if (!key) return null;
-  const r = await fetch('https://api.paystack.co' + path, { ...init, headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' } });
+  const k = await key('PAYSTACK_SECRET_KEY');
+  if (!k) return null;
+  const r = await fetch('https://api.paystack.co' + path, { ...init, headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' } });
   return r.json().catch(() => ({ status: false, message: 'Bad response from Paystack' }));
 }
 async function startPayment(sb: Any, order: Any, cust: Any, origin: string) {
   const online = /MoMo|Cash\b|Money|Card/i.test(order.pay_method) && !/Cash on delivery/i.test(order.pay_method);
   if (!online) return { pay_url: null };
-  if (!process.env.PAYSTACK_SECRET_KEY) {
+  if (!(await key('PAYSTACK_SECRET_KEY'))) {
     await sb.from('orders').update({ pay_status: 'awaiting_setup', pay_message: 'Online payment not switched on yet' }).eq('id', order.id);
     return { pay_url: null, notice: "Online payment isn't switched on yet. FullPot will call you to arrange payment." };
   }
@@ -166,8 +178,9 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   const q = req.nextUrl.searchParams;
 
   if (route === 'health') {
-    return json({ db: !!process.env.SUPABASE_SERVICE_ROLE_KEY, sms: !!process.env.ARKESEL_API_KEY, payments: !!process.env.PAYSTACK_SECRET_KEY,
-      payments_mode: (process.env.PAYSTACK_SECRET_KEY || '').startsWith('sk_live') ? 'live' : process.env.PAYSTACK_SECRET_KEY ? 'test' : 'off', ai: !!process.env.ANTHROPIC_API_KEY });
+    const ps = await key('PAYSTACK_SECRET_KEY').catch(() => '');
+    return json({ db: !!process.env.SUPABASE_SERVICE_ROLE_KEY, sms: !!(await key('ARKESEL_API_KEY').catch(() => '')), payments: !!ps,
+      payments_mode: ps.startsWith('sk_live') ? 'live' : ps ? 'test' : 'off', ai: !!process.env.ANTHROPIC_API_KEY });
   }
 
   const sb = db();

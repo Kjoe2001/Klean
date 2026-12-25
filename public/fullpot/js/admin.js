@@ -228,7 +228,7 @@
     main.innerHTML = `<div class="card"><h2>Connections</h2><table>
       ${row(h.db, "Database", "Server key missing")}
       ${row(h.sms, "SMS sign-in codes (Arkesel)", "Add ARKESEL_API_KEY in Vercel. Until then, codes show on screen (test mode).")}
-      <tr><td>Payments (Paystack)</td><td class="${h.payments ? "ok" : "no"}">${h.payments ? "Connected · " + h.payments_mode + " mode" : "Not connected"}</td><td class="muted">${h.payments ? (h.payments_mode === "test" ? "Test keys: no real money moves. Switch to your live secret key after Paystack approves your business." : "") : "Add PAYSTACK_SECRET_KEY in Vercel. Until then, MoMo and card orders are saved as 'awaiting setup'."}</td></tr>
+      <tr><td>Payments (Paystack)</td><td class="${h.payments ? "ok" : "no"}">${h.payments ? "Connected · " + h.payments_mode + " mode" : "Not connected"}</td><td class="muted">${h.payments ? (h.payments_mode === "test" ? "Test keys: no real money moves. Switch to your live secret key after Paystack approves your business." : "") : "Add FullPot's own Paystack secret key (FULLPOT_PAYSTACK_SECRET_KEY in Vercel). Until then, MoMo and card orders are saved as 'awaiting setup'."}</td></tr>
       ${row(h.ai, "AI assistant (Claude)", "Add ANTHROPIC_API_KEY in Vercel.")}</table>
       <p class="muted">Paystack webhook URL: <code>https://www.zelvoo.app/api/fullpot/paystack/webhook</code></p></div>
       <div class="card"><h2>Change your password</h2><div class="row2"><div><label>Current password</label><input id="op" type="password"></div><div><label>New password (8+ characters)</label><input id="np2" type="password"></div></div><button class="btn g" id="cp" style="margin-top:12px">Change password</button></div>`;
