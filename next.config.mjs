@@ -18,6 +18,7 @@ const nextConfig = {
       { source: '/tracker', destination: '/tracker/index.html' },
       { source: '/tracker/join', destination: '/tracker/index.html' },
       { source: '/tracker/download', destination: '/tracker/download/index.html' },
+      { source: '/fullpot', destination: '/fullpot/index.html' },
     ];
   },
   async headers() {
@@ -34,6 +35,11 @@ const nextConfig = {
       { key: 'Content-Type', value: 'application/json' },
     ] }, { source: '/tracker/sw.js', headers: [
       { key: 'Service-Worker-Allowed', value: '/tracker' },
+    ] }, { source: '/fullpot/:path*', headers: [
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+      { key: 'Cache-Control', value: 'no-cache' },
+      { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" },
     ] }, { source: '/tracker/:path*', headers: [
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
@@ -46,6 +52,7 @@ const nextConfig = {
       { source: '/image-studio', destination: '/creative-studio', permanent: true },
       // The team tracker moved from /petra to /tracker: keep old links and installed icons working.
       { source: '/petra', destination: '/tracker', permanent: true },
+      { source: '/full-pot', destination: '/fullpot', permanent: true },
       { source: '/petra/:path*', destination: '/tracker/:path*', permanent: true },
     ];
   },
