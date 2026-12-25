@@ -63,11 +63,37 @@ async function customer(req: NextRequest, sb: Any, required = true) {
   if (data.blocked) fail(403, 'This account is on hold. Please contact FullPot support.');
   return data;
 }
-async function admin(req: NextRequest) {
+async function admin(req: NextRequest, sb: Any) {
   const s = verify(req.cookies.get(ADMIN)?.value);
   if (!s || s.t !== 'a') fail(401, 'Admin sign-in required.');
-  return s;
+  const { data } = await sb.from('admins').select('id,username,name,email,twofa,session_ver,last_login').eq('id', s.id).maybeSingle();
+  if (!data || data.session_ver !== s.sv) fail(401, 'You were signed out. Please sign in again.');
+  return { ...s, row: data };
 }
+/* Admin email (Resend, the zelvoo.app sender) */
+async function sendEmail(to: string, subject: string, html: string) {
+  const k = process.env.RESEND_API_KEY;
+  if (!k) return false;
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: process.env.FULLPOT_EMAIL_FROM || 'FullPot <no-reply@zelvoo.app>', to: [to], subject, html }) });
+  if (!r.ok) console.error('resend', r.status, (await r.text()).slice(0, 300));
+  return r.ok;
+}
+const mailBox = (title: string, body: string) => `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #eadfd3;border-radius:16px"><h2 style="color:#e5361f;margin:0 0 12px">FullPot Admin</h2><h3 style="margin:0 0 8px">${title}</h3>${body}<p style="color:#7a6f66;font-size:12px;margin-top:20px">If this wasn't you, change your password in FullPot Admin → Settings and use "Sign out everywhere".</p></div>`;
+async function adminCode(sb: Any, adminId: string, purpose: 'login' | 'reset', ip: string) {
+  const code = String(crypto.randomInt(100000, 1000000));
+  await sb.from('admin_codes').update({ used: true }).eq('admin_id', adminId).eq('purpose', purpose).eq('used', false);
+  await sb.from('admin_codes').insert({ admin_id: adminId, purpose, code_hash: hashCode('admin:' + adminId + ':' + purpose, code), expires_at: new Date(Date.now() + 10 * 60000).toISOString(), ip });
+  return code;
+}
+async function checkAdminCode(sb: Any, adminId: string, purpose: 'login' | 'reset', code: string) {
+  const { data: c } = await sb.from('admin_codes').select('*').eq('admin_id', adminId).eq('purpose', purpose).eq('used', false).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (!c || new Date(c.expires_at) < new Date()) fail(400, 'That code has expired. Start again.');
+  if (c.attempts >= 5) fail(429, 'Too many wrong codes. Start again.');
+  if (c.code_hash !== hashCode('admin:' + adminId + ':' + purpose, code.replace(/\D/g, ''))) { await sb.from('admin_codes').update({ attempts: c.attempts + 1 }).eq('id', c.id); fail(400, "That code isn't right."); }
+  await sb.from('admin_codes').update({ used: true }).eq('id', c.id);
+}
+const device = (ua: string) => (/iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'a device') + (/Edg\//.test(ua) ? ' · Edge' : /Chrome\//.test(ua) ? ' · Chrome' : /Safari\//.test(ua) ? ' · Safari' : /Firefox\//.test(ua) ? ' · Firefox' : '');
 async function logEvent(sb: Any, e: Any) {
   await sb.from('events').insert({ type: e.type, screen: e.screen ?? null, data: e.data ?? {}, customer_id: e.customer_id ?? null, anon_id: e.anon_id ?? null, ip: e.ip ?? null, ua: e.ua ?? null });
 }
@@ -116,7 +142,11 @@ async function sendSms(phone: string, message: string) {
     body: JSON.stringify({ sender: (await key('ARKESEL_SENDER')) || 'FullPot', message, recipients: ['233' + phone] }),
   });
   const body = await r.json().catch(() => ({}));
-  if (!r.ok || (body.status && body.status !== 'success')) { console.error('arkesel', r.status, JSON.stringify(body).slice(0, 300)); throw new HttpError(502, "We couldn't send the text right now. Please try again in a minute."); }
+  if (!r.ok || (body.status && body.status !== 'success')) {
+    console.error('arkesel', r.status, JSON.stringify(body).slice(0, 300));
+    const reason = body.error_code === 'SENDER_ID_NOT_REGISTERED' ? 'sender_not_registered' : /balance|credit|insufficient/i.test(JSON.stringify(body)) ? 'no_sms_credit' : 'provider_error';
+    return { sent: false, test: false, failed: true, reason, detail: str(body.message, 200) };
+  }
   return { sent: true, test: false };
 }
 async function paystack(path: string, init?: Any) {
@@ -179,7 +209,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
 
   if (route === 'health') {
     const ps = await key('PAYSTACK_SECRET_KEY').catch(() => '');
-    return json({ db: !!process.env.SUPABASE_SERVICE_ROLE_KEY, sms: !!(await key('ARKESEL_API_KEY').catch(() => '')), payments: !!ps,
+    const { data: lastSms } = await db().from('events').select('type,data').in('type', ['otp_sent', 'otp_failed']).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    return json({ db: !!process.env.SUPABASE_SERVICE_ROLE_KEY, sms: !!(await key('ARKESEL_API_KEY').catch(() => '')), payments: !!ps, sms_status: !lastSms ? 'untested' : lastSms.type === 'otp_failed' ? lastSms.data?.reason : lastSms.data?.test ? 'test' : 'sending', email: !!process.env.RESEND_API_KEY,
       payments_mode: ps.startsWith('sk_live') ? 'live' : ps ? 'test' : 'off', ai: !!process.env.ANTHROPIC_API_KEY });
   }
 
@@ -206,6 +237,10 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const code = String(crypto.randomInt(100000, 1000000));
     await sb.from('otps').insert({ phone, code_hash: hashCode(phone, code), name: str(body.name, 80), expires_at: new Date(Date.now() + 10 * 60000).toISOString(), ip });
     const r = await sendSms(phone, `Your FullPot code is ${code}. It expires in 10 minutes. Don't share it with anyone.`);
+    if ((r as Any).failed) {
+      await logEvent(sb, { type: 'otp_failed', data: { reason: (r as Any).reason, detail: (r as Any).detail }, anon_id: str(body.anon, 60), ip, ua });
+      fail(503, (r as Any).reason === 'provider_error' ? "We couldn't send the text right now. Please try again in a minute." : "Text messages for FullPot are still being set up. Please try again a little later.");
+    }
     await logEvent(sb, { type: 'otp_sent', data: { phone: phone.slice(0, 2) + '•••' + phone.slice(-4), mode: str(body.mode, 10), test: r.test }, anon_id: str(body.anon, 60), ip, ua });
     return json(r.test ? { ok: true, test: true, code } : { ok: true });
   }
@@ -368,23 +403,67 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   }
 
   /* ----- Admin ----- */
+  const adminSession = async (a: Any) => {
+    await logEvent(sb, { type: 'admin_login', data: { admin: a.username, device: device(ua) }, ip, ua });
+    if (a.email) await sendEmail(a.email, 'New sign-in to FullPot Admin', mailBox('New sign-in', `<p>${a.name} signed in on ${device(ua)} (IP ${ip}) at ${new Date().toUTCString()}.</p>`)).catch(() => false);
+    return setCookie(json({ admin: { id: a.id, username: a.username, name: a.name, email: a.email } }), ADMIN, sign({ t: 'a', id: a.id, u: a.username, n: a.name, sv: a.session_ver, exp: Math.floor(Date.now() / 1000) + 12 * 3600 }), 12 * 3600);
+  };
   if (route === 'admin/login' && method === 'POST') {
-    if (await countSince(sb, 'events', 'ip', ip, 15, x => x.eq('type', 'admin_login_fail')) >= 8) fail(429, 'Too many attempts. Wait 15 minutes.');
-    const { data } = await sb.rpc('admin_login', { p_username: str(body.username, 60), p_password: str(body.password, 200) });
+    if (await countSince(sb, 'events', 'ip', ip, 15, x => x.eq('type', 'admin_login_fail')) >= 8) fail(429, 'Too many attempts from this network. Wait 15 minutes.');
+    const { data, error } = await sb.rpc('admin_login', { p_username: str(body.username, 120), p_password: str(body.password, 200) });
+    if (error && /locked until/.test(error.message)) { await logEvent(sb, { type: 'admin_login_fail', data: { u: str(body.username, 60), locked: true }, ip, ua }); fail(429, 'Too many wrong passwords. This account is locked for 15 minutes.'); }
     const a = Array.isArray(data) ? data[0] : null;
-    if (!a) { await logEvent(sb, { type: 'admin_login_fail', data: { u: str(body.username, 60) }, ip, ua }); fail(401, 'Wrong username or password.'); }
-    await logEvent(sb, { type: 'admin_login', data: { admin: a.username }, ip, ua });
-    return setCookie(json({ admin: a }), ADMIN, sign({ t: 'a', id: a.id, u: a.username, n: a.name, exp: Math.floor(Date.now() / 1000) + 12 * 3600 }), 12 * 3600);
+    if (!a || !a.ok) { await logEvent(sb, { type: 'admin_login_fail', data: { u: str(body.username, 60), device: device(ua) }, ip, ua }); fail(401, 'Wrong username, email or password.'); }
+    if (a.twofa && a.email && process.env.RESEND_API_KEY) {
+      const code = await adminCode(sb, a.id, 'login', ip);
+      const sent = await sendEmail(a.email, 'Your FullPot Admin sign-in code', mailBox('Sign-in code', `<p>Your code is</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px">${code}</p><p>It expires in 10 minutes. Requested from ${device(ua)} (IP ${ip}).</p>`));
+      if (!sent) fail(502, "We couldn't email your sign-in code. Try again in a minute.");
+      const masked = a.email.replace(/^(.).*(@.*)$/, '$1•••$2');
+      return json({ need_code: true, email: masked, ticket: sign({ t: 'pre', id: a.id, exp: Math.floor(Date.now() / 1000) + 600 }) });
+    }
+    return adminSession(a);
+  }
+  if (route === 'admin/login/code' && method === 'POST') {
+    const t = verify(str(body.ticket, 600));
+    if (!t || t.t !== 'pre') fail(400, 'Your sign-in expired. Start again.');
+    await checkAdminCode(sb, t.id, 'login', str(body.code, 10));
+    const { data: a } = await sb.from('admins').select('id,username,name,email,session_ver').eq('id', t.id).single();
+    return adminSession(a);
+  }
+  if (route === 'admin/forgot' && method === 'POST') {
+    const login = str(body.login, 120).toLowerCase();
+    if (await countSince(sb, 'events', 'ip', ip, 60, x => x.eq('type', 'admin_reset_requested')) < 5) {
+      const { data: rows } = await sb.from('admins').select('id,name,email,username');
+      const a = (rows || []).find((r: Any) => r.email && (r.username.toLowerCase() === login || r.email.toLowerCase() === login));
+      await logEvent(sb, { type: 'admin_reset_requested', data: { u: login.slice(0, 60), found: !!a }, ip, ua });
+      if (a) { const code = await adminCode(sb, a.id, 'reset', ip); await sendEmail(a.email, 'Reset your FullPot Admin password', mailBox('Password reset code', `<p>Your reset code is</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px">${code}</p><p>It expires in 10 minutes. Requested from ${device(ua)} (IP ${ip}).</p>`)); }
+    }
+    return json({ ok: true, message: 'If that account has an email address, a reset code is on its way.' });
+  }
+  if (route === 'admin/reset' && method === 'POST') {
+    const login = str(body.login, 120).toLowerCase();
+    const { data: rows } = await sb.from('admins').select('id,username,email');
+    const a = (rows || []).find((r: Any) => r.email && (r.username.toLowerCase() === login || r.email.toLowerCase() === login));
+    if (!a) fail(400, "That code isn't right.");
+    await checkAdminCode(sb, a.id, 'reset', str(body.code, 10));
+    const { data: ok } = await sb.rpc('admin_reset_password', { p_id: a.id, p_new: str(body.password, 200) });
+    if (!ok) fail(400, 'Use at least 10 characters for the new password.');
+    await logEvent(sb, { type: 'admin_password_reset', data: { admin: a.username }, ip, ua });
+    return json({ ok: true });
   }
   if (route === 'admin/logout' && method === 'POST') return setCookie(json({ ok: true }), ADMIN, '', 0);
   if (route.startsWith('admin/')) {
-    const a = await admin(req);
+    const a = await admin(req, sb);
     const sub = route.slice(6);
     const since = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
     const today = new Date(); today.setUTCHours(0, 0, 0, 0);
     const T = today.toISOString();
 
-    if (sub === 'me') return json({ admin: { id: a.id, username: a.u, name: a.n } });
+    if (sub === 'me') return json({ admin: { id: a.id, username: a.row.username, name: a.row.name, email: a.row.email, twofa: a.row.twofa, last_login: a.row.last_login }, email_ready: !!process.env.RESEND_API_KEY });
+    if (sub === 'security') {
+      const { data } = await sb.from('events').select('type,data,ip,ua,created_at').like('type', 'admin_%').order('created_at', { ascending: false }).limit(60);
+      return json({ events: data || [] });
+    }
     if (sub === 'overview') {
       const cnt = async (t: string, f: (x: Any) => Any) => (await f(sb.from(t).select('id', { count: 'exact', head: true }))).count || 0;
       const [custTotal, custToday, ordersToday, eventsToday, activeNow, ordersOpen, supportOpen, paidToday, recent, statusRows, anonToday] = await Promise.all([
@@ -506,11 +585,32 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     }
     if (sub === 'support') { await sb.from('support').update({ status: str(body.status, 20) }).eq('id', Number(body.id)); await audit('support', { id: body.id, status: body.status }); return json({ ok: true }); }
     if (sub === 'customer') { await sb.from('customers').update({ blocked: !!body.blocked }).eq('id', str(body.id, 60)); await audit('customer', { id: body.id, blocked: !!body.blocked }); return json({ ok: true }); }
-    if (sub === 'password') {
-      const { data } = await sb.rpc('admin_set_password', { p_id: a.id, p_old: str(body.old, 200), p_new: str(body.new, 200) });
-      if (!data) fail(400, 'Current password is wrong, or the new one is under 8 characters.');
-      await audit('password', {});
+    if (sub === 'profile') {
+      const name = str(body.name, 80).trim(), email = str(body.email, 120).trim().toLowerCase();
+      if (name.length < 2) fail(400, 'Enter your name.');
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'Enter a valid email address.');
+      const { data: chk } = await sb.rpc('admin_login', { p_username: a.row.username, p_password: str(body.password, 200) }).then((r: Any) => r, () => ({ data: null }));
+      if (!Array.isArray(chk) || !chk[0]?.ok) fail(400, 'Your current password is wrong.');
+      const twofa = body.twofa !== false;
+      const { error } = await sb.from('admins').update({ name, email: email || null, twofa }).eq('id', a.id);
+      if (error) fail(400, /duplicate|unique/.test(error.message) ? 'That email is already used by another admin.' : error.message);
+      await audit('profile', { name, email: email ? email.replace(/^(.).*(@.*)$/, '$1•••$2') : '', twofa });
       return json({ ok: true });
+    }
+    if (sub === 'signout-all') {
+      await sb.from('admins').update({ session_ver: a.row.session_ver + 1 }).eq('id', a.id);
+      await audit('signout_all', {});
+      return setCookie(json({ ok: true }), ADMIN, '', 0);
+    }
+    if (sub === 'password') {
+      if (str(body.new, 200).length < 10) fail(400, 'Use at least 10 characters for the new password.');
+      const { data } = await sb.rpc('admin_set_password', { p_id: a.id, p_old: str(body.old, 200), p_new: str(body.new, 200) });
+      if (!data) fail(400, 'Your current password is wrong.');
+      const sv = a.row.session_ver + 1;
+      await sb.from('admins').update({ session_ver: sv }).eq('id', a.id);
+      await audit('password', {});
+      if (a.row.email) await sendEmail(a.row.email, 'Your FullPot Admin password was changed', mailBox('Password changed', `<p>Your password was changed from ${device(ua)} (IP ${ip}). Other devices were signed out.</p>`)).catch(() => false);
+      return setCookie(json({ ok: true }), ADMIN, sign({ t: 'a', id: a.id, u: a.row.username, n: a.row.name, sv, exp: Math.floor(Date.now() / 1000) + 12 * 3600 }), 12 * 3600);
     }
   }
   fail(404, 'Not found');

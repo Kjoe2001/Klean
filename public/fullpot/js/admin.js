@@ -13,7 +13,7 @@
   async function call(path, body) {
     const r = await fetch(API + path, { method: body ? "POST" : "GET", credentials: "same-origin", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 401 && path !== "admin/login") { me = null; login(); throw new Error("signed out"); }
+    if (r.status === 401 && !/^admin\/(login|forgot|reset)/.test(path)) { me = null; login(j.error); throw new Error("signed out"); }
     if (!r.ok) throw new Error(j.error || "Request failed");
     return j;
   }
@@ -46,15 +46,51 @@
   const payTag = o => `<span class="tag ${esc(o.pay_status)}">${esc(String(o.pay_status).replace(/_/g, " "))}</span>`;
   const stageTag = o => o.cancelled ? `<span class="tag cx">Cancelled</span>` : `<span class="tag s${o.stage}">${STAGES[o.stage]}</span>`;
 
-  function login() {
+  function login(msg) {
     clearInterval(timer);
     app.innerHTML = `<form class="login" id="lf"><img src="img/fp-logo.svg" alt="FullPot"><h1>Admin sign in</h1><p class="muted">See every order, customer and action on FullPot.</p>
-      <label>Username</label><input id="u" autocomplete="username" required><label>Password</label><input id="p" type="password" autocomplete="current-password" required>
-      <div class="err" id="le"></div><button class="btn" style="width:100%;margin-top:8px">Sign in</button></form>`;
+      <label>Username or email</label><input id="u" autocomplete="username" required><label>Password</label><input id="p" type="password" autocomplete="current-password" required>
+      <div class="err" id="le">${esc(msg || "")}</div><button class="btn" style="width:100%;margin-top:8px">Sign in</button>
+      <p style="text-align:center;margin:14px 0 0"><a href="#" id="fg" style="color:var(--mute)">Forgot password?</a></p></form>`;
+    $("#fg").onclick = e => { e.preventDefault(); forgot($("#u").value); };
     $("#lf").onsubmit = async e => {
+      e.preventDefault(); const b = e.target.querySelector("button"); b.disabled = true;
+      try {
+        const r = await call("admin/login", { username: $("#u").value.trim(), password: $("#p").value });
+        if (r.need_code) return codeStep(r);
+        me = r.admin; shell();
+      } catch (err) { $("#le").textContent = err.message; b.disabled = false; }
+    };
+  }
+  function codeStep(r) {
+    app.innerHTML = `<form class="login" id="cf"><img src="img/fp-logo.svg" alt="FullPot"><h1>Check your email</h1><p class="muted">We sent a 6-digit sign-in code to <b>${esc(r.email)}</b>. It expires in 10 minutes.</p>
+      <label>Sign-in code</label><input id="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <div class="err" id="ce"></div><button class="btn" style="width:100%;margin-top:8px">Verify and sign in</button>
+      <p style="text-align:center;margin:14px 0 0"><a href="#" id="bk" style="color:var(--mute)">Back</a></p></form>`;
+    $("#c").focus(); $("#bk").onclick = e => { e.preventDefault(); login(); };
+    $("#cf").onsubmit = async e => {
       e.preventDefault();
-      try { const r = await call("admin/login", { username: $("#u").value, password: $("#p").value }); me = r.admin; shell(); }
-      catch (err) { $("#le").textContent = err.message; }
+      try { const x = await call("admin/login/code", { ticket: r.ticket, code: $("#c").value }); me = x.admin; shell(); }
+      catch (err) { $("#ce").textContent = err.message; }
+    };
+  }
+  function forgot(prefill) {
+    app.innerHTML = `<form class="login" id="ff"><img src="img/fp-logo.svg" alt="FullPot"><h1>Reset password</h1><p class="muted">We'll email a reset code to the address saved on your admin account.</p>
+      <label>Username or email</label><input id="fl" value="${esc(prefill || "")}" required>
+      <div class="err" id="fe"></div><button class="btn" style="width:100%;margin-top:8px">Email me a code</button>
+      <p style="text-align:center;margin:14px 0 0"><a href="#" id="bk" style="color:var(--mute)">Back to sign in</a></p></form>`;
+    $("#bk").onclick = e => { e.preventDefault(); login(); };
+    $("#ff").onsubmit = async e => {
+      e.preventDefault(); const l = $("#fl").value.trim();
+      try { await call("admin/forgot", { login: l }); } catch (err) { return ($("#fe").textContent = err.message); }
+      app.innerHTML = `<form class="login" id="rf"><img src="img/fp-logo.svg" alt="FullPot"><h1>Enter your reset code</h1><p class="muted">If that account has an email address, a code is on its way.</p>
+        <label>Reset code</label><input id="rc" inputmode="numeric" maxlength="6" required><label>New password (10+ characters)</label><input id="rp" type="password" autocomplete="new-password" minlength="10" required>
+        <div class="err" id="re"></div><button class="btn" style="width:100%;margin-top:8px">Set new password</button></form>`;
+      $("#rf").onsubmit = async ev => {
+        ev.preventDefault();
+        try { await call("admin/reset", { login: l, code: $("#rc").value, password: $("#rp").value }); login("Password changed. Sign in with your new password."); $("#le").style.color = "#0b6b3a"; }
+        catch (err) { $("#re").textContent = err.message; }
+      };
     };
   }
   function shell() {
@@ -223,16 +259,35 @@
   }
 
   async function settings(main) {
-    const h = await call("health");
+    const [h, m, sec] = await Promise.all([call("health"), call("admin/me"), call("admin/security")]);
+    const A = m.admin;
+    const smsTxt = { sending: ["ok", "Sending real texts"], sender_not_registered: ["no", "Not sending: the sender name FullPot isn't approved on your Arkesel account yet. In Arkesel go to Sender IDs and request FullPot."], no_sms_credit: ["no", "Not sending: the Arkesel account is out of SMS credit."], provider_error: ["no", "Last text failed at Arkesel. Try again shortly."], untested: ["muted", "Key saved. No code sent yet."], test: ["no", "Test mode"] }[h.sms_status] || ["muted", h.sms_status];
     const row = (ok, t, how) => `<tr><td>${t}</td><td class="${ok ? "ok" : "no"}">${ok ? "Connected" : "Not connected"}</td><td class="muted">${ok ? "" : how}</td></tr>`;
-    main.innerHTML = `<div class="card"><h2>Connections</h2><table>
-      ${row(h.db, "Database", "Server key missing")}
-      ${row(h.sms, "SMS sign-in codes (Arkesel)", "Add ARKESEL_API_KEY in Vercel. Until then, codes show on screen (test mode).")}
-      <tr><td>Payments (Paystack)</td><td class="${h.payments ? "ok" : "no"}">${h.payments ? "Connected · " + h.payments_mode + " mode" : "Not connected"}</td><td class="muted">${h.payments ? (h.payments_mode === "test" ? "Test keys: no real money moves. Switch to your live secret key after Paystack approves your business." : "") : "Add FullPot's own Paystack secret key (FULLPOT_PAYSTACK_SECRET_KEY in Vercel). Until then, MoMo and card orders are saved as 'awaiting setup'."}</td></tr>
-      ${row(h.ai, "AI assistant (Claude)", "Add ANTHROPIC_API_KEY in Vercel.")}</table>
-      <p class="muted">Paystack webhook URL: <code>https://www.zelvoo.app/api/fullpot/paystack/webhook</code></p></div>
-      <div class="card"><h2>Change your password</h2><div class="row2"><div><label>Current password</label><input id="op" type="password"></div><div><label>New password (8+ characters)</label><input id="np2" type="password"></div></div><button class="btn g" id="cp" style="margin-top:12px">Change password</button></div>`;
-    $("#cp").onclick = async () => { try { await call("admin/password", { old: $("#op").value, new: $("#np2").value }); toast("Password changed"); $("#op").value = $("#np2").value = ""; } catch (e) { toast(e.message); } };
+    const secRows = sec.events.map(e => { const d = e.data || {}; const t = { admin_login: "Signed in", admin_login_fail: d.locked ? "Blocked: account locked" : "Wrong password", admin_password: "Password changed", admin_password_reset: "Password reset by email", admin_reset_requested: "Password reset requested", admin_signout_all: "Signed out everywhere", admin_profile: "Profile updated" }[e.type] || e.type.replace(/^admin_/, "").replace(/_/g, " ");
+      return `<tr><td>${when(e.created_at)}</td><td>${esc(t)}${d.u && e.type !== "admin_login" ? ` <span class="muted">(${esc(d.u)})</span>` : ""}</td><td>${esc(d.device || (/iPhone|Android|Windows|Mac/.exec(e.ua || "") || [""])[0])}</td><td class="muted">${esc(e.ip || "")}</td></tr>`; }).join("");
+    main.innerHTML = `<div class="two"><div>
+      <div class="card"><h2>Your admin profile</h2>
+        <div class="row2"><div><label>Full name</label><input id="pn" value="${esc(A.name)}"></div><div><label>Email address</label><input id="pe" type="email" value="${esc(A.email || "")}" placeholder="you@example.com"></div></div>
+        <p class="muted">You can sign in with your username <code>${esc(A.username)}</code> or this email. It also gets sign-in codes, reset codes and new sign-in alerts.</p>
+        ${chk("p2", A.twofa, "Two-step sign-in: email me a code every time I sign in")}
+        ${!m.email_ready ? `<p class="no">Email sending isn't set up on the server, so codes and alerts can't be sent yet.</p>` : !A.email ? `<p class="no">Add an email address to turn on two-step sign-in, password reset and sign-in alerts.</p>` : ""}
+        <label>Current password (needed to save)</label><input id="pp" type="password" autocomplete="current-password">
+        <button class="btn g" id="ps2" style="margin-top:12px">Save profile</button></div>
+      <div class="card"><h2>Change your password</h2><div class="row2"><div><label>Current password</label><input id="op" type="password" autocomplete="current-password"></div><div><label>New password (10+ characters)</label><input id="np2" type="password" autocomplete="new-password"></div></div><button class="btn g" id="cp" style="margin-top:12px">Change password</button><p class="muted">Changing it signs out every other device.</p></div>
+      <div class="card"><h2>Sessions</h2><p class="muted">Sign-ins last 12 hours. 5 wrong passwords lock the account for 15 minutes.</p><button class="btn o" id="soa">Sign out everywhere</button></div>
+      </div><div>
+      <div class="card"><h2>Connections</h2><table>
+        ${row(h.db, "Database", "Server key missing")}
+        <tr><td>SMS sign-in codes (Arkesel)</td><td class="${smsTxt[0]}">${h.sms ? (smsTxt[0] === "ok" ? "Working" : "Key saved") : "Not connected"}</td><td class="muted">${h.sms ? esc(smsTxt[1]) : "Add the Arkesel API key."}</td></tr>
+        <tr><td>Payments (Paystack)</td><td class="${h.payments ? "ok" : "no"}">${h.payments ? "Connected · " + h.payments_mode + " mode" : "Not connected"}</td><td class="muted">${h.payments ? (h.payments_mode === "test" ? "Test keys: no real money moves." : "") : "Add FullPot's own Paystack secret key. Until then MoMo and card orders are saved as 'awaiting setup'."}</td></tr>
+        ${row(h.email, "Admin emails (codes and alerts)", "Email service key missing on the server")}
+        ${row(h.ai, "AI assistant (Claude)", "Add ANTHROPIC_API_KEY in Vercel.")}</table>
+        <p class="muted">Paystack webhook URL: <code>https://www.zelvoo.app/api/fullpot/paystack/webhook</code></p></div>
+      <div class="card"><h2>Security log</h2><div class="feed" style="max-height:420px"><table><tr><th>When</th><th>What</th><th>Device</th><th>IP</th></tr>${secRows || `<tr><td colspan=4 class="muted">Nothing yet.</td></tr>`}</table></div></div>
+      </div></div>`;
+    $("#ps2").onclick = async () => { try { await call("admin/profile", { name: $("#pn").value, email: $("#pe").value, twofa: $("#p2").checked, password: $("#pp").value }); toast("Profile saved"); me.name = $("#pn").value; shell(); } catch (e) { toast(e.message); } };
+    $("#cp").onclick = async () => { try { await call("admin/password", { old: $("#op").value, new: $("#np2").value }); toast("Password changed. Other devices signed out."); $("#op").value = $("#np2").value = ""; } catch (e) { toast(e.message); } };
+    $("#soa").onclick = async () => { if (!confirm("Sign out of FullPot Admin on every device, including this one?")) return; await call("admin/signout-all", {}).catch(() => {}); me = null; login("Signed out everywhere."); };
   }
 
   call("admin/me").then(r => { me = r.admin; shell(); }).catch(() => { if (!me) login(); });
