@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="/fullpot/">
+<title>FullPot Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="img/fp-coin.svg">
+<style>
+@font-face{font-family:Jak;src:url(fonts/f1.woff2) format("woff2");font-weight:500}
+@font-face{font-family:Jak;src:url(fonts/f3.woff2) format("woff2");font-weight:700}
+:root{--red:#e5361f;--green:#0f3b2c;--ink:#17130f;--mute:#7a6f66;--line:#eadfd3;--bg:#f6f1ea;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font:500 14px/1.45 Jak,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.login{max-width:360px;margin:12vh auto;background:var(--card);padding:28px;border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.08)}
+.login img{height:64px}
+.login h1{font-size:22px;margin:14px 0 4px}
+label{display:block;font-size:12px;color:var(--mute);margin:12px 0 4px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+textarea{min-height:70px}
+.btn{background:var(--red);color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:700}
+.btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.s{padding:6px 12px;font-size:12px}
+.err{color:var(--red);min-height:20px;font-size:13px;margin-top:8px}
+header{display:flex;align-items:center;gap:16px;padding:12px 22px;background:var(--red);color:#fff;position:sticky;top:0;z-index:5}
+header img{height:38px}
+header b{font-size:17px}
+header .sp{flex:1}
+header small{opacity:.85}
+nav{display:flex;gap:4px;padding:10px 22px;background:#fff;border-bottom:1px solid var(--line);overflow:auto;position:sticky;top:62px;z-index:4}
+nav button{border:0;background:none;padding:8px 14px;border-radius:999px;font-weight:700;color:var(--mute);white-space:nowrap}
+nav button[aria-current]{background:var(--ink);color:#fff}
+nav .n{background:var(--red);color:#fff;border-radius:999px;padding:0 6px;font-size:11px;margin-left:4px}
+main{padding:20px 22px;max-width:1300px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.stat{background:var(--card);border-radius:16px;padding:14px 16px;border:1px solid var(--line)}
+.stat b{display:block;font-size:26px}
+.stat span{color:var(--mute);font-size:12px}
+.stat.live b{color:var(--green)}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line);padding:16px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--mute);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid #f3ece4;vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:#fbf7f2}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#efe7dd}
+.tag.paid,.tag.s4{background:#d9f2e3;color:#0b6b3a}.tag.pending,.tag.unpaid,.tag.awaiting_setup{background:#fff1cc;color:#8a5a00}
+.tag.failed,.tag.cx,.tag.refund_due{background:#fde0dc;color:#a3200f}.tag.cash{background:#e3ecff;color:#1e47a8}
+.feed{max-height:560px;overflow:auto}
+.ev{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #f3ece4;font-size:13px}
+.ev time{color:var(--mute);font-size:11px;min-width:64px}
+.ev .who{font-weight:700}
+.ev .d{color:var(--mute)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bar input,.bar select{width:auto}
+.muted{color:var(--mute)}
+.chart{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:8px}
+.chart div{flex:1;background:var(--red);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.chart div span{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--mute)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;z-index:20;overflow:auto}
+.modal>div{background:#fff;border-radius:18px;padding:20px;max-width:760px;width:100%}
+.modal h3{margin:0 0 10px}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.steps button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px}
+.steps button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;z-index:30}
+.toast.on{opacity:1}
+.ok{color:#0b6b3a;font-weight:700}.no{color:var(--red);font-weight:700}
+code{background:#f3ece4;padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script src="js/admin.js"></script>
+</body>
+</html>

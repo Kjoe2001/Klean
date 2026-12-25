@@ -19,6 +19,7 @@ const nextConfig = {
       { source: '/tracker/join', destination: '/tracker/index.html' },
       { source: '/tracker/download', destination: '/tracker/download/index.html' },
       { source: '/fullpot', destination: '/fullpot/index.html' },
+      { source: '/fullpot/admin', destination: '/fullpot/admin/index.html' },
     ];
   },
   async headers() {

@@ -489,7 +489,7 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
 <div class="stage">
   <div class="pitch">
     <h1>Fill the pot for less.</h1>
-    <p>A live preview of the FULLPOT app, for people who love to cook. Low prices on real ingredients, delivered in a time slot you pick. Not fast food. Tell us a budget or a meal and we build the cheapest full pot across partner stores.</p>
+    <p>FullPot is grocery delivery for people who love to cook. Low prices on real ingredients, delivered in a time slot you pick. Not fast food. Tell us a budget or a meal and we build the cheapest full pot across partner stores.</p>
     <ul>
       <li><i></i>Sign up with your phone number and a one-time code</li>
       <li><i></i>Saved addresses, mobile money wallets and food preferences</li>
@@ -501,7 +501,7 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
       <li><i></i>Mobile money is held and you pay only for what's picked</li>
       <li><i></i>Shared delivery slots cost half the fee</li>
     </ul>
-    <small>Store names and prices are sample data for this preview. No payment is taken.</small>
+    <small>Prices come from partner stores and can change. Online payments are handled securely by Paystack.</small>
   </div>
   <div class="phone"><div class="scr" id="scr">
     <div class="notch"></div>
@@ -513,6 +513,7 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
   </div></div>
 </div>
 
+<script src="js/live.js"></script>
 <script>
 // Standalone build: every picture is embedded below, and any <img src="img/..."> is pointed at its embedded copy.
 window.__IMG={};
@@ -588,7 +589,7 @@ const EXTRA_STORE=8, SERVICE=5;
 
 const hash=s=>{let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))%9973;return h};
 const r2=x=>Math.round(x*2)/2;
-const price=(s,pid,t)=>s.miss.includes(pid)||far(s)?null:r2(P[pid].p[t]*s.m[P[pid].c]*(.95+hash(s.id+pid)%11/100));
+const price=(s,pid,t)=>!P[pid]||s.miss.includes(pid)||far(s)?null:(FP.px[s.id+":"+pid+":"+t]??r2(P[pid].p[t]*s.m[P[pid].c]*(.95+hash(s.id+pid)%11/100)));
 const gh=x=>"GH₵"+(Math.round(x*100)/100).toLocaleString("en-GH",{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
@@ -755,18 +756,18 @@ function checkout(c){
   ${S.pays.length?"":`<button type="button" class="opt add" data-go="pays">+ Add mobile money</button>`}
   <label class="opt"><input type="radio" name="pay" value="Card"${S.pays.length?"":" checked"}><i style="background:#17130f">▭</i>Debit or credit card</label>
   <label class="opt"><input type="radio" name="pay" value="Cash on delivery"><i style="background:#14955b">₵</i>Cash on delivery</label></div>
-  <p class="demo">Preview only: no payment is taken and no order is sent.</p>
+  
   </form>`;
 }
 function track(){
   const o=S.orders[0];if(!o)return orders();
-  const steps=[["Order placed",/Cash/.test(o.pay)?`Pay ${gh(o.tot)} at the door`:`${gh(o.hold)} held on ${o.pay}`],["Shopper picking",`At ${o.stores.join(" and ")}`],["Packed and checked",`Receipt photo shared. Charged ${gh(o.tot)}${o.hold>o.tot&&!/Cash/.test(o.pay)?", "+gh(o.hold-o.tot)+" released":""}`],["Rider on the way","Cool bag for meat and fish"],["Delivered","Enjoy your meal"]];
+  const steps=[["Order placed",/Cash on delivery/.test(o.pay)?`Pay ${gh(o.tot)} at the door`:FP.payText(o)],["Shopper picking",`At ${o.stores.join(" and ")}`],["Packed and checked",`Checked against your list`],["Rider on the way","Cool bag for meat and fish"],["Delivered","Enjoy your meal"]];
   const d0=o.km||5,eta=[`About ${Math.round(25+d0*4)} min`,`About ${Math.round(15+d0*4)} min`,`About ${Math.round(d0*4+5)} min`,`Rider ${(d0*.35).toFixed(1)} km away`,"Delivered"][o.stage];
   return `<div class="hdr"><button class="back" data-go="orders" aria-label="Back">←</button><b>Order ${esc(o.id)}</b><span style="width:42px"></span></div>
   <div class="trk trkm"><div class="map"><svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#E8DFD2" stroke-width="10" fill="none" stroke-linecap="round"><path d="M-10 128H330"/><path d="M-10 74H330"/><path d="M60 -10V160"/><path d="M190 -10V160"/><path d="M262 -10V160"/><path d="M-10 20L330 150" stroke-width="7"/></g><path d="M34 112C80 112 96 96 120 80S160 56 190 52 250 42 288 32" fill="none" stroke="#E5341D" stroke-width="4" stroke-linecap="round" stroke-dasharray="${o.stage>=4?"0":"1 0"}"/><circle cx="34" cy="112" r="8" fill="#0F4D33" stroke="#fff" stroke-width="3"/><path d="M288 14c-7 0-12 5-12 11 0 8 12 19 12 19s12-11 12-19c0-6-5-11-12-11z" fill="#E5341D"/><circle cx="288" cy="25" r="4" fill="#fff"/>${(()=>{const P=[[34,112],[96,96],[152,62],[222,46],[288,32]][Math.min(o.stage,4)];return o.stage>0&&o.stage<4?`<circle cx="${P[0]}" cy="${P[1]}" r="13" fill="#E5341D" opacity=".18"/><circle cx="${P[0]}" cy="${P[1]}" r="8" fill="#fff" stroke="#E5341D" stroke-width="4"/>`:""})()}</svg></div>
   <div class="trkb"><span class="lab">${o.stage>=4?"Delivered":"Arriving"} · ${esc(o.slot)}</span><b>${eta}</b><small>To ${esc(o.addr)}${o.lm?" · "+esc(o.lm):""}</small><div class="seg5">${[0,1,2,3,4].map(k=>`<i class="${k<=o.stage?"on":""}"></i>`).join("")}</div></div></div>
   <div class="tl">${steps.map((s,i)=>`<div class="ts ${i<o.stage||o.stage===4?"done":i===o.stage?"now":""}"><div class="dot">${i<o.stage||o.stage===4?"✓":i+1}</div><div><b>${esc(s[0])}</b><small>${esc(s[1])}</small></div></div>`).join("")}</div>
-  ${o.cancelled?`<div class="note warn">This order was cancelled. ${/Cash/.test(o.pay)?"Nothing was charged.":gh(o.hold)+" was released back to your wallet."}</div>`:o.stage<4?`<button class="btn2" id="adv">Simulate next step</button>${o.stage===0?`<button class="btn2 out" data-act="cancel">Cancel order</button>`:""}`:rateCard(o)}
+  ${o.cancelled?`<div class="note warn">This order was cancelled. ${o.payStatus==="refund_due"?"Your refund is on its way.":"Nothing was charged."}</div>`:o.stage<4?`${/pending|failed|unpaid/.test(o.payStatus||"")&&!/Cash on delivery/.test(o.pay)?`<button class="btn2" data-paynow>Pay now</button>`:""}${o.stage===0?`<button class="btn2 out" data-act="cancel">Cancel order</button>`:""}`:rateCard(o)}
   <button class="btn2 ai" data-ask="${esc("Give me simple steps to cook "+o.meals+" for "+(o.plan?o.plan.servings:4)+" people")}">${icon.assist} How do I cook this?</button>`;
 }
 function where(){
@@ -787,7 +788,7 @@ function orders(){
 // ---------- FULLPOT AI ----------
 let AI=null,busy=false,abort=null;
 S.chat=S.chat||[];
-try{window.claude?.use?.("sample").then(x=>{AI=x;if(S.tab==="assist")render()},()=>{})}catch(_){}
+try{AI=FP.ai}catch(_){}
 const SUGS=["Feed 6 people with jollof for under GH₵300","What can I cook for 4 with GH₵200?","Make my basket cheaper","How do I cook waakye?"];
 const LVL=["value","standard","premium"];
 function summary(){const c=cur();
@@ -837,7 +838,7 @@ function fallback(q){
   const p=t.match(/(?:for|feed)\s+(\d{1,2})\b(?!\s*(?:gh|₵|cedi))/)||t.match(/(\d{1,2})\s+(?:people|persons|of us|pax)/);if(p){x.people=+p[1];did.push("people")}
   const K=[["jollof",/jollof/],["waakye",/waakye/],["banku",/banku|tilapia/],["fried",/fried rice/],["redred",/red ?red|beans/],["light",/light soup|fufu|goat/],["konto",/kontomire|palava|yam/],["gnut",/groundnut|nkate/]];
   const ms=K.filter(k=>k[1].test(t)).map(k=>k[0]);
-  if(/how (do|to|can) i (cook|make)|recipe/.test(t))return "Recipes and cooking tips come from Claude, which isn't connected in this view. Open the preview in Claude to ask, or tell me a budget and meal and I'll build the basket.";
+  if(/how (do|to|can) i (cook|make)|recipe/.test(t))return "The AI assistant is busy right now. Tell me a budget and meal and I'll build the basket.";
   if(ms.length){x.meals=ms;did.push("meals")}
   if(/cheap|save|lower|reduce/.test(t)){x.shop_mode="auto";x.delivery="shared";x.upgrade_brands=false;x.fill_with_staples=false;x.reset_brands=true;did.push("cheaper")}
   if(!did.length)return "I can set your budget, number of people and meals. Try: \"Jollof for 6 under GH₵300\".";
@@ -925,7 +926,7 @@ function otp(){
   <form id="otpf" class="auth" novalidate>
   <p class="obp">Enter the 6-digit code sent to <b>${esc(fmtPhone(pend.phone))}</b>.</p>
   <input id="otp" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="6-digit code">
-  <p class="demo" style="text-align:left">Preview code: ${DEMO_OTP}. No text message is sent.</p>
+  ${pend&&pend.test?`<p class="demo" style="text-align:left">Test mode: SMS isn't connected yet. Your code is ${esc(pend.test)}.</p>`:""}
   <p class="err" id="otp_err" role="alert"></p>
   <button class="cta">Verify and continue</button>
   <button type="button" class="btn2" data-act="resend"${left?" disabled":""} id="resend">${left?`Resend code in ${left}s`:"Resend code"}</button>
@@ -937,7 +938,7 @@ function account(){
   <div class="prof"><div class="av big">${initials(u.name)}</div><div><b>${esc(u.name)}</b><small>${esc(fmtPhone(u.phone))}</small><small>${S.orders.length} order${S.orders.length===1?"":"s"} · member since ${esc(u.since)}</small></div></div>
   <div class="list">${rows.map(([k,t,s])=>`<button class="row" data-go="${k}"><span><b>${t}</b><small>${esc(s)}</small></span><i class="car r"></i></button>`).join("")}</div>
   <button class="btn2 out" data-act="logout">Log out</button>
-  <p class="demo">FULLPOT preview · version 0.4</p>`;
+  <p class="demo">FullPot · version 1.0</p>`;
 }
 function profile(){const u=S.user;
   return `${back("account","Profile")}<form id="prof" class="auth">
@@ -1028,13 +1029,12 @@ function flowSubmit(e){
     if(!login&&name.length<2)return err("su_err","Please enter your name.");
     if(!ph)return err("su_err","Enter a Ghana mobile number, like 24 555 0123.");
     if(!login&&!$("su_terms").checked)return err("su_err","Please accept the terms to continue.");
-    pend={...pend,name,phone:ph};startOtp();return go("otp")}
-  if(id==="otpf"){const v=$("otp").value.replace(/\D/g,"");if(v!==DEMO_OTP)return err("otp_err","That code isn't right. Check the text and try again.");
-    const known=S.known&&S.known.phone===pend.phone?S.known:null;const d=new Date();
-    S.user=known||{name:pend.name||"FULLPOT customer",phone:pend.phone,email:"",since:d.toLocaleString("en-GB",{month:"short",year:"numeric"})};
-    S.known=S.user;pend=null;clearInterval(otpTick);
-    note(known?"Welcome back, "+S.user.name.split(" ")[0]:"Welcome to FULLPOT, "+S.user.name.split(" ")[0],"Use code WELCOME20 for GH₵20 off your first basket.","deal");
-    if(!S.addresses.length){ret="home";editAddr=-1;firstAddr=true;return go("addrform")}return go("home")}
+    pend={...pend,name,phone:ph};const sb=e.target.querySelector("button.cta,button[type=submit],button:not([type])");if(sb)sb.disabled=true;FP.sendOtp(pend,login).then(r=>{if(sb)sb.disabled=false;if(r.error)return err("su_err",r.error);pend.test=r.code||"";startOtp();go("otp")});return}
+  if(id==="otpf"){const v=$("otp").value.replace(/\D/g,"");if(v.length<6)return err("otp_err","Enter the 6-digit code from the text.");
+    FP.verifyOtp(pend,v).then(r=>{if(r.error)return err("otp_err",r.error);
+    const known=!r.isNew;S.user=r.user;S.known=S.user;FP.applyState(S,r);pend=null;clearInterval(otpTick);
+    note(known?"Welcome back, "+S.user.name.split(" ")[0]:"Welcome to FULLPOT, "+S.user.name.split(" ")[0],known?"Good to see you again.":"Your account is ready. Set a budget and pick a meal to start.","deal");
+    if(!S.addresses.length){ret="home";editAddr=-1;firstAddr=true;return go("addrform")}go("home")});return}
   if(id==="addrf"){const gps=$("ad_gps").value.trim().toUpperCase();
     if(!/^[A-Z]{2}-?\d{3,4}-?\d{3,4}$/.test(gps))return err("ad_err","Enter a GhanaPost GPS address, like GA-123-4567.");
     const a={label:document.querySelector("input[name=al]:checked").value,gps,area:+$("ad_area").value,lm:$("ad_lm").value.trim(),def:$("ad_def").checked||!S.addresses.length};
@@ -1047,9 +1047,9 @@ function flowSubmit(e){
   if(id==="payf"){const ph=verifyPhone($("pw_num").value);if(!ph)return err("pw_err","Enter a valid mobile money number.");
     const net=document.querySelector("input[name=net]:checked").value;if(S.pays.some(p=>p.num===ph&&p.net===net))return err("pw_err","That wallet is already saved.");
     S.pays.push({net,num:ph,def:!S.pays.length});toast("Wallet added");return go(ret==="checkout"?"checkout":"pays")}
-  if(id==="ratef"){const o=S.orders[0],r=o.draft;if(!r||!r.stars)return;o.rating={...r,msg:$("rt_msg").value.trim()};delete o.draft;
+  if(id==="ratef"){const o=S.orders[0],r=o.draft;if(!r||!r.stars)return;o.rating={...r,msg:$("rt_msg").value.trim()};delete o.draft;FP.rate(o);
     note("Thanks for your rating",r.tip?`Your ${gh(r.tip)} tip goes straight to your rider.`:"We've shared it with the store and rider.");return render()}
-  if(id==="helpf"){const m=$("hp_msg").value.trim();if(!m)return toast("Tell us what went wrong");note("We got your report","Support will reply within 2 hours. Ref "+(1000+hash(m)));return go("account")}
+  if(id==="helpf"){const m=$("hp_msg").value.trim();if(!m)return toast("Tell us what went wrong");FP.support(m);return go("account")}
 }
 function flowClick(e){
   const t=e.target.closest("button");if(!t)return false;const d=t.dataset;
@@ -1057,11 +1057,11 @@ function flowClick(e){
   if(a==="next"){S.onb++;render();return true}
   if(a==="skip"){S.onb=2;render();return true}
   if(a==="signup"||a==="login"){pend={mode:a,name:pend?.name||"",phone:pend?.phone||""};go("signup");return true}
-  if(a==="resend"){startOtp();toast("New code sent: "+DEMO_OTP);render();return true}
-  if(a==="logout"){S.user=null;S.onb=2;go("onboard");return true}
+  if(a==="resend"){FP.sendOtp(pend||{}).then(r=>{if(r.error)return toast(r.error);if(pend)pend.test=r.code||"";startOtp();toast(r.code?"Test code: "+r.code:"New code sent");render()});return true}
+  if(a==="logout"){FP.logout();S.user=null;S.known=null;S.orders=[];S.addresses=[];S.pays=[];S.inbox=[];S.onb=2;go("onboard");return true}
   if(a==="readall"){S.inbox.forEach(n=>n.read=true);render();return true}
   if(a==="deladdr"){S.addresses.splice(editAddr,1);if(S.addresses.length&&!S.addresses.some(x=>x.def))S.addresses[0].def=true;editAddr=-1;toast("Address deleted");go("addrs");return true}
-  if(a==="cancel"){const o=S.orders[0];o.cancelled=true;note("Order "+o.id+" cancelled",/Cash/.test(o.pay)?"Nothing was charged.":`${gh(o.hold)} released back to your wallet.`);render();return true}
+  if(a==="cancel"){const o=S.orders[0];FP.cancel(o).then(ok=>{if(!ok)return;o.cancelled=true;note("Order "+o.id+" cancelled",o.payStatus==="paid"?"Your refund is on its way.":"Nothing was charged.");render()});return true}
   if(d.ea!==undefined){editAddr=+d.ea;if(S.tab==="checkout")ret="checkout";else if(S.tab!=="addrs")ret="account";go("addrform");return true}
   if(d.pdef!==undefined){S.pays.forEach((p,i)=>p.def=i===+d.pdef);render();return true}
   if(d.pdel!==undefined){S.pays.splice(+d.pdel,1);if(S.pays.length&&!S.pays.some(p=>p.def))S.pays[0].def=true;render();return true}
@@ -1088,11 +1088,11 @@ function render(){
    :tab==="basket"&&c?`<button class="fab" data-go="checkout"${over?" disabled":""}><span>Checkout<small>${over?"Over budget. Swap something smaller?":"Inside your budget"}</small></span><span>${gh(c.tot)}</span></button>`
    :tab==="meal"?`<button class="fab pillbtn" data-m="${S.cur}" data-stay="1">${S.meals.includes(S.cur)?"In basket ✓ · Remove":"Add to basket"}</button>`
    :tab==="assist"?`<form class="askf" id="askf"><input id="q" autocomplete="off" placeholder="Ask about meals, budget or recipes" aria-label="Message FULLPOT AI">${busy?`<button type="button" id="stop" aria-label="Stop">■</button>`:`<button aria-label="Send">↑</button>`}</form>`
-   :tab==="checkout"&&c?`<button class="fab" id="place"><span>Pay ${gh(c.tot)}<small>MoMo hold ${gh(c.hold)}, charged only for what's picked</small></span><span></span></button>`:"";
+   :tab==="checkout"&&c?`<button class="fab" id="place"><span>Pay ${gh(c.tot)}<small>Paystack MoMo or card, or cash at the door</small></span><span></span></button>`:"";
   const act=tab==="meal"?"home":tab==="checkout"?"basket":tab==="track"?"orders":tab==="where"||tab==="notif"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite"].includes(tab)?"account":tab;
   $("tabs").hidden=AUTH.includes(tab)||(tab==="addrform"&&firstAddr);
   $("tabs").innerHTML=[["home","Home"],["assist","Ask AI"],["basket","Basket"],["orders","Orders"],["account","Account"]].map(([k,t])=>`<button data-go="${k}" aria-label="${t}"${k==="basket"?' class="cart"':""}${act===k?' aria-current="page"':""}>${k==="basket"?icon.cart:icon[k]}<span class="tl2">${t}</span>${k==="basket"&&c?`<span class="badge">${c.count}</span>`:""}</button>`).join("");
-  window.claude?.hot?.snapshot?.(()=>S);
+  FP.saved(S,tab);
 }
 function locate(){
   const done=m=>{S.locMsg=m;render()};
@@ -1102,16 +1102,20 @@ function locate(){
       const near=AREAS.map(a=>[a[0],Math.hypot(a[1]-lat,a[2]-lng)]).sort((x,y)=>x[1]-y[1])[0];
       S.loc={lat,lng,acc,src:"gps",label:near[1]<.05?"Near "+near[0]:"Current location"};
       done(STORES.some(x=>!far(x))?"Location found.":"Location found, but no partner store delivers there yet. Pick an area to keep browsing.")},
-    ()=>done("Location isn't available in this preview window. In the real app this asks for permission. Choose your area below."),{enableHighAccuracy:true,timeout:8000,maximumAge:60000})}
-  catch(_){done("Location isn't available in this preview window. Choose your area below.")}
+    ()=>done("Location isn't available. Allow location for this site in your browser settings, or choose your area below."),{enableHighAccuracy:true,timeout:8000,maximumAge:60000})}
+  catch(_){done("Location isn't available. Choose your area below.")}
 }
 function go(t){S.tab=t;render();$("view").scrollTop=0}
 function place(){
   const c=cur(),q=n=>document.querySelector(`input[name=${n}]:checked`).value;
   const ai=document.querySelector("input[name=ad]:checked");if(!ai){toast("Add a delivery address first");return}
   const A=S.addresses[+ai.value],addr=A.label+", "+A.gps;S.lm=A.lm;if(!S.loc)S.area=A.area;
-  S.orders.unshift({id:"FP-"+(1000+hash(addr+Date.now())),stage:0,tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n).join(", "),plan:{meals:S.meals,servings:S.servings,budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj}});
-  S.tier={};S.adj={};note("Pot's on. Order "+S.orders[0].id+" placed",`A shopper starts picking within 20 min.`);go("track");
+  const o={tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n).join(", "),plan:{meals:S.meals,servings:S.servings,budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj}};
+  const b=$("place");if(b){if(b.disabled)return;b.disabled=true}toast("Placing your order…");
+  FP.place(o,c).then(r=>{if(b)b.disabled=false;if(r.error)return toast(r.error);
+    S.orders.unshift(r.order);S.tier={};S.adj={};
+    if(r.pay_url){toast("Opening secure payment…");location.href=r.pay_url;return}
+    note("Pot's on. Order "+r.order.id+" placed",r.notice||"A shopper starts picking within 20 min.");go("track")});
 }
 const scr=$("scr");
 scr.addEventListener("submit",flowSubmit);
@@ -1150,7 +1154,7 @@ let rt;scr.addEventListener("input",e=>{const t=e.target;
   if(t.id==="search"){const q=t.value.toLowerCase().trim();for(const m of scr.querySelectorAll(".pc"))m.hidden=!!q&&!m.dataset.k.includes(q)}});
 const tick=()=>{const d=new Date();$("clock").textContent=d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")};tick();setInterval(tick,30000);
 const start=d=>{if(d&&d.meals)Object.assign(S,d);render()};
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+$("view").innerHTML='<div style="padding:60px 20px;text-align:center;color:#888">Loading FullPot…</div>';FP.boot({P,MEALS,STORES,SPOS,STAPLES,PANTRY,INFO,MCOL,SCOL,S,render,go,note,toast}).then(start,()=>start({}));
 }
 </script>
 <script>
