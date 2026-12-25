@@ -147,7 +147,7 @@
   function orderModal(o) {
     const items = (o.items || []).map(it => `<tr><td>${esc(it.pid)}</td><td>${esc(it.store)}</td><td>${["Value", "Standard", "Premium"][it.tier] || it.tier}</td><td>${it.qty}</td><td>${gh(it.unit)}</td><td>${gh(it.unit * it.qty)}</td></tr>`).join("");
     const m = modal(`<h3>Order ${esc(o.id)} ${stageTag(o)} ${payTag(o)}</h3>
-      <p><b>${esc(o.customers?.name)}</b> · 0${esc(o.customers?.phone)}<br>${esc(o.address)}${o.landmark ? " · " + esc(o.landmark) : ""}<br>Slot: ${esc(o.slot)} · Stores: ${esc((o.stores || []).join(", "))}<br>Meals: ${esc(o.meals)}<br>Payment: ${esc(o.pay_method)}${o.pay_ref ? " · ref <code>" + esc(o.pay_ref) + "</code>" : ""}${o.pay_message ? " · " + esc(o.pay_message) : ""}</p>
+      <p><b>${esc(o.customers?.name)}</b> · 0${esc(o.customers?.phone)}<br>${esc(o.address)}${o.landmark ? " · " + esc(o.landmark) : ""}${o.lat ? ` · <a href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">📍 Open in Google Maps</a>${o.loc_acc ? ` <span class="muted">(±${Math.round(o.loc_acc)} m)</span>` : ""}` : ""}<br>Slot: ${esc(o.slot)} · Stores: ${esc((o.stores || []).join(", "))}<br>Meals: ${esc(o.meals)}<br>Payment: ${esc(o.pay_method)}${o.pay_ref ? " · ref <code>" + esc(o.pay_ref) + "</code>" : ""}${o.pay_message ? " · " + esc(o.pay_message) : ""}</p>
       ${o.admin_note ? `<p class="no">${esc(o.admin_note)}</p>` : ""}
       <b>Move to</b><div class="steps">${STAGES.map((s, i) => `<button data-stage="${i}" class="${o.stage === i ? "on" : ""}">${s}</button>`).join("")}</div>
       <table><tr><th>Item</th><th>Store</th><th>Level</th><th>Qty</th><th>Unit</th><th>Line</th></tr>${items}<tr><td colspan=5><b>Total charged</b></td><td><b>${gh(o.total)}</b></td></tr></table>

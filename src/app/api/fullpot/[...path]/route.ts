@@ -322,7 +322,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const row = {
       id, customer_id: c.id, total, pay_method: str(o.pay, 60), slot: str(o.slot, 80), address: str(o.addr, 200), landmark: str(o.lm, 200),
       stores: (Array.isArray(o.stores) ? o.stores : []).map((s: Any) => str(s, 60)).slice(0, 6), km: Number(o.km) || null, meals: str(o.meals, 400),
-      plan: o.plan || {}, items, admin_note: note, pay_status: /Cash on delivery/i.test(str(o.pay)) ? 'cash' : 'unpaid',
+      plan: o.plan || {}, items, admin_note: note,
+      ...(o.geo && Number(o.geo.lat) > 4 && Number(o.geo.lat) < 12 && Number(o.geo.lng) > -4 && Number(o.geo.lng) < 2 ? { lat: Number(o.geo.lat), lng: Number(o.geo.lng), loc_acc: Number(o.geo.acc) || null } : {}), pay_status: /Cash on delivery/i.test(str(o.pay)) ? 'cash' : 'unpaid',
     };
     const { data: saved, error } = await sb.from('orders').insert(row).select('*').single();
     if (error) fail(500, "We couldn't place the order. Please try again.");
@@ -364,6 +365,21 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const { data: o } = await sb.from('orders').select('*').eq('pay_ref', ref).maybeSingle();
     if (o) { const n = await checkPayment(sb, o); if (n.pay_status !== o.pay_status) await logEvent(sb, { type: 'payment_' + n.pay_status, customer_id: o.customer_id, data: { order: o.id, total: o.total, via: 'webhook' } }); }
     return json({ ok: true });
+  }
+
+  /* ----- Street name for a pinned location (OpenStreetMap) ----- */
+  if (route === 'geo' && method === 'GET') {
+    await customer(req, sb);
+    const lat = Number(q.get('lat')), lng = Number(q.get('lng'));
+    if (!(lat > 4 && lat < 12 && lng > -4 && lng < 2)) fail(400, 'Outside Ghana');
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`,
+        { headers: { 'User-Agent': 'FullPot/1.0 (+https://www.zelvoo.app/fullpot)', 'Accept-Language': 'en' }, signal: AbortSignal.timeout(6000) });
+      const j: Any = await r.json();
+      const ad = j.address || {};
+      const parts = [ad.house_number && ad.road ? ad.house_number + ' ' + ad.road : ad.road || ad.pedestrian || ad.residential, ad.neighbourhood || ad.suburb || ad.quarter || ad.village, ad.city || ad.town || ad.municipality].filter(Boolean);
+      return json({ label: Array.from(new Set(parts)).join(', ').slice(0, 120) || '' });
+    } catch { return json({ label: '' }); }
   }
 
   /* ----- Support, activity ----- */

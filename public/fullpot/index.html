@@ -71,6 +71,7 @@
   src: url(fonts/f8.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+.locbox{background:#fff6ef;border:1px dashed #f0b9a6;border-radius:16px;padding:12px;margin:4px 0 12px}.locbox.on{background:#eef8f1;border-color:#9ed1b1}.locbtn{margin:0}.locmsg{margin:8px 2px 0;font-size:13px;line-height:1.4;color:#5b4f46}.locmsg.bad{color:#b3261e}.locsteps{margin:6px 0 0 18px;padding:0;font-size:12.5px}
 </style>
 <style>
 @font-face{font-family:CediFix;src:url(fonts/f9.ttf) format("truetype");unicode-range:U+20B5;font-display:block}
@@ -699,7 +700,7 @@ function mealView(){
   </div>`;
 }
 const CATS=[["all","All","m-jollof",null],["rice","Rice","p-rice",["jollof","waakye","fried"]],["soup","Soups","m-light",["light","gnut"]],["stew","Stews","p-tomato",["konto","jollof","redred"]],["beans","Beans","p-beans",["redred","waakye"]],["swallow","Swallow","p-fufu",["banku","light","konto"]]];
-function addrLine(){const a=S.addresses.find(x=>x.def);return a&&!S.loc?`${a.label} · ${a.gps}, ${AREAS[a.area][0]}`:here().label}
+function addrLine(){const a=S.addresses.find(x=>x.def);return a&&(!S.loc||S.loc.src==="addr")?`${a.label} · ${FP.where(a)}, ${AREAS[a.area][0]}`:here().label}
 function home(c){
   const cat=S.cat||"all",shown=MEALS.filter(m=>cat==="all"||CATS.find(x=>x[0]===cat)[3].includes(m.id));
   return `<div class="hdr"><div class="wm"><img src="img/fp-logo.svg" alt="FULLPOT"></div><div class="hbtn"><button class="bell" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button></div></div>
@@ -749,7 +750,7 @@ function checkout(c){
   return `<div class="hdr"><button class="back" data-go="basket" aria-label="Back">←</button><b>Checkout</b><span style="width:42px"></span></div>
   <form id="cf">
   <h3>Deliver to <button type="button" class="ghost2" data-go="addrs">Manage</button></h3>
-  <div class="opts">${S.addresses.map((a,i)=>`<label class="opt"><input type="radio" name="ad" value="${i}"${a.def?" checked":""}>${pin}<span><b>${esc(a.label)}</b><small class="sub">${esc(a.gps)} · ${esc(AREAS[a.area][0])}${a.lm?" · "+esc(a.lm):""}</small></span></label>`).join("")}<button type="button" class="opt add" data-ea="-1">+ Add a new address</button></div>
+  <div class="opts">${S.addresses.map((a,i)=>`<label class="opt"><input type="radio" name="ad" value="${i}"${a.def?" checked":""}>${pin}<span><b>${esc(a.label)}</b><small class="sub">${esc(FP.where(a))} · ${esc(AREAS[a.area][0])}${a.lm?" · "+esc(a.lm):""}</small></span></label>`).join("")}<button type="button" class="opt add" data-ea="-1">+ Add a new address</button></div>
   <h3>Delivery time</h3><div class="opts">${slots.map((t,i)=>`<label class="opt"><input type="radio" name="slot" value="${esc(t)}"${i===0?" checked":""}>${esc(t)}${S.slot==="shared"?" · shared":""}</label>`).join("")}</div>
   <h3>If something's out of stock</h3><div class="opts">${["Use the backup shown in my basket","Call me first","Leave it out and refund me"].map((t,i)=>`<label class="opt"><input type="radio" name="sub" value="${esc(t)}"${i===0?" checked":""}>${esc(t)}</label>`).join("")}</div>
   <h3>Pay with <button type="button" class="ghost2" data-go="pays">Manage</button></h3><div class="opts">${S.pays.map(p=>{const n=NETS.find(x=>x[0]===p.net);return `<label class="opt"><input type="radio" name="pay" value="${esc(p.net+" "+mask(p.num))}"${p.def?" checked":""}><i style="background:${n[1]};color:${n[3]}">${n[2]}</i><span>${esc(p.net)}<small class="sub">${esc(mask(p.num))}</small></span></label>`}).join("")}
@@ -950,7 +951,7 @@ function profile(){const u=S.user;
 }
 function addrs(){
   return `${back(ret==="checkout"?"checkout":"account","Saved addresses")}
-  ${S.addresses.length?`<div class="list">${S.addresses.map((a,i)=>`<div class="row"><span>${pin}</span><span><b>${esc(a.label)}${a.def?' <em class="def">Default</em>':""}</b><small>${esc(a.gps)} · ${esc(AREAS[a.area][0])}</small>${a.lm?`<small>${esc(a.lm)}</small>`:""}</span><span class="ra"><button class="ghost2" data-ea="${i}">Edit</button></span></div>`).join("")}</div>`:`<div class="empty"><p>No saved addresses yet.</p></div>`}
+  ${S.addresses.length?`<div class="list">${S.addresses.map((a,i)=>`<div class="row"><span>${pin}</span><span><b>${esc(a.label)}${a.def?' <em class="def">Default</em>':""}</b><small>${esc(FP.where(a))} · ${esc(AREAS[a.area][0])}</small>${a.lm?`<small>${esc(a.lm)}</small>`:""}</span><span class="ra"><button class="ghost2" data-ea="${i}">Edit</button></span></div>`).join("")}</div>`:`<div class="empty"><p>No saved addresses yet.</p></div>`}
   <button class="cta" data-ea="-1">Add an address</button>`;
 }
 function addrform(){
@@ -960,7 +961,10 @@ function addrform(){
   <form id="addrf" class="auth">
   ${first?`<p class="obp">Add your first delivery address. You can save more later.</p>`:""}
   <div class="hs">${["Home","Work","Family","Other"].map(l=>`<label class="pill rad"><input type="radio" name="al" value="${l}"${a.label===l?" checked":""}>${l}</label>`).join("")}</div>
-  <label class="f">GhanaPost GPS address<input id="ad_gps" required placeholder="GA-123-4567" value="${esc(a.gps)}"></label>
+  <div class="locbox${a.lat?" on":""}" id="ad_box"><button type="button" class="cta locbtn" id="ad_loc">📍 ${a.lat?"Update my location":"Use my current location"}</button>
+   <p class="locmsg" id="ad_locmsg" role="status">${a.lat?`Pinned: <b>${esc(a.street||"your location")}</b>${a.acc?` · accurate to about ${Math.round(a.acc)} m`:""}`:"We'll pin your exact spot so the rider finds you. Stand where you want delivery, then tap the button."}</p>
+   <input type="hidden" id="ad_lat" value="${a.lat??""}"><input type="hidden" id="ad_lng" value="${a.lng??""}"><input type="hidden" id="ad_acc" value="${a.acc??""}"><input type="hidden" id="ad_street" value="${esc(a.street||"")}"></div>
+  <label class="f">GhanaPost GPS address <small>(optional)</small><input id="ad_gps" placeholder="GA-123-4567" value="${esc(a.gps)}"></label>
   <label class="f">Area<select id="ad_area" class="sel">${AREAS.map((x,i)=>`<option value="${i}"${i===a.area?" selected":""}>${esc(x[0])}</option>`).join("")}</select></label>
   <label class="f">Landmark and directions<input id="ad_lm" placeholder="Blue gate opposite the church" value="${esc(a.lm)}"></label>
   <label class="chk"><input type="checkbox" id="ad_def"${a.def?" checked":""}> Make this my default address</label>
@@ -1035,13 +1039,14 @@ function flowSubmit(e){
     const known=!r.isNew;S.user=r.user;S.known=S.user;FP.applyState(S,r);pend=null;clearInterval(otpTick);
     note(known?"Welcome back, "+S.user.name.split(" ")[0]:"Welcome to FULLPOT, "+S.user.name.split(" ")[0],known?"Good to see you again.":"Your account is ready. Set a budget and pick a meal to start.","deal");
     if(!S.addresses.length){ret="home";editAddr=-1;firstAddr=true;return go("addrform")}go("home")});return}
-  if(id==="addrf"){const gps=$("ad_gps").value.trim().toUpperCase();
-    if(!/^[A-Z]{2}-?\d{3,4}-?\d{3,4}$/.test(gps))return err("ad_err","Enter a GhanaPost GPS address, like GA-123-4567.");
-    const a={label:document.querySelector("input[name=al]:checked").value,gps,area:+$("ad_area").value,lm:$("ad_lm").value.trim(),def:$("ad_def").checked||!S.addresses.length};
+  if(id==="addrf"){const gps=$("ad_gps").value.trim().toUpperCase(),lat=parseFloat($("ad_lat").value),lng=parseFloat($("ad_lng").value),acc=parseFloat($("ad_acc").value)||null;
+    if(gps&&!/^[A-Z]{2}-?\d{3,4}-?\d{3,4}$/.test(gps))return err("ad_err","That GhanaPost GPS address doesn't look right. It looks like GA-123-4567.");
+    if(!gps&&!(lat&&lng))return err("ad_err","Tap Use my current location, or type your GhanaPost GPS address.");
+    const a={label:document.querySelector("input[name=al]:checked").value,gps,area:+$("ad_area").value,lm:$("ad_lm").value.trim(),def:$("ad_def").checked||!S.addresses.length,...(lat&&lng?{lat,lng,acc,street:$("ad_street").value}:{})};
     if(a.def)S.addresses.forEach(x=>x.def=false);
     if(editAddr>=0)S.addresses[editAddr]=a;else S.addresses.push(a);
     if(!S.addresses.some(x=>x.def))S.addresses[0].def=true;
-    if(a.def){S.area=a.area;S.loc=null}
+    if(a.def){S.area=a.area;S.loc=a.lat?{lat:a.lat,lng:a.lng,acc:a.acc,src:"addr",label:a.street||a.label}:null}
     toast("Address saved");const to=ret==="checkout"?"checkout":firstAddr?"home":"addrs";firstAddr=false;editAddr=-1;return go(to)}
   if(id==="prof"){const n=$("pf_name").value.trim();if(n.length<2)return toast("Please enter your name");S.user.name=n;S.user.email=$("pf_email").value.trim();S.known=S.user;toast("Profile saved");return go("account")}
   if(id==="payf"){const ph=verifyPhone($("pw_num").value);if(!ph)return err("pw_err","Enter a valid mobile money number.");
@@ -1109,8 +1114,8 @@ function go(t){S.tab=t;render();$("view").scrollTop=0}
 function place(){
   const c=cur(),q=n=>document.querySelector(`input[name=${n}]:checked`).value;
   const ai=document.querySelector("input[name=ad]:checked");if(!ai){toast("Add a delivery address first");return}
-  const A=S.addresses[+ai.value],addr=A.label+", "+A.gps;S.lm=A.lm;if(!S.loc)S.area=A.area;
-  const o={tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n).join(", "),plan:{meals:S.meals,servings:S.servings,budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj}};
+  const A=S.addresses[+ai.value],addr=A.label+", "+FP.where(A)+(FP.where(A).includes(AREAS[A.area][0])?"":", "+AREAS[A.area][0]);S.lm=A.lm;if(A.lat)S.loc={lat:A.lat,lng:A.lng,acc:A.acc,src:"addr",label:A.street||A.label};else if(!S.loc)S.area=A.area;
+  const o={geo:A.lat?{lat:A.lat,lng:A.lng,acc:A.acc}:null,tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n).join(", "),plan:{meals:S.meals,servings:S.servings,budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj}};
   const b=$("place");if(b){if(b.disabled)return;b.disabled=true}toast("Placing your order…");
   FP.place(o,c).then(r=>{if(b)b.disabled=false;if(r.error)return toast(r.error);
     S.orders.unshift(r.order);S.tier={};S.adj={};

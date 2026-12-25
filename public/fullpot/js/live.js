@@ -121,7 +121,8 @@
     },
     saved(S, tab) {
       try { const { chat, ...rest } = S; localStorage.setItem(LS, JSON.stringify({ ...rest, chat: (chat || []).slice(-20) })); } catch (_) {}
-      if (tab !== FP._tab) { FP._tab = tab; ev("screen", {}, tab); if (S.user && ["orders", "track"].includes(tab)) FP.refreshOrders(); }
+      if (tab !== FP._tab) { FP._tab = tab; ev("screen", {}, tab);
+        if (tab === "addrform") setTimeout(() => { const lat = document.getElementById("ad_lat"); if (!lat || lat.value) return; (navigator.permissions ? navigator.permissions.query({ name: "geolocation" }).then(p => p.state, () => "prompt") : Promise.resolve("prompt")).then(st => { if (st !== "denied") FP.locateAddr(); }); }, 300); if (S.user && ["orders", "track"].includes(tab)) FP.refreshOrders(); }
       if (S.user) {
         const st = JSON.stringify([S.user.name, S.user.email, profileState(S)]);
         if (st !== FP._prof) { const first = FP._prof === undefined; FP._prof = st; if (!first) { clearTimeout(FP._pt); FP._pt = setTimeout(() => call("me", { name: S.user.name, email: S.user.email, state: profileState(S) }), 1200); } }
@@ -191,6 +192,52 @@
     },
   };
 
+
+  /* ---------- Pick the customer's location for an address ---------- */
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), isAndroid = /Android/.test(navigator.userAgent);
+  const STEPS = isIOS
+    ? ["Open the iPhone <b>Settings</b> app, then <b>Privacy &amp; Security → Location Services</b>, and turn it on.", "Scroll to <b>Safari Websites</b> (or Chrome), choose <b>While Using the App</b>, and turn on <b>Precise Location</b>.", "Come back here and tap <b>Use my current location</b> again."]
+    : isAndroid
+      ? ["Tap the <b>lock icon</b> next to zelvoo.app in the address bar.", "Tap <b>Permissions → Location</b> and choose <b>Allow</b>.", "Make sure the phone's <b>Location</b> is on in quick settings, then tap the button again."]
+      : ["Click the <b>lock icon</b> next to zelvoo.app in the address bar.", "Set <b>Location</b> to <b>Allow</b>, then reload the page and tap the button again."];
+  FP.where = a => (a && (a.gps || a.street)) || "Pinned location";
+  FP.locateAddr = function () {
+    const msg = document.getElementById("ad_locmsg"), btn = document.getElementById("ad_loc"), box = document.getElementById("ad_box");
+    if (!msg) return;
+    const say = (h, bad) => { msg.innerHTML = h; msg.classList.toggle("bad", !!bad); };
+    if (!navigator.geolocation || !window.isSecureContext) return say("This browser can't share its location. Type your GhanaPost GPS address below.", true);
+    btn.disabled = true; say("Finding you… allow location if your phone asks.");
+    let best = null, done = false, wid = null;
+    const finish = async () => {
+      if (done) return; done = true; navigator.geolocation.clearWatch(wid); clearTimeout(t1); btn.disabled = false;
+      if (!best) return;
+      const { latitude: lat, longitude: lng, accuracy: acc } = best.coords;
+      if (!(lat > 4 && lat < 12 && lng > -4 && lng < 2)) return say("That location is outside Ghana. FullPot delivers in Ghana only, so type your GhanaPost GPS address instead.", true);
+      document.getElementById("ad_lat").value = lat.toFixed(6); document.getElementById("ad_lng").value = lng.toFixed(6); document.getElementById("ad_acc").value = Math.round(acc);
+      // nearest delivery area
+      const sel = document.getElementById("ad_area");
+      if (sel && typeof AREAS !== "undefined") { let bi = 0, bd = 1e9; AREAS.forEach((a, i) => { const d = Math.hypot(a[1] - lat, a[2] - lng); if (d < bd) { bd = d; bi = i; } }); sel.value = String(bi); }
+      box.classList.add("on"); btn.textContent = "📍 Update my location";
+      const weak = acc > 100 ? " Accuracy is low: step outside or near a window and tap Update to improve it." : "";
+      say(`Pinned your location · accurate to about ${Math.round(acc)} m.${weak}`, false);
+      const r = await call("geo?lat=" + lat.toFixed(6) + "&lng=" + lng.toFixed(6));
+      if (r.label) { document.getElementById("ad_street").value = r.label; say(`Pinned: <b>${r.label.replace(/[&<>]/g, "")}</b> · accurate to about ${Math.round(acc)} m.${weak}`); }
+      else document.getElementById("ad_street").value = "Pinned location";
+      ev("location_pinned", { acc: Math.round(acc) });
+    };
+    const t1 = setTimeout(() => { if (best) finish(); else { done = true; navigator.geolocation.clearWatch(wid); btn.disabled = false; say("We couldn't get a location fix. Turn on your phone's Location, step outside or near a window, and try again. Or type your GhanaPost GPS address below.", true); } }, 15000);
+    wid = navigator.geolocation.watchPosition(p => {
+      if (!best || p.coords.accuracy < best.coords.accuracy) best = p;
+      if (best.coords.accuracy <= 25) finish();
+      else if (!done) say(`Improving accuracy… now about ${Math.round(best.coords.accuracy)} m`);
+    }, e => {
+      if (done) return;
+      if (e.code === 1) { done = true; navigator.geolocation.clearWatch(wid); clearTimeout(t1); btn.disabled = false;
+        say(`<b>Location is blocked for this site.</b> To allow it:<ol class="locsteps">${STEPS.map(x => `<li>${x}</li>`).join("")}</ol>Or type your GhanaPost GPS address below.`, true);
+        ev("location_denied", {}); }
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    setTimeout(() => { if (best && !done) finish(); }, 8000);
+  };
   /* Images for products or meals added by admin fall back to the FullPot coin. */
   addEventListener("error", e => { const t = e.target; if (t && t.tagName === "IMG" && !t.dataset.fb) { t.dataset.fb = 1; t.src = "img/fp-coin.svg"; t.style.objectFit = "contain"; t.style.padding = "12%"; } }, true);
 
@@ -201,6 +248,7 @@
     const d = { ...b.dataset }; delete d.fb;
     const label = (b.getAttribute("aria-label") || b.textContent || "").trim().replace(/\s+/g, " ").slice(0, 50);
     if (b.dataset.paynow !== undefined) { const o = FP.ctx.S.orders[0]; if (o) FP.payNow(o); }
+    if (b.id === "ad_loc") FP.locateAddr();
     ev("tap", { label, ...d, id: b.id || undefined });
   }, true);
 })();
