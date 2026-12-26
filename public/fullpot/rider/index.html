@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FullPot Riders">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <style>
 @font-face {
   font-family: 'Plus Jakarta Sans';
@@ -148,10 +149,44 @@ a.btn{text-decoration:none}
 input:focus,select:focus{outline:2px solid var(--red);outline-offset:1px}
 .btn[disabled]{opacity:.6}
 .toast{pointer-events:none}
+/* live trip map */
+.tmap{position:relative;height:46vh;min-height:300px;flex:none;background:#EDE6DA;transition:height .25s ease}
+.tmap.big{height:74vh}
+.tmap .slot,.tmap .lmap{position:absolute;inset:0}
+.lmap{background:#EDE6DA;font-family:var(--f);position:absolute!important;inset:0;width:100%;height:100%}
+.navb{position:absolute;left:10px;right:10px;top:10px;z-index:800;background:var(--grn);color:#fff;border-radius:18px;padding:10px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);min-height:64px}
+.navb:empty{display:none}
+.navb.arr{background:var(--red)}
+.nb_ic{font-size:30px;line-height:1;width:40px;text-align:center;flex:none;font-weight:800}
+.nb_tx{display:flex;flex-direction:column;min-width:0}
+.nb_tx b{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.nb_tx span{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb_tx small{font-size:12px;opacity:.85;font-weight:600}
+.mtools{position:absolute;right:10px;bottom:46px;z-index:800;display:flex;flex-direction:column;gap:8px}
+.mt{width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:20px;font-weight:800;color:var(--ink);display:flex;align-items:center;justify-content:center}
+#recenter{display:none}#recenter.on{display:flex;background:#1a73e8;color:#fff}
+.mfoot{position:absolute;left:10px;bottom:22px;z-index:800;display:flex;gap:6px}
+.mfoot .pill{box-shadow:0 2px 8px rgba(0,0,0,.18)}.mfoot .pill:empty{display:none}
+.mewrap{position:relative;width:44px;height:44px}
+.mewrap b{position:absolute;left:13px;top:13px;width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(26,115,232,.22),0 2px 6px rgba(0,0,0,.3)}
+.merot{position:absolute;inset:0;transition:transform .6s ease,opacity .3s;opacity:0}
+.merot i{position:absolute;left:15px;top:0;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:13px solid #1a73e8;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+.rpin{width:34px;height:42px;position:relative}
+.rpin span{position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.3);background:var(--grn)}
+.rpin span{transform:rotate(-45deg)}
+.rpin.store span{background:var(--grn)}.rpin.cust span{background:var(--red)}
+.rpin.done span{background:#9a9188}
+.rpin.dest span{width:40px;height:40px;left:-3px;top:-6px}
+.rpin span>em{transform:rotate(45deg);font-style:normal}
+.rtip{font:700 12px var(--f);border-radius:10px;padding:3px 8px}
+.leaflet-control-attribution{font-size:9px!important;background:rgba(255,255,255,.7)!important}
+
 </style>
 </head>
 <body>
 <div class="phone"><div class="status"><span id="clock"></span><div class="notch"></div><span>FullPot Riders</span></div><div id="app"></div></div>
+<script src="vendor/leaflet.js"></script>
+<script src="js/rider-map.js"></script>
 <script src="js/rider.js"></script>
 </body>
 </html>

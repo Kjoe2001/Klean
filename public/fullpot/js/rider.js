@@ -54,7 +54,7 @@ async function call(path,body){
 }
 
 const R={screen:"boot",tab:"jobs",phone:"",code:"",otpSent:false,busy:false,rider:null,stats:null,job:null,offers:[],offer:null,left:0,skipped:{},
-  hcode:"",photo:null,sheet:null,meta:{},done:null,toast:null,apply:{name:"",phone:"",zone:"",bike:"",plate:"",momo:""},me:null,online:false};
+  hcode:"",photo:null,sheet:null,meta:{},geo:{},mapBig:false,done:null,toast:null,apply:{name:"",phone:"",zone:"",bike:"",plate:"",momo:""},me:null,online:false};
 function set(p){Object.assign(R,p);render()}
 function toast(t){R.toast=t;render();clearTimeout(toast.h);toast.h=setTimeout(()=>{R.toast=null;render()},2600)}
 const fail=e=>{if(e.status===401||e.status===403&&R.screen!=="login"){set({screen:"login",rider:null,job:null,online:false});stopOnline()}toast(e.message)};
@@ -77,8 +77,9 @@ let watch=null,poll=null,lastLoc=0,offerTimer=null;
 function startOnline(announce){
   if(navigator.geolocation&&watch==null)watch=navigator.geolocation.watchPosition(p=>{
     R.me=[p.coords.latitude,p.coords.longitude];
-    if(Date.now()-lastLoc>60000){lastLoc=Date.now();call("rider/online",{lat:R.me[0],lng:R.me[1]}).catch(()=>{})}
-  },()=>{if(announce)toast("Allow location so offers near you come first.")},{enableHighAccuracy:true,maximumAge:30000});
+    if(window.RMAP)RMAP.pos(p.coords);
+    if(Date.now()-lastLoc>(R.job?20000:60000)){lastLoc=Date.now();call("rider/online",{lat:R.me[0],lng:R.me[1]}).catch(()=>{})}
+  },()=>{if(announce)toast("Allow location so offers near you come first.")},{enableHighAccuracy:true,maximumAge:2000});
   clearInterval(poll);poll=setInterval(fetchOffers,10000);fetchOffers();
 }
 function stopOnline(){if(watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watch);watch=null;clearInterval(poll);poll=null}
@@ -205,7 +206,20 @@ function sOffer(){
 }
 const stopsN=()=>R.job.stores.length+1;
 function tripHead(){const n=stopsN(),cur=Math.min(R.job.stop,n-1);return `<div class="steps">${Array.from({length:n},(_,i)=>`<i class="${i<cur?"done":i===cur?"on":""}"></i>`).join("")}</div>`}
-function mapTop(active,right){return `<div class="map">${mapSVG(R.job,active)}<div class="top"><span class="pill ink">${esc(R.job.id)}</span><div class="sp"></div><span class="pill gold">${right}</span></div></div>`}
+function mapTop(){return `<div class="tmap${R.mapBig?" big":""}"><div id="mapslot" class="slot"></div><div id="navb" class="navb"></div>
+  <div class="mtools"><button id="recenter" class="mt" data-act="recenter" aria-label="Follow me">◎</button><button class="mt" data-act="overview" aria-label="Show whole trip">⤢</button><button class="mt" data-act="bigmap" aria-label="${R.mapBig?"Smaller map":"Bigger map"}">${R.mapBig?"▾":"▴"}</button></div>
+  <div class="mfoot"><span class="pill ink">${esc(R.job.id)}</span><span class="pill gold" id="nav_left"></span></div></div>`}
+function tripCtx(){
+  const j=R.job,toCust=j.stop>=j.stores.length,first=j.cust.name.split(" ")[0];
+  const cust=j.lat?[+j.lat,+j.lng]:R.geo[j.id]||null;
+  const stops=j.stores.map((s,i)=>({lat:s.lat,lng:s.lng,n:String(i+1),kind:"store",label:s.name,done:i<j.stop,dest:!toCust&&i===j.stop}));
+  if(cust)stops.push({lat:cust[0],lng:cust[1],kind:"cust",label:first,approx:!j.lat,dest:toCust});
+  const pt=s=>s?[s.lat,s.lng]:null;
+  if(toCust&&!j.lat&&R.geo[j.id]===undefined){R.geo[j.id]=null;call("rider/geocode?q="+encodeURIComponent([j.landmark,j.addr].filter(Boolean).join(", "))).then(d=>{if(d.at){R.geo[j.id]=d.at;render();toast("Customer has no pin. Map shows the address area, so call when close.")}}).catch(()=>{})}
+  return {key:j.id+":"+j.stop,dest:toCust?cust:pt(j.stores[j.stop]),destLabel:toCust?first+"'s door":j.stores[j.stop].name,stops,from:toCust?pt(j.stores[j.stores.length-1]):pt(j.stores[j.stop-1])};
+}
+let wake=null;
+async function keepAwake(on){try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
 function sToStore(){
   const j=R.job,s=j.stores[j.stop],its=j.items.filter(x=>x.store===s.id);
   return `${mapTop(j.stop+1,"Pickup "+(j.stop+1)+" of "+j.stores.length)}
@@ -338,6 +352,8 @@ function render(){
   if(R.toast)h+=`<div class="toast" role="status">${esc(R.toast)}</div>`;
   const ae=document.activeElement,fid=ae&&ae.id,pos=fid&&ae.selectionStart;
   $("app").innerHTML=h;
+  const slot=$("mapslot");if(slot&&window.RMAP&&R.job)RMAP.attach(slot,tripCtx());
+  keepAwake(!!R.job&&["tostore","pick","tocust","handover"].includes(R.screen));
   if(fid&&$(fid)){$(fid).focus();try{$(fid).setSelectionRange(pos,pos)}catch(e){}}
 }
 
@@ -374,6 +390,9 @@ const A={
     try{const d=await call("rider/profile",{area:a});R.rider=d.rider}catch(e){toast(e.message)}if(!R.sheet)fetchOffers();else render()},
   async setrad(b){R.rider.radius=+b.dataset.r;render();try{const d=await call("rider/profile",{radius:+b.dataset.r});R.rider=d.rider;render()}catch(e){toast(e.message)}},
   unpaid(){toast("The customer hasn't paid yet. You can take it once payment comes in.")},
+  recenter(){window.RMAP&&RMAP.recenter()},
+  overview(){window.RMAP&&RMAP.overview()},
+  bigmap(){R.mapBig=!R.mapBig;render();window.RMAP&&RMAP.resize()},
   offer(b){const o=R.offers.find(x=>x.id===b.dataset.id);if(o){delete R.skipped[o.id];showOffer(o)}},
   skip(){if(!R.offer)return;R.skipped[R.offer.id]=1;R.offer=null;clearInterval(offerTimer);render();toast("Skipped. Skips don't lower your rating.")},
   async accept(){const id=R.offer.id;R.busy=true;render();try{const d=await call("rider/accept",{id});R.busy=false;clearInterval(offerTimer);R.offer=null;R.job=d.job;R.hcode="";R.photo=null;set({screen:screenFor(R.job)})}

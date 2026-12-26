@@ -706,6 +706,31 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const { data: nr } = await sb.from('riders').update(patch).eq('id', r.id).select('*').single();
       return json({ rider: pubRider(nr) });
     }
+    if (sub === 'route' && method === 'GET') {
+      // Road route for the rider's map (OSRM). Coordinates must be inside Ghana.
+      const pt = (v: Any) => { const [la, ln] = String(v || '').split(',').map(Number); return la > 4 && la < 12 && ln > -4 && ln < 2 ? [la, ln] : null; };
+      const a = pt(q.get('from')), b = pt(q.get('to'));
+      if (!a || !b) fail(400, 'Bad points');
+      try {
+        const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1].toFixed(5)},${a[0].toFixed(5)};${b[1].toFixed(5)},${b[0].toFixed(5)}?overview=full&geometries=geojson&steps=true`,
+          { headers: { 'User-Agent': 'FullPot Riders/1.0 (+https://www.zelvoo.app/fullpot)' }, signal: AbortSignal.timeout(8000) });
+        const j: Any = await r.json();
+        const rt = j.routes?.[0];
+        if (!rt) return json({ route: null });
+        const steps = (rt.legs?.[0]?.steps || []).map((x: Any) => ({ t: x.maneuver?.type, m: x.maneuver?.modifier || '', e: x.maneuver?.exit || null, n: str(x.name, 60), loc: [x.maneuver.location[1], x.maneuver.location[0]], d: Math.round(x.distance) }));
+        return json({ route: { line: rt.geometry.coordinates.map((c: number[]) => [Math.round(c[1] * 1e5) / 1e5, Math.round(c[0] * 1e5) / 1e5]), dist: Math.round(rt.distance), secs: Math.round(rt.duration), steps } });
+      } catch { return json({ route: null }); }
+    }
+    if (sub === 'geocode' && method === 'GET') {
+      const text = str(q.get('q'), 160);
+      if (text.length < 4) return json({ at: null });
+      try {
+        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=gh&q=${encodeURIComponent(text)}`,
+          { headers: { 'User-Agent': 'FullPot/1.0 (+https://www.zelvoo.app/fullpot)', 'Accept-Language': 'en' }, signal: AbortSignal.timeout(6000) });
+        const j: Any = await r.json();
+        return json({ at: j[0] ? [Number(j[0].lat), Number(j[0].lon)] : null });
+      } catch { return json({ at: null }); }
+    }
     if (sub === 'cashout' && method === 'POST') {
       const st = await riderStats(sb, r);
       if (st.payouts.some((p: Any) => p.status === 'requested')) fail(400, 'You already have a payout being processed.');
