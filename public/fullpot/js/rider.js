@@ -135,21 +135,10 @@ const nav=()=>`<div class="nav">${[["jobs","Delivery","Jobs"],["earn","Budget","
 const field=(lab,html)=>`<div class="small muted" style="font-weight:600;margin-top:12px">${lab}</div><div style="margin-top:6px">${html}</div>`;
 const inp=(id,val,ph,type="text",extra="")=>`<input id="${id}" type="${type}" value="${esc(val)}" placeholder="${esc(ph)}" ${extra} style="width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;font:600 16px var(--f);background:#fff">`;
 
-/* ---------- Install as an app (Android: install prompt; iPhone: Add to Home Screen) ---------- */
-let bip=null;const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
-const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();bip=e;render()});
-addEventListener("appinstalled",()=>{bip=null;localStorage.setItem("fpr_inst","1");toast("FullPot Riders is on your home screen")});
+/* ---------- Install as an app (shared helper in js/install.js) ---------- */
+const FPI=window.FPInstall||{card:()=>""};FPI.app="FullPot Riders";FPI.onchange=()=>render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/fullpot/rider-sw.js",{scope:"/fullpot/rider"}).catch(()=>{});
-function installCard(where){
-  if(standalone()||localStorage.getItem("fpr_inst"))return "";
-  if(where!=="me"&&localStorage.getItem("fpr_hide"))return "";
-  if(!bip&&!isIOS)return where==="me"?`<div class="card" style="margin-top:16px"><b>Install the app</b><div class="small muted" style="font-weight:700;margin-top:3px">Open this page in Chrome, tap ⋮ and choose <b>Install app</b> or <b>Add to Home screen</b>.</div></div>`:"";
-  const close=where==="me"?"":`<button data-act="installhide" aria-label="Not now" style="position:absolute;right:10px;top:8px;font-size:20px;font-weight:900;color:inherit;opacity:.7">×</button>`;
-  return `<div class="card" style="position:relative;margin-top:${where==="login"?20:14}px;background:var(--grn);color:#fff;border:0">${close}
-    <div class="row"><img src="img/rider-icon-192.png" alt="" style="width:52px;height:52px;border-radius:12px"><div style="flex:1;padding-right:18px"><b>Install FullPot Riders</b><div class="small" style="font-weight:700;margin-top:3px;opacity:.9">${bip?"Open it from your home screen like any app, full screen, quicker to start.":`Tap the Share button <b>⬆︎</b> in Safari, then <b>Add to Home Screen</b>.`}</div></div></div>
-    ${bip?`<button class="btn light sm" style="margin-top:12px" data-act="install">Install app</button>`:""}</div>`;
-}
+const installCard=where=>FPI.card(where==="me"?"settings":"top",{icon:"img/rider-icon-192.png",bg:"var(--grn)",margin:where==="login"?"20px 0 0":"14px 0 0"});
 function sLogin(){
   return `<div style="flex:1;background:var(--red);display:flex;flex-direction:column;padding:34px 22px 26px;color:#fff;overflow-y:auto">
    <div class="row"><img src="${LOGO}" alt="FULLPOT" style="width:120px"><div class="sp"></div><span class="pill" style="background:rgba(255,255,255,.18);color:#fff">Riders</span></div>
@@ -403,8 +392,7 @@ const cleanPhone=p=>String(p||"").replace(/\D/g,"").replace(/^233/,"").replace(/
 /* ---------- actions ---------- */
 async function job(act,body){R.busy=true;render();try{const d=await call("rider/job/"+act,body||{});R.busy=false;if(d.job!==undefined)R.job=d.job;return d}catch(e){R.busy=false;fail(e);if(e.status===404){R.job=null;set({screen:"home"})}throw e}}
 const A={
-  async install(){if(!bip)return;bip.prompt();const c=await bip.userChoice.catch(()=>null);bip=null;if(c&&c.outcome==="accepted")localStorage.setItem("fpr_inst","1");render()},
-  installhide(){localStorage.setItem("fpr_hide","1");render()},
+
   async sendotp(){const ph=cleanPhone(R.phone);if(!/^[235]\d{8}$/.test(ph))return toast("Enter your Ghana mobile number, like 24 555 0123.");
     R.busy=true;render();try{const d=await call("rider/otp/send",{phone:ph});R.busy=false;R.otpSent=true;if(d.test){R.code=d.code;toast("Test mode: your code is filled in.")}else toast("Code sent by SMS.");render()}catch(e){R.busy=false;render();toast(e.message)}},
   async verify(){const ph=cleanPhone(R.phone),c=String(R.code).replace(/\D/g,"");if(c.length!==6)return toast("Enter the 6-digit code from the text.");

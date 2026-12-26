@@ -521,6 +521,7 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
   </div></div>
 </div>
 
+<script src="js/install.js"></script>
 <script src="js/live.js"></script>
 <script>
 // Standalone build: every picture is embedded below, and any <img src="img/..."> is pointed at its embedded copy.
@@ -722,6 +723,7 @@ function addrLine(){const a=S.addresses.find(x=>x.def);return a&&(!S.loc||S.loc.
 function home(c){
   const cat=S.cat||"all",shown=MEALS.filter(m=>cat==="all"||CATS.find(x=>x[0]===cat)[3].includes(m.id));
   return `<div class="hdr"><div class="wm"><img src="img/fp-logo.svg" alt="FULLPOT"></div><div class="hbtn"><button class="bell" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button></div></div>
+  ${window.FPInstall?FPInstall.card("top",{bg:"var(--red)",icon:"img/icon-192.png",btn:"#ffc52e",margin:"0 0 14px"}):""}
   <button class="dto" data-go="where"><span class="dl">${pin}Deliver to</span><span class="da">${esc(addrLine())} <i class="car"></i></span></button>
   <section class="bud"><div class="bl"><label for="brange">What's the budget?</label><div class="bamt"><span>GH₵</span><b id="bv">${S.budget}</b></div></div>
     <div class="br"><button class="rb" data-bd="-50" aria-label="Lower budget">−</button><button class="rb" data-bd="50" aria-label="Raise budget">+</button></div>
@@ -963,6 +965,7 @@ function account(){
   return `<div class="hdr"><b style="font-size:22px">Account</b><button class="bell" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button></div>
   <div class="prof"><div class="av big">${initials(u.name)}</div><div><b>${esc(u.name)}</b><small>${esc(fmtPhone(u.phone))}</small><small>${S.orders.length} order${S.orders.length===1?"":"s"} · member since ${esc(u.since)}</small></div></div>
   <div class="list">${rows.map(([k,t,s])=>`<button class="row" data-go="${k}"><span><b>${t}</b><small>${esc(s)}</small></span><i class="car r"></i></button>`).join("")}</div>
+  ${window.FPInstall?FPInstall.card("settings",{bg:"var(--red)",icon:"img/icon-192.png",btn:"#ffc52e",margin:"14px 0"}):""}
   <button class="btn2 out" data-act="logout">Log out</button>
   <p class="demo">FullPot · version 1.0</p>`;
 }

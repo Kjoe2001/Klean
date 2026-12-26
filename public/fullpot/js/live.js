@@ -77,6 +77,8 @@
         });
       };
       FP.ctx = ctx;
+      if (window.FPInstall) { FPInstall.app = "FullPot"; FPInstall.onchange = () => ctx.render(); }
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("/fullpot/sw.js", { scope: "/fullpot" }).catch(() => {});
       const { P, MEALS, STORES, SPOS, STAPLES, PANTRY, INFO, MCOL, SCOL } = ctx;
       let d = {};
       try { d = JSON.parse(localStorage.getItem(LS) || "{}"); } catch (_) { d = {}; }
