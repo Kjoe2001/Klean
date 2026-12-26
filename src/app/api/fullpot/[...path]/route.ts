@@ -958,7 +958,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         for (const [sid, v] of Object.entries(perStore)) { const g = byStore[sid] ||= { id: sid, name: sName(sid), orders: 0, items: 0, amount: 0 }; g.orders++; g.amount += v; g.items += items.filter((i: Any) => i.store === sid && checks[i.pid]?.action !== 'refund').reduce((a: number, i: Any) => a + (Number(i.qty) || 0), 0); }
         if (o.rider_id) { const g = byRider[o.rider_id] ||= { id: o.rider_id, name: (rs || []).find((x: Any) => x.id === o.rider_id)?.name || 'Rider', trips: 0, pay: 0, tips: 0 }; g.trips++; g.pay += rider; g.tips += tip; }
         const d = String(o.delivered_at || o.created_at).slice(0, 10), g = byDay[d] ||= { d, orders: 0, sales: 0, profit: 0 }; g.orders++; g.sales += total; g.profit += profit;
-        rows.push({ id: o.id, at: o.delivered_at || o.created_at, customer: o.customers?.name || '', pay: o.pay_method, total, refund, stores: storeCost, rider, tip, fee, profit, storeIds: Object.keys(perStore).map(sName).join(' + ') });
+        rows.push({ id: o.id, at: o.delivered_at || o.created_at, customer: (o.customers as Any)?.name || '', pay: o.pay_method, total, refund, stores: storeCost, rider, tip, fee, profit, storeIds: Object.keys(perStore).map(sName).join(' + ') });
       }
       for (const g of Object.values(byRider)) { const ps = (pays || []).filter((p: Any) => p.rider_id === g.id && p.status === 'paid'); g.paidOut = ps.reduce((a: number, p: Any) => a + Number(p.amount), 0); }
       const r2c = (n: number) => Math.round(n * 100) / 100;
