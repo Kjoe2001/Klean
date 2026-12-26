@@ -100,7 +100,7 @@
     go(tab);
   }
   function navBar(counts) {
-    const T = [["overview", "Overview"], ["orders", "Orders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["support", "Support"], ["settings", "Settings"]];
+    const T = [["overview", "Overview"], ["orders", "Orders"], ["riders", "Riders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["support", "Support"], ["settings", "Settings"]];
     $("#nav").innerHTML = T.map(([k, t]) => `<button data-t="${k}"${tab === k ? " aria-current=page" : ""}>${t}${counts && counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("");
     $("#nav").onclick = e => { const b = e.target.closest("button"); if (b) go(b.dataset.t); };
   }
@@ -108,10 +108,10 @@
   function go(t) {
     tab = t; clearInterval(timer); navBar(counts);
     const main = $("#main"); main.innerHTML = `<p class="muted">Loading…</p>`;
-    const V = { overview, orders, customers, activity, notify, catalog, support, settings }[t];
+    const V = { overview, orders, riders, customers, activity, notify, catalog, support, settings }[t];
     const run = () => V(main).catch(e => { if (e.message !== "signed out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
     run();
-    if (["overview", "activity", "orders"].includes(t)) timer = setInterval(() => { if (!document.querySelector(".modal")) run(); }, 10000);
+    if (["overview", "activity", "orders", "riders"].includes(t)) timer = setInterval(() => { if (!document.querySelector(".modal")) run(); }, 10000);
   }
 
   async function overview(main) {
@@ -139,7 +139,7 @@
     orders.list = r.orders;
     main.innerHTML = `<div class="card"><h2>Orders</h2><div class="bar">${[["open", "Open"], ["all", "All"], ["delivered", "Delivered"], ["cancelled", "Cancelled"]].map(([k, t]) => `<button class="btn ${k === st ? "g" : "o"} s" data-st="${k}">${t}</button>`).join("")}</div>
       <table><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th><th>Slot</th><th>Placed</th></tr>
-      ${r.orders.map((o, i) => `<tr class="click" data-i="${i}"><td><b>${esc(o.id)}</b>${o.admin_note ? ` <span class="tag failed" title="${esc(o.admin_note)}">check</span>` : ""}</td><td>${esc(o.customers?.name)}<br><span class="muted">0${esc(o.customers?.phone)}</span></td><td>${gh(o.total)}</td><td>${esc(o.pay_method)}<br>${payTag(o)}</td><td>${stageTag(o)}</td><td>${esc(o.slot)}</td><td>${when(o.created_at)}</td></tr>`).join("") || `<tr><td colspan=7 class="muted">No orders here yet.</td></tr>`}</table></div>`;
+      ${r.orders.map((o, i) => `<tr class="click" data-i="${i}"><td><b>${esc(o.id)}</b>${o.admin_note ? ` <span class="tag failed" title="${esc(o.admin_note)}">check</span>` : ""}</td><td>${esc(o.customers?.name)}<br><span class="muted">0${esc(o.customers?.phone)}</span></td><td>${gh(o.total)}</td><td>${esc(o.pay_method)}<br>${payTag(o)}</td><td>${stageTag(o)}${o.rider ? `<br><span class="muted">🛵 ${esc(o.rider.name)}</span>` : ""}</td><td>${esc(o.slot)}</td><td>${when(o.created_at)}</td></tr>`).join("") || `<tr><td colspan=7 class="muted">No orders here yet.</td></tr>`}</table></div>`;
     main.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { orders.st = b.dataset.st; go("orders"); });
     main.querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => orderModal(orders.list[+tr.dataset.i]));
   }
@@ -149,6 +149,7 @@
     const m = modal(`<h3>Order ${esc(o.id)} ${stageTag(o)} ${payTag(o)}</h3>
       <p><b>${esc(o.customers?.name)}</b> · 0${esc(o.customers?.phone)}<br>${esc(o.address)}${o.landmark ? " · " + esc(o.landmark) : ""}${o.lat ? ` · <a href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">📍 Open in Google Maps</a>${o.loc_acc ? ` <span class="muted">(±${Math.round(o.loc_acc)} m)</span>` : ""}` : ""}<br>Slot: ${esc(o.slot)} · Stores: ${esc((o.stores || []).join(", "))}<br>Meals: ${esc(o.meals)}<br>Payment: ${esc(o.pay_method)}${o.pay_ref ? " · ref <code>" + esc(o.pay_ref) + "</code>" : ""}${o.pay_message ? " · " + esc(o.pay_message) : ""}</p>
       ${o.admin_note ? `<p class="no">${esc(o.admin_note)}</p>` : ""}
+      <div id="rd"></div>
       <b>Move to</b><div class="steps">${STAGES.map((s, i) => `<button data-stage="${i}" class="${o.stage === i ? "on" : ""}">${s}</button>`).join("")}</div>
       <table><tr><th>Item</th><th>Store</th><th>Level</th><th>Qty</th><th>Unit</th><th>Line</th></tr>${items}<tr><td colspan=5><b>Total charged</b></td><td><b>${gh(o.total)}</b></td></tr></table>
       ${o.rating ? `<p>Rating: ${"★".repeat(o.rating.stars || 0)} ${esc((o.rating.tags || []).join(", "))} ${esc(o.rating.msg || "")}${o.rating.tip ? " · tip " + gh(o.rating.tip) : ""}</p>` : ""}
@@ -161,6 +162,56 @@
     m.querySelector("#vf") && (m.querySelector("#vf").onclick = () => save({ verify: true }));
     m.querySelector("#cx") && (m.querySelector("#cx").onclick = () => confirm("Cancel order " + o.id + "?") && save({ cancelled: true }));
     m.querySelector("#uc") && (m.querySelector("#uc").onclick = () => save({ cancelled: false }));
+    riderBox(o, m.querySelector("#rd"), m);
+  }
+  const RS = { accepted: "Heading to store", at_store: "At the store, checking bags", to_customer: "On the way to customer", outside: "Outside the customer's door", delivered: "Delivered (code checked)", left_at_door: "Left at door (photo)" };
+  async function riderBox(o, el, m) {
+    const ch = Object.entries(o.rider_checks || {}).filter(([, v]) => v && v.problem);
+    el.innerHTML = `<div class="card" style="margin:10px 0;padding:12px"><b>Rider</b> ${o.rider ? `<br>🛵 <b>${esc(o.rider.name)}</b> · 0${esc(o.rider.phone)} · ${esc(RS[o.rider_status] || o.rider_status || "")}<br>Pot code <code>${esc(o.handover_code || "-")}</code> · Rider pay ${gh(o.rider_pay || 0)}${o.delivered_at ? " · delivered " + when(o.delivered_at) : ""}${ch.length ? `<br>Item problems: ${ch.map(([k, v]) => esc(k + ": " + v.problem + (v.action === "swap" ? " → " + v.note : " → left out"))).join("; ")}` : ""}${o.rider_photo ? `<br><a href="#" id="ph">View doorstep photo</a>` : ""}` : `<span class="muted">No rider yet. Paid or cash orders at "Picking" or "Packed" show to online riders automatically.</span>`}
+      ${o.stage < 4 && !o.cancelled ? `<div class="bar" style="margin-top:8px"><select id="ar" style="max-width:260px"><option value="">Loading riders…</option></select><button class="btn o s" id="as">${o.rider ? "Reassign" : "Assign rider"}</button>${o.rider ? `<button class="btn o s" id="ua">Remove rider</button>` : ""}</div>` : ""}</div>`;
+    const ph = el.querySelector("#ph"); if (ph) ph.onclick = e => { e.preventDefault(); modal(`<h3>Doorstep photo · ${esc(o.id)}</h3><img src="${esc(o.rider_photo)}" style="max-width:100%;border-radius:12px"><div class="bar" style="margin-top:12px"><button class="btn o" data-close>Close</button></div>`); };
+    const sel = el.querySelector("#ar"); if (!sel) return;
+    try { const r = await call("admin/riders"); sel.innerHTML = `<option value="">Choose a rider</option>` + r.riders.filter(x => x.status === "active").map(x => `<option value="${esc(x.id)}">${esc(x.name)}${x.online ? " · online" : ""}${x.active ? " · on a trip" : ""}</option>`).join(""); } catch (e) { sel.innerHTML = `<option>${esc(e.message)}</option>`; }
+    el.querySelector("#as").onclick = async () => { if (!sel.value) return toast("Choose a rider"); try { await call("admin/assign", { order: o.id, rider_id: sel.value }); toast("Rider assigned"); m.remove(); go("orders"); } catch (e) { toast(e.message); } };
+    const ua = el.querySelector("#ua"); if (ua) ua.onclick = async () => { if (!confirm("Remove the rider from " + o.id + "? The trip goes back to the offer list.")) return; try { await call("admin/assign", { order: o.id, rider_id: null }); toast("Rider removed"); m.remove(); go("orders"); } catch (e) { toast(e.message); } };
+  }
+  async function riders(main) {
+    const r = await call("admin/riders"); riders.list = r.riders;
+    const pend = r.payouts.filter(p => p.status === "requested"), apps = r.riders.filter(x => x.status === "pending").length;
+    counts.riders = apps + pend.length; navBar(counts);
+    const tag = x => x.status === "active" ? (x.online ? `<span class="tag paid">Online</span>` : `<span class="tag">Offline</span>`) : x.status === "pending" ? `<span class="tag pending">Applied</span>` : `<span class="tag cx">Suspended</span>`;
+    main.innerHTML = `<div class="card"><h2>Riders</h2><p class="muted">Riders sign in at <a href="/fullpot/rider" target="_blank">zelvoo.app/fullpot/rider</a> with their phone number. New applications appear here as "Applied".</p>
+      <div class="bar"><button class="btn g s" id="add">Add rider</button><button class="btn o s" id="cp">Copy rider app link</button></div>
+      <table><tr><th>Rider</th><th>Status</th><th>Zone</th><th>Bike</th><th>Trips</th><th>Rating</th><th>Earned</th><th>Balance</th><th>Last seen</th></tr>
+      ${r.riders.map((x, i) => `<tr class="click" data-i="${i}"><td><b>${esc(x.name)}</b><br><span class="muted">0${esc(x.phone)}</span></td><td>${tag(x)}${x.active ? ` <span class="tag">On a trip</span>` : ""}</td><td>${esc(x.zone)}</td><td>${esc(x.bike)}<br><span class="muted">${esc(x.plate)}</span></td><td>${x.trips}</td><td>${x.rating || "-"}</td><td>${gh(x.earned)}</td><td>${gh(x.balance)}</td><td>${x.last_seen ? when(x.last_seen) : "-"}</td></tr>`).join("") || `<tr><td colspan=9 class="muted">No riders yet. Add one, or share the rider app link so riders can apply.</td></tr>`}</table></div>
+      <div class="two"><div class="card"><h2>Payout requests</h2><table><tr><th>Rider</th><th>Amount</th><th>MoMo</th><th>Status</th><th></th></tr>
+      ${r.payouts.slice(0, 40).map(p => `<tr><td>${esc(p.riders?.name)}</td><td>${gh(p.amount)}</td><td>${esc(p.momo)}</td><td>${esc(p.status)}<br><span class="muted">${when(p.created_at)}</span></td><td>${p.status === "requested" ? `<button class="btn g s" data-pay="${p.id}">Mark paid</button> <button class="btn o s" data-rej="${p.id}">Reject</button>` : ""}</td></tr>`).join("") || `<tr><td colspan=5 class="muted">No payout requests yet.</td></tr>`}</table>
+      <p class="muted">Send the money by MoMo first, then tap Mark paid.</p></div>
+      <div class="card"><h2>Rider pay</h2><p class="muted">Used for new trips. A trip already accepted keeps its pay.</p>
+      ${[["base", "Per trip (GH₵)"], ["km", "Per km (GH₵)"], ["stop", "Each extra store (GH₵)"], ["cold", "Cold box items (GH₵)"]].map(([k, l]) => `<label>${l}</label><input id="rp_${k}" type="number" step="0.5" min="0" value="${esc(r.rates[k])}">`).join("")}
+      <div class="bar" style="margin-top:12px"><button class="btn g" id="rps">Save pay rates</button></div></div></div>`;
+    main.querySelector("#add").onclick = () => riderModal({ status: "active" });
+    main.querySelector("#cp").onclick = () => { navigator.clipboard.writeText(location.origin + "/fullpot/rider").then(() => toast("Link copied")); };
+    main.querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => riderModal(riders.list[+tr.dataset.i]));
+    const po = async (id, status) => { try { await call("admin/payout", { id, status }); toast("Saved"); go("riders"); } catch (e) { toast(e.message); } };
+    main.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => confirm("Did you send this payout by MoMo?") && po(+b.dataset.pay, "paid"));
+    main.querySelectorAll("[data-rej]").forEach(b => b.onclick = () => confirm("Reject this payout? The amount goes back to the rider's balance.") && po(+b.dataset.rej, "rejected"));
+    main.querySelector("#rps").onclick = async () => { const v = {}; ["base", "km", "stop", "cold"].forEach(k => v[k] = Number(main.querySelector("#rp_" + k).value)); try { await call("admin/rider-pay", v); toast("Pay rates saved"); } catch (e) { toast(e.message); } };
+  }
+  function riderModal(x) {
+    const n = !x.id, d = x.docs || {}, D = [["ghana_card", "Ghana Card"], ["licence", "Rider licence"], ["insurance", "Bike insurance"], ["roadworthy", "Roadworthy"]];
+    const m = modal(`<h3>${n ? "Add rider" : esc(x.name)}</h3>
+      ${[["name", "Full name"], ["phone", "Phone (e.g. 245550123)"], ["zone", "Zone"], ["bike", "Motorbike"], ["plate", "Number plate"], ["momo", "MoMo number for payouts"]].map(([k, l]) => `<label>${l}</label><input id="r_${k}" value="${esc(x[k] || "")}">`).join("")}
+      <label>Status</label><select id="r_status">${[["active", "Active (can ride)"], ["pending", "Applied (not approved)"], ["suspended", "Suspended"]].map(([k, l]) => `<option value="${k}"${x.status === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+      <b style="display:block;margin-top:12px">Documents</b><p class="muted">Type "Verified", "Verified · exp. Aug 2028", "Renew by …" etc. The rider sees this in their app.</p>
+      ${D.map(([k, l]) => `<label>${l}</label><input id="d_${k}" value="${esc(d[k] || "")}">`).join("")}
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="r_notify" ${x.status !== "active" || n ? "checked" : ""} style="width:auto"> Text the rider that they're approved (only when Active)</label>
+      <div class="bar" style="margin-top:12px"><button class="btn g" id="sv">Save</button><button class="btn o" data-close>Close</button></div>`);
+    m.querySelector("#sv").onclick = async () => {
+      const v = k => m.querySelector("#r_" + k).value, docs = {}; D.forEach(([k]) => { const t = m.querySelector("#d_" + k).value.trim(); if (t) docs[k] = t; });
+      const notify = m.querySelector("#r_notify").checked && v("status") === "active" && x.status !== "active";
+      try { await call("admin/rider", { rider: { id: x.id, name: v("name"), phone: v("phone"), zone: v("zone"), bike: v("bike"), plate: v("plate"), momo: v("momo"), status: v("status"), docs, notify } }); toast("Rider saved"); m.remove(); go("riders"); } catch (e) { toast(e.message); }
+    };
   }
 
   async function customers(main) {

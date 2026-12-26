@@ -37,6 +37,7 @@
     id: o.id, stage: o.stage, tot: Number(o.total), hold: Number(o.total), pay: o.pay_method, slot: o.slot, addr: o.address, lm: o.landmark,
     stores: o.stores || [], km: Number(o.km) || 5, meals: o.meals, plan: o.plan, cancelled: o.cancelled, rating: o.rating || undefined,
     payStatus: o.pay_status, payRef: o.pay_ref, created: o.created_at,
+    code: o.handover_code || null, rider: o.rider ? String(o.rider.name || '').split(' ')[0] : null, riderPhone: o.rider ? o.rider.phone : null, riderStatus: o.rider_status || null,
   });
   function mergeOrders(S, list) {
     const cur = S.orders && S.orders[0] && S.orders[0].id;
@@ -44,7 +45,7 @@
     const next = list.map(mapOrder).map(o => (drafts[o.id] ? { ...o, draft: drafts[o.id] } : o));
     const i = next.findIndex(o => o.id === cur);
     if (i > 0) next.unshift(next.splice(i, 1)[0]);
-    const changed = JSON.stringify(next.map(o => [o.id, o.stage, o.cancelled, o.payStatus])) !== JSON.stringify((S.orders || []).map(o => [o.id, o.stage, o.cancelled, o.payStatus]));
+    const changed = JSON.stringify(next.map(o => [o.id, o.stage, o.cancelled, o.payStatus, o.code, o.riderStatus])) !== JSON.stringify((S.orders || []).map(o => [o.id, o.stage, o.cancelled, o.payStatus, o.code, o.riderStatus]));
     S.orders = next;
     return changed;
   }

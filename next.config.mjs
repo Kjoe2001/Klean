@@ -20,6 +20,7 @@ const nextConfig = {
       { source: '/tracker/download', destination: '/tracker/download/index.html' },
       { source: '/fullpot', destination: '/fullpot/index.html' },
       { source: '/fullpot/admin', destination: '/fullpot/admin/index.html' },
+      { source: '/fullpot/rider', destination: '/fullpot/rider/index.html' },
     ];
   },
   async headers() {
@@ -61,6 +62,7 @@ const nextConfig = {
       // The team tracker moved from /petra to /tracker: keep old links and installed icons working.
       { source: '/petra', destination: '/tracker', permanent: true },
       { source: '/full-pot', destination: '/fullpot', permanent: true },
+      { source: '/fullpot/riders', destination: '/fullpot/rider', permanent: false },
       { source: '/petra/:path*', destination: '/tracker/:path*', permanent: true },
     ];
   },
