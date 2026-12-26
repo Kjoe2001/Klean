@@ -176,6 +176,7 @@
       const r = await call("orders", { order: { ...o, sub: c.r.sub }, items });
       if (r.error) return r;
       ev("checkout_submitted", { order: r.order.id, total: r.order.total });
+      const U = FP.ctx.S.user; if (U && (c.po || (U.plus && c.sv === 0)) && U.plusLeft > 0 && U.plusLeft < 99) U.plusLeft--;
       return { order: mapOrder(r.order), pay_url: r.pay_url, notice: r.notice };
     },
     async cancel(o) { const r = await call("orders/" + o.id + "/cancel", {}); if (r.error) { FP.ctx.toast(r.error); return false; } return true; },

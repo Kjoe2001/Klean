@@ -212,13 +212,13 @@ function serverPrice(store: Any, prod: Any, tier: number, overrides: Map<string,
 }
 
 /* ---------- Revenue model (all set by the admin in Settings → Revenue) ---------- */
-const REV_DEF = { service: 4, slot_min: 10, slot_max: 15, now_min: 25, now_max: 35, extra_store: 5, small_min: 150, small_fee: 10, pot_margin: 18, packing: 5,
-  plus_price: 35, plus_slot_off: 5, plus_service_free: true, max_km: 10 };
+const REV_DEF = { service: 4, slot_min: 10, slot_max: 25, now_min: 25, now_max: 35, extra_store: 5, small_min: 150, small_fee: 10, pot_margin: 18, packing: 5,
+  plus_price: 35, plus_slot_off: 5, plus_service_free: true, plus_max_orders: 4, max_km: 20 };
 async function revenueCfg(sb: Any) {
   const { data } = await sb.from('settings').select('value').eq('key', 'revenue').maybeSingle();
   return { ...REV_DEF, ...(data?.value || {}) } as Any;
 }
-const PUBLIC_REV = ['service', 'slot_min', 'slot_max', 'now_min', 'now_max', 'extra_store', 'small_min', 'small_fee', 'plus_price', 'plus_slot_off', 'plus_service_free', 'max_km'];
+const PUBLIC_REV = ['service', 'slot_min', 'slot_max', 'now_min', 'now_max', 'extra_store', 'small_min', 'small_fee', 'plus_price', 'plus_slot_off', 'plus_service_free', 'plus_max_orders', 'max_km'];
 // Same formula as the app: a set fee inside the slot or right-now range, scaled by the farthest store; the pot pack stop is free.
 function deliveryQuote(rev: Any, kms: number[], asap: boolean, plus: boolean) {
   if (!kms.length) return { delivery: 0, plus_off: 0 };
@@ -229,6 +229,15 @@ function deliveryQuote(rev: Any, kms: number[], asap: boolean, plus: boolean) {
 }
 const gh2 = (n: Any) => 'GH₵' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
 const isPlus = (c: Any) => !!(c?.plus_until && new Date(c.plus_until) > new Date());
+// Plus discounts are capped at plus_max_orders orders in any 30 days (0 = no cap), so a member can't save more than the fee.
+async function plusLeft(sb: Any, c: Any, rev?: Any) {
+  if (!isPlus(c)) return 0;
+  const max = Number((rev || await revenueCfg(sb)).plus_max_orders) || 0;
+  if (!max) return 99;
+  const { count } = await sb.from('orders').select('id', { count: 'exact', head: true }).eq('customer_id', c.id).eq('cancelled', false).eq('fees->>plus', 'true').gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString());
+  return Math.max(0, max - (count || 0));
+}
+const userOut = async (sb: Any, c: Any) => ({ ...publicUser(c), plusLeft: await plusLeft(sb, c) });
 
 /* ---------- Integrations ---------- */
 // FullPot's own keys: a FULLPOT_-prefixed Vercel env var, else the locked fullpot.secrets table.
@@ -490,7 +499,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     } else if (c.blocked) fail(403, 'This account is on hold. Please contact FullPot support.');
     else await sb.from('customers').update({ last_seen: new Date().toISOString() }).eq('id', c.id);
     await logEvent(sb, { type: isNew ? 'signup' : 'login', customer_id: c.id, anon_id: str(body.anon, 60), ip, ua });
-    const res = json({ user: publicUser(c), state: c.state || {}, orders: await myOrders(sb, c.id), isNew });
+    const res = json({ user: await userOut(sb, c), state: c.state || {}, orders: await myOrders(sb, c.id), isNew });
     return setCookie(res, CUST, sign({ t: 'c', id: c.id, exp: Math.floor(Date.now() / 1000) + 60 * DAY }), 60 * DAY);
   }
   if (route === 'logout' && method === 'POST') {
@@ -504,7 +513,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const c = await customer(req, sb, false);
     if (!c) return json({ user: null });
     await sb.from('customers').update({ last_seen: new Date().toISOString() }).eq('id', c.id);
-    return json({ user: publicUser(c), state: c.state || {}, orders: await myOrders(sb, c.id) });
+    return json({ user: await userOut(sb, c), state: c.state || {}, orders: await myOrders(sb, c.id) });
   }
   if (route === 'me' && method === 'POST') {
     const c = await customer(req, sb);
@@ -533,7 +542,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       sb.from('products').select('*'), sb.from('stores').select('*'), sb.from('store_prices').select('*'),
     ]);
     const ov = new Map<string, number>((px || []).map((r: Any) => [r.store_id + ':' + r.product_id + ':' + r.tier, Number(r.price)]));
-    const rev = await revenueCfg(sb), plus = isPlus(c);
+    const rev = await revenueCfg(sb), plus = (await plusLeft(sb, c, rev)) > 0;
     let sub = 0, bad = 0, potMargin = 0;
     const comm: Record<string, number> = {};
     for (const it of items) {
@@ -624,7 +633,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     if (!pp) fail(404, 'Payment not found');
     const paid = await settlePlus(sb, pp);
     const { data: fresh } = await sb.from('customers').select('*').eq('id', c.id).single();
-    return json({ paid, user: publicUser(fresh) });
+    return json({ paid, user: await userOut(sb, fresh) });
   }
   if (route === 'paystack/webhook' && method === 'POST') {
     // Body was parsed above; Paystack signs the raw JSON. Re-serialising a parsed body changes bytes, so re-read is not possible here:
@@ -1312,7 +1321,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const cur = await revenueCfg(sb), v: Any = {};
       const num = (k: string, lo: number, hi: number) => { const n = Number(body[k] ?? cur[k]); if (!(n >= lo && n <= hi)) fail(400, `${k.replace(/_/g, ' ')} must be between ${lo} and ${hi}`); v[k] = Math.round(n * 100) / 100; };
       num('service', 0, 50); num('slot_min', 0, 200); num('slot_max', 0, 200); num('now_min', 0, 300); num('now_max', 0, 300); num('extra_store', 0, 100);
-      num('small_min', 0, 2000); num('small_fee', 0, 100); num('pot_margin', 0, 60); num('packing', 0, 100); num('plus_price', 0, 500); num('plus_slot_off', 0, 100); num('max_km', 3, 60);
+      num('small_min', 0, 2000); num('small_fee', 0, 100); num('pot_margin', 0, 60); num('packing', 0, 100); num('plus_price', 0, 500); num('plus_slot_off', 0, 100); num('plus_max_orders', 0, 60); num('max_km', 3, 60);
       v.plus_service_free = body.plus_service_free == null ? !!cur.plus_service_free : !!body.plus_service_free;
       if (v.slot_max < v.slot_min || v.now_max < v.now_min) fail(400, 'The top of a delivery range must be at least the bottom.');
       await sb.from('settings').upsert({ key: 'revenue', value: v, updated_at: new Date().toISOString() });
