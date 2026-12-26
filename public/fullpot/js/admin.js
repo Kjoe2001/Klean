@@ -100,7 +100,7 @@
     go(tab);
   }
   function navBar(counts) {
-    const T = [["overview", "Overview"], ["orders", "Orders"], ["customers", "Customers"], ["activity", "Activity"], ["catalog", "Catalogue"], ["support", "Support"], ["settings", "Settings"]];
+    const T = [["overview", "Overview"], ["orders", "Orders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["support", "Support"], ["settings", "Settings"]];
     $("#nav").innerHTML = T.map(([k, t]) => `<button data-t="${k}"${tab === k ? " aria-current=page" : ""}>${t}${counts && counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("");
     $("#nav").onclick = e => { const b = e.target.closest("button"); if (b) go(b.dataset.t); };
   }
@@ -108,7 +108,7 @@
   function go(t) {
     tab = t; clearInterval(timer); navBar(counts);
     const main = $("#main"); main.innerHTML = `<p class="muted">Loading…</p>`;
-    const V = { overview, orders, customers, activity, catalog, support, settings }[t];
+    const V = { overview, orders, customers, activity, notify, catalog, support, settings }[t];
     const run = () => V(main).catch(e => { if (e.message !== "signed out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
     run();
     if (["overview", "activity", "orders"].includes(t)) timer = setInterval(() => { if (!document.querySelector(".modal")) run(); }, 10000);
@@ -179,7 +179,8 @@
       <p><b>Addresses:</b> ${(st.addresses || []).map(a => esc(a.label + " " + a.gps + (a.lm ? " (" + a.lm + ")" : ""))).join("; ") || "none"}<br><b>Wallets:</b> ${(st.pays || []).map(p => esc(p.net + " 0" + p.num)).join("; ") || "none"}<br><b>Avoids:</b> ${esc((st.prefs?.avoid || []).join(", ") || "none")}</p>
       <h3>Orders (${r.orders.length})</h3><table><tr><th>Order</th><th>Total</th><th>Status</th><th>Payment</th><th>When</th></tr>${r.orders.map(o => `<tr><td>${esc(o.id)}</td><td>${gh(o.total)}</td><td>${stageTag(o)}</td><td>${payTag(o)}</td><td>${when(o.created_at)}</td></tr>`).join("")}</table>
       <h3 style="margin-top:14px">Activity</h3><div class="feed" style="max-height:300px">${feed(r.events)}</div>
-      <div class="bar" style="margin-top:12px"><button class="btn o" id="bl">${c.blocked ? "Remove hold" : "Put account on hold"}</button><button class="btn o" data-close>Close</button></div>`);
+      <div class="bar" style="margin-top:12px"><button class="btn g" id="msg">Send a notification</button><button class="btn o" id="bl">${c.blocked ? "Remove hold" : "Put account on hold"}</button><button class="btn o" data-close>Close</button></div>`);
+    m.querySelector("#msg").onclick = () => { notify.to = { id: c.id, name: c.name, phone: c.phone }; m.remove(); go("notify"); };
     m.querySelector("#bl").onclick = async () => { await call("admin/customer", { id: c.id, blocked: !c.blocked }); toast("Saved"); m.remove(); go("customers"); };
   }
 
@@ -192,6 +193,44 @@
     $("#ty").onchange = e => { activity.type = e.target.value; go("activity"); };
   }
 
+
+  async function notify(main) {
+    const r = await call("admin/notifications"); const to = notify.to; notify.to = null;
+    const ou = r.order_updates;
+    const chans = n => (n.channels || []).map(c => ({ push: "Phone", inbox: "In-app", sms: "SMS" }[c] || c)).join(", ");
+    const cnt = c => c ? `${c.customers} people · ${c.push_sent || 0} phone${c.sms ? ` · ${c.sms} SMS` : ""}${c.skipped_by_choice ? ` · ${c.skipped_by_choice} opted out` : ""}` : "";
+    main.innerHTML = `<div class="grid"><div class="stat"><b>${r.customers}</b><span>Customers</span></div><div class="stat live"><b>${r.push_customers}</b><span>Have phone notifications on</span></div><div class="stat"><b>${r.push_devices}</b><span>Phones connected</span></div><div class="stat"><b>${r.sms_balance ?? "–"}</b><span>SMS credits left</span></div></div>
+      <div class="two"><div class="card"><h2>Send a notification</h2>
+        <label>Who gets it</label><select id="na">${to ? `<option value="customer">${esc(to.name)} (0${esc(to.phone)})</option>` : ""}<option value="all">All customers</option><option value="open_orders">Customers with an order in progress</option><option value="ordered">Customers who have ordered before</option><option value="no_orders">Customers who haven't ordered yet</option><option value="inactive">Customers not seen for 14+ days</option></select>
+        <label>Type</label><select id="nk"><option value="update">Update or announcement</option><option value="deal">Deal or offer (only people who allow deals)</option><option value="order">Order-related</option></select>
+        <label>Title</label><input id="nt" maxlength="80" placeholder="Fresh tilapia is back">
+        <label>Message</label><textarea id="nb" maxlength="400" placeholder="Get 10% off tilapia at Marina Fresh this weekend. Open FullPot to add it to your basket."></textarea>
+        <p class="muted" id="nlen"></p>
+        <label>Send by</label>
+        ${chk("cp", true, "📱 Phone notification (free, for customers who turned them on)")}${chk("ci", true, "📥 In-app inbox (free, everyone sees it next time they open FullPot)")}${chk("cs", false, "💬 SMS (1 credit per person, reaches every phone)")}
+        <p id="nprev" class="muted"></p>
+        <div class="bar" style="margin-top:12px"><button class="btn o" id="nchk">Check who it reaches</button><button class="btn" id="nsend">Send now</button></div></div>
+      <div><div class="card"><h2>Automatic order updates</h2><p class="muted">Sent to the customer when you move their order (picking, packed, on the way, delivered), when it's cancelled, and when payment is received.</p>
+        ${chk("op", ou.push, "📱 Phone notification")}${chk("oi", ou.inbox, "📥 In-app inbox")}${chk("os", ou.sms, "💬 SMS (1 credit each)")}<button class="btn g s" id="osv" style="margin-top:10px">Save</button></div>
+      <div class="card"><h2>How customers turn on phone notifications</h2><p class="muted"><b>Android:</b> FullPot shows a "Turn on notifications" card on the home screen. One tap.<br><b>iPhone:</b> they add FullPot to the home screen (Share → Add to Home Screen), open it from there, then tap Turn on. Apple only allows this from the home-screen app.<br>Everyone still gets in-app messages and SMS.</p></div></div></div>
+      <div class="card"><h2>Sent notifications</h2><table><tr><th>When</th><th>Message</th><th>To</th><th>By</th><th>Reached</th></tr>${r.history.map(n => `<tr><td>${when(n.created_at)}</td><td><b>${esc(n.title)}</b><br><span class="muted">${esc(n.body)}</span></td><td>${esc({ all: "All customers", customer: "One customer", open_orders: "Orders in progress", ordered: "Ordered before", no_orders: "Not ordered yet", inactive: "Inactive" }[n.audience?.type] || "")}<br><span class="muted">${chans(n)}</span></td><td>${esc(n.created_by)}</td><td>${cnt(n.counts)}</td></tr>`).join("") || `<tr><td colspan=5 class="muted">Nothing sent yet.</td></tr>`}</table></div>`;
+    const payload = dry => ({ title: $("#nt").value, body: $("#nb").value, kind: $("#nk").value, audience: $("#na").value === "customer" ? { type: "customer", id: to.id } : $("#na").value === "inactive" ? { type: "inactive", days: 14 } : { type: $("#na").value }, channels: { push: $("#cp").checked, inbox: $("#ci").checked, sms: $("#cs").checked }, dry_run: dry });
+    const len = () => { const n = ($("#nt").value + ": " + $("#nb").value).length; $("#nlen").textContent = $("#cs").checked ? `SMS length ${n} characters (${Math.ceil(n / 153) || 1} credit${n > 160 ? "s" : ""} per person)` : ""; };
+    ["#nt", "#nb"].forEach(x => $(x).oninput = len); $("#cs").onchange = len;
+    const check = async () => { const x = await call("admin/notify", payload(true)); $("#nprev").innerHTML = `Reaches <b>${x.recipients}</b> customer${x.recipients === 1 ? "" : "s"} · <b>${x.with_push}</b> with phone notifications on${$("#cs").checked ? ` · <b>${x.sms_count}</b> SMS` : ""}.`; return x; };
+    $("#nchk").onclick = () => check().catch(e => toast(e.message));
+    $("#nsend").onclick = async () => {
+      try {
+        if (!$("#nt").value.trim() || !$("#nb").value.trim()) return toast("Add a title and a message.");
+        const x = await check();
+        if (!confirm(`Send "${$("#nt").value}" to ${x.recipients} customer(s)${$("#cs").checked ? `, including ${x.sms_count} SMS` : ""}?`)) return;
+        $("#nsend").disabled = true;
+        const res = await call("admin/notify", payload(false));
+        toast(`Sent: ${res.counts.push_sent} phones, ${res.counts.inbox} inboxes${res.counts.sms ? `, ${res.counts.sms} SMS` : ""}`); go("notify");
+      } catch (e) { toast(e.message); $("#nsend").disabled = false; }
+    };
+    $("#osv").onclick = async () => { await call("admin/order-updates", { push: $("#op").checked, inbox: $("#oi").checked, sms: $("#os").checked }); toast("Saved"); };
+  }
   async function catalog(main) {
     const r = await call("admin/catalog"); catalog.r = r;
     const over = {}; (r.prices || []).forEach(p => { over[p.store_id + ":" + p.product_id + ":" + p.tier] = p.price; });

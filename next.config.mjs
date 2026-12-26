@@ -41,6 +41,11 @@ const nextConfig = {
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
       { key: 'Cache-Control', value: 'no-cache' },
       { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" },
+    ] }, { source: '/fullpot/sw.js', headers: [
+      { key: 'Service-Worker-Allowed', value: '/fullpot' },
+      { key: 'Cache-Control', value: 'no-cache' },
+    ] }, { source: '/fullpot/manifest.webmanifest', headers: [
+      { key: 'Content-Type', value: 'application/manifest+json' },
     ] }, { source: '/fullpot/:dir(img|fonts)/:file*', headers: [
       { key: 'Cache-Control', value: 'public, max-age=604800' },
     ] }, { source: '/tracker/:path*', headers: [

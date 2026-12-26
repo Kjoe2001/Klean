@@ -1,0 +1,15 @@
+{
+  "name": "FullPot",
+  "short_name": "FullPot",
+  "description": "Fill the pot for less. Budget grocery delivery for people who love to cook.",
+  "start_url": "/fullpot",
+  "scope": "/fullpot",
+  "display": "standalone",
+  "background_color": "#e5361f",
+  "theme_color": "#e5361f",
+  "icons": [
+    { "src": "/fullpot/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/fullpot/img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/fullpot/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

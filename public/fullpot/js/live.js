@@ -124,13 +124,20 @@
         }
         history.replaceState(null, "", location.pathname);
       }
+      const oq = new URLSearchParams(location.search).get("order");
+      if (oq && d.user) { const n = (d.orders || []).find(x => x.id === oq); if (n) { d.orders = [n, ...d.orders.filter(x => x !== n)]; d.tab = "track"; } history.replaceState(null, "", location.pathname); }
       if (d.tab && !d.user) d.tab = "onboard";
+      if (d.user) setTimeout(() => { FP.syncInbox(); FP.push.refresh(); }, 1200);
+      setInterval(() => { if (FP.ctx.S.user && document.visibilityState === "visible") FP.syncInbox(); }, 60000);
+      addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && FP.ctx.S.user) { FP.syncInbox(); FP.refreshOrders(); } });
       ev("app_open", { returning: !!d.user, ref: document.referrer ? new URL(document.referrer).host : "" }, d.tab || "onboard");
       setInterval(() => { if (FP.ctx.S.user && ["orders", "track"].includes(FP.ctx.S.tab)) FP.refreshOrders(); }, 15000);
       return d;
     },
     saved(S, tab) {
       try { const { chat, ...rest } = S; localStorage.setItem(LS, JSON.stringify({ ...rest, chat: (chat || []).slice(-20) })); } catch (_) {}
+      if (S.user) FP.push.decorate(tab);
+      if (tab === "notif" && S.user && S.inbox.some(n => n.sid && !n.read)) { call("inbox/read", {}); }
       if (tab !== FP._tab) { FP._tab = tab; ev("screen", {}, tab);
         if (tab === "addrform") setTimeout(() => { const lat = document.getElementById("ad_lat"); if (!lat || lat.value) return; (navigator.permissions ? navigator.permissions.query({ name: "geolocation" }).then(p => p.state, () => "prompt") : Promise.resolve("prompt")).then(st => { if (st !== "denied") FP.locateAddr(); }); }, 300); if (S.user && ["orders", "track"].includes(tab)) FP.refreshOrders(); }
       if (S.user) {
@@ -149,7 +156,7 @@
     },
     async verifyOtp(pend, code) {
       const r = await call("otp/verify", { phone: pend.phone, code, name: pend.name, anon });
-      if (!r.error) FP._prof = undefined;
+      if (!r.error) { FP._prof = undefined; setTimeout(() => { FP.syncInbox(); FP.push.refresh(); }, 1500); }
       return r;
     },
     logout() { call("logout", {}); localStorage.removeItem(LS); FP._prof = undefined; },
@@ -203,6 +210,73 @@
   };
 
 
+
+  /* ---------- Inbox from the server (admin messages, order updates) ---------- */
+  FP.syncInbox = async function () {
+    const r = await call("inbox"); if (!r.items) return;
+    const S = FP.ctx.S;
+    const fmt = t => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0") : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+    const server = r.items.map(n => ({ sid: n.id, title: n.title, body: n.body, at: fmt(n.created_at), read: !!n.read_at || (S.tab === "notif") }));
+    const local = (S.inbox || []).filter(n => !n.sid);
+    const before = JSON.stringify((S.inbox || []).map(n => [n.sid, n.read]));
+    S.inbox = [...server, ...local].slice(0, 60);
+    if (JSON.stringify(S.inbox.map(n => [n.sid, n.read])) !== before) FP.ctx.render();
+  };
+
+  /* ---------- Phone push notifications ---------- */
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const u8 = b => { const s = atob(b.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+  FP.push = {
+    state() {
+      if (!pushSupported) return /iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone ? "ios-install" : "unsupported";
+      if (Notification.permission === "denied") return "denied";
+      return Notification.permission === "granted" && localStorage.getItem("fp_push") === "on" ? "on" : "off";
+    },
+    async enable() {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") { FP.ctx.toast("Notifications are off. You can allow them in your phone's settings."); FP.ctx.render(); return; }
+        await FP.push.refresh(true);
+        FP.ctx.toast("Notifications are on"); ev("push_on", {});
+      } catch (e) { FP.ctx.toast("Couldn't turn on notifications on this phone."); }
+      FP.ctx.render();
+    },
+    async refresh(force) {
+      if (!pushSupported || Notification.permission !== "granted" || !FP.ctx.S.user) return;
+      if (!force && localStorage.getItem("fp_push") !== "on") return;
+      const reg = await navigator.serviceWorker.register("/fullpot/sw.js", { scope: "/fullpot" });
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) { const k = await call("push/key"); if (!k.key) throw new Error("no key"); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(k.key) }); }
+      const r = await call("push/subscribe", sub.toJSON());
+      if (!r.error) localStorage.setItem("fp_push", "on");
+    },
+    async disable() {
+      try { const reg = await navigator.serviceWorker.getRegistration("/fullpot"); const sub = reg && await reg.pushManager.getSubscription(); if (sub) { await call("push/unsubscribe", { endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (_) {}
+      localStorage.setItem("fp_push", "off"); FP.ctx.toast("Phone notifications turned off"); FP.ctx.render();
+    },
+    box(st, compact) {
+      const t = { off: ["🔔 Get order updates on your phone", "Know when your shopper starts, when the rider is close, and hear about deals.", `<button class="cta" data-push="on" style="margin:8px 0 0;padding:10px 16px;font-size:14px">Turn on notifications</button>`],
+        "ios-install": ["🔔 Get FullPot alerts on your iPhone", "Tap the Share button <b>⬆︎</b> at the bottom of Safari, choose <b>Add to Home Screen</b>, then open FullPot from your home screen and turn on notifications.", ""],
+        denied: ["🔕 Notifications are blocked", /Android/.test(navigator.userAgent) ? "Tap the lock icon next to zelvoo.app, then Permissions → Notifications → Allow." : "Allow notifications for FullPot in your phone's Settings → Notifications.", ""],
+        on: ["🔔 Phone notifications are on", "You'll get order updates on this phone.", `<button class="ghost2" data-push="off">Turn off</button>`] }[st];
+      if (!t) return "";
+      return `<div class="pushbox" style="background:#fff6ef;border:1px solid #f3c9b8;border-radius:16px;padding:12px 14px;margin:${compact ? "10px 0" : "4px 0 14px"};position:relative">
+        ${st === "off" || st === "ios-install" ? `<button data-push="hide" aria-label="Not now" style="position:absolute;right:8px;top:6px;border:0;background:none;font-size:18px;color:#9a8b7e">×</button>` : ""}
+        <b style="display:block;margin-right:22px">${t[0]}</b><small style="display:block;margin-top:4px;color:#5b4f46;line-height:1.4">${t[1]}</small>${t[2]}</div>`;
+    },
+    decorate(tab) {
+      const v = document.getElementById("view"); if (!v) return;
+      const st = FP.push.state();
+      if (tab === "home" && ["off", "ios-install"].includes(st) && !localStorage.getItem("fp_push_hide")) {
+        const host = v.querySelector(".hdr") || v.firstElementChild;
+        const el = document.createElement("div"); el.innerHTML = FP.push.box(st); host ? host.after(el.firstElementChild) : v.prepend(el.firstElementChild);
+      }
+      if (tab === "notifset") { const el = document.createElement("div"); el.innerHTML = FP.push.box(st, true); const list = v.querySelector(".list"); if (list) list.before(el.firstElementChild); }
+      if (tab === "track" && st === "off" && !localStorage.getItem("fp_push_hide_t")) { const el = document.createElement("div"); el.innerHTML = FP.push.box(st, true); v.appendChild(el.firstElementChild); }
+    },
+  };
   /* ---------- Cook any dish: the AI maps it to catalogue products ---------- */
   FP.addDish = function (x) {
     const { P, MEALS, INFO, MCOL, S } = FP.ctx;
@@ -289,6 +363,9 @@
     const label = (b.getAttribute("aria-label") || b.textContent || "").trim().replace(/\s+/g, " ").slice(0, 50);
     if (b.dataset.paynow !== undefined) { const o = FP.ctx.S.orders[0]; if (o) FP.payNow(o); }
     if (b.id === "ad_loc") FP.locateAddr();
+    if (b.dataset.push === "on") FP.push.enable();
+    if (b.dataset.push === "off") FP.push.disable();
+    if (b.dataset.push === "hide") { localStorage.setItem(FP.ctx.S.tab === "track" ? "fp_push_hide_t" : "fp_push_hide", "1"); b.closest(".pushbox").remove(); }
     ev("tap", { label, ...d, id: b.id || undefined });
   }, true);
 })();

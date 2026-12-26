@@ -185,7 +185,102 @@ async function checkPayment(sb: Any, order: Any) {
   const paid = st === 'success' && Math.round(Number(r.data.amount)) >= Math.round(Number(order.total) * 100);
   const pay_status = paid ? 'paid' : st === 'failed' || st === 'abandoned' ? 'failed' : 'pending';
   const { data } = await sb.from('orders').update({ pay_status, pay_message: str(r.data?.gateway_response, 300), updated_at: new Date().toISOString() }).eq('id', order.id).select('*').single();
+  if (paid && order.pay_status !== 'paid') await orderUpdate(sb, order, 'Payment received', `We received GH₵${Number(order.total).toFixed(2)} for order ${order.id}. Thank you!`).catch(() => null);
   return data || order;
+}
+
+/* ---------- Notifications: phone push (Web Push, RFC 8291/8292), SMS and the in-app inbox ---------- */
+const hm = (k: Buffer, d: Buffer) => crypto.createHmac('sha256', k).update(d).digest();
+async function vapid() {
+  const [pub, d, x, y] = await Promise.all(['VAPID_PUBLIC', 'VAPID_D', 'VAPID_X', 'VAPID_Y'].map(key));
+  return pub && d && x && y ? { pub, d, x, y } : null;
+}
+function vapidAuth(endpoint: string, v: Any) {
+  const head = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const claims = b64u(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://www.zelvoo.app/fullpot' }));
+  const k = crypto.createPrivateKey({ key: { kty: 'EC', crv: 'P-256', d: v.d, x: v.x, y: v.y }, format: 'jwk' });
+  const sig = crypto.sign('sha256', Buffer.from(head + '.' + claims), { key: k, dsaEncoding: 'ieee-p1363' });
+  return `vapid t=${head}.${claims}.${b64u(sig)}, k=${v.pub}`;
+}
+function encryptPush(p256dh: string, auth: string, payload: Buffer) {
+  const ua = Buffer.from(p256dh, 'base64url'), secretAuth = Buffer.from(auth, 'base64url');
+  const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+  const as = ecdh.getPublicKey(), shared = ecdh.computeSecret(ua), salt = crypto.randomBytes(16);
+  const ikm = hm(hm(secretAuth, shared), Buffer.concat([Buffer.from('WebPush: info\0'), ua, as, Buffer.from([1])]));
+  const prk = hm(salt, ikm);
+  const cek = hm(prk, Buffer.from('Content-Encoding: aes128gcm\0\x01', 'binary')).subarray(0, 16);
+  const nonce = hm(prk, Buffer.from('Content-Encoding: nonce\0\x01', 'binary')).subarray(0, 12);
+  const c = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+  const body = Buffer.concat([c.update(Buffer.concat([payload, Buffer.from([2])])), c.final(), c.getAuthTag()]);
+  const rs = Buffer.alloc(4); rs.writeUInt32BE(4096);
+  return Buffer.concat([salt, rs, Buffer.from([as.length]), as, body]);
+}
+async function sendSmsMany(phones: string[], message: string) {
+  const k = await key('ARKESEL_API_KEY');
+  if (!k || !phones.length) return 0;
+  let sent = 0;
+  for (let i = 0; i < phones.length; i += 100) {
+    const batch = phones.slice(i, i + 100).map(p => '233' + p);
+    const r = await fetch('https://sms.arkesel.com/api/v2/sms/send', { method: 'POST', headers: { 'api-key': k, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sender: (await key('ARKESEL_SENDER')) || 'FullPot', message, recipients: batch }) }).catch(() => null);
+    const j: Any = r ? await r.json().catch(() => ({})) : {};
+    if (j.status === 'success') sent += batch.length; else console.error('arkesel bulk', JSON.stringify(j).slice(0, 300));
+  }
+  return sent;
+}
+/** Deliver one message to customers on the chosen channels. Respects each customer's notification choices. */
+async function notify(sb: Any, customers: Any[], msg: { title: string; body: string; url?: string; kind: string; tag?: string }, ch: { push?: boolean; inbox?: boolean; sms?: boolean }, notificationId?: number) {
+  const out = { customers: customers.length, inbox: 0, push_devices: 0, push_sent: 0, sms: 0, skipped_by_choice: 0 };
+  const ok = customers.filter(c => {
+    const n = c.state?.prefs?.notif || {};
+    const allowed = msg.kind === 'deal' ? n.deals !== false : msg.kind === 'order' ? n.orders !== false : true;
+    if (!allowed) out.skipped_by_choice++;
+    return allowed && !c.blocked;
+  });
+  if (!ok.length) return out;
+  const ids = ok.map(c => c.id);
+  if (ch.inbox) {
+    for (let i = 0; i < ids.length; i += 500) await sb.from('inbox').insert(ids.slice(i, i + 500).map(id => ({ customer_id: id, notification_id: notificationId ?? null, title: msg.title, body: msg.body, kind: msg.kind, url: msg.url ?? null })));
+    out.inbox = ids.length;
+  }
+  if (ch.push) {
+    const v = await vapid();
+    const { data: subs } = await sb.from('push_subs').select('*').in('customer_id', ids);
+    out.push_devices = (subs || []).length;
+    if (v && subs?.length) {
+      const payload = Buffer.from(JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || '/fullpot', tag: msg.tag }));
+      const gone: string[] = [];
+      for (let i = 0; i < subs.length; i += 25) {
+        await Promise.all(subs.slice(i, i + 25).map(async (sub: Any) => {
+          try {
+            const r = await fetch(sub.endpoint, { method: 'POST', body: encryptPush(sub.p256dh, sub.auth, payload) as unknown as BodyInit,
+              headers: { Authorization: vapidAuth(sub.endpoint, v), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: msg.kind === 'order' ? 'high' : 'normal' } });
+            if (r.status === 404 || r.status === 410) gone.push(sub.endpoint); else if (r.ok) out.push_sent++;
+          } catch { /* network error: try next time */ }
+        }));
+      }
+      if (gone.length) await sb.from('push_subs').delete().in('endpoint', gone);
+    }
+  }
+  if (ch.sms) {
+    const phones = ok.filter(c => c.state?.prefs?.notif?.sms !== false).map(c => c.phone);
+    out.sms = await sendSmsMany(phones, `${msg.title}: ${msg.body}`.slice(0, 459));
+  }
+  return out;
+}
+const STAGE_MSG = [
+  ['Order received', 'We got your order {id}. A shopper starts picking soon.'],
+  ['Shopper is picking your items', 'Your order {id} is being picked at the store.'],
+  ['Your order is packed', 'Order {id} is packed and checked against your list.'],
+  ['Rider on the way', 'Your rider is heading to you with order {id}. Keep your phone close.'],
+  ["Pot's full! Delivered", 'Order {id} was delivered. Enjoy your meal, and rate your rider in the app.'],
+];
+async function orderUpdate(sb: Any, order: Any, title: string, body: string) {
+  const { data: set } = await sb.from('settings').select('value').eq('key', 'order_updates').maybeSingle();
+  const ch = set?.value || { push: true, inbox: true, sms: false };
+  const { data: c } = await sb.from('customers').select('id,phone,state,blocked').eq('id', order.customer_id).maybeSingle();
+  if (!c) return null;
+  return notify(sb, [c], { title, body, url: '/fullpot?order=' + encodeURIComponent(order.id), kind: 'order', tag: 'order-' + order.id }, ch);
 }
 
 /* ---------- AI ---------- */
@@ -367,6 +462,32 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     return json({ ok: true });
   }
 
+  /* ----- Phone notifications and inbox ----- */
+  if (route === 'push/key' && method === 'GET') return json({ key: (await vapid())?.pub || null });
+  if (route === 'push/subscribe' && method === 'POST') {
+    const c = await customer(req, sb);
+    const ep = str(body.endpoint, 1000), p256dh = str(body.keys?.p256dh, 200), auth = str(body.keys?.auth, 100);
+    if (!/^https:\/\//.test(ep) || !p256dh || !auth) fail(400, 'Bad subscription');
+    await sb.from('push_subs').upsert({ customer_id: c.id, endpoint: ep, p256dh, auth, ua }, { onConflict: 'endpoint' });
+    await logEvent(sb, { type: 'push_enabled', customer_id: c.id, ip, ua });
+    return json({ ok: true });
+  }
+  if (route === 'push/unsubscribe' && method === 'POST') {
+    const c = await customer(req, sb);
+    await sb.from('push_subs').delete().eq('customer_id', c.id).eq('endpoint', str(body.endpoint, 1000));
+    return json({ ok: true });
+  }
+  if (route === 'inbox' && method === 'GET') {
+    const c = await customer(req, sb);
+    const { data } = await sb.from('inbox').select('id,title,body,kind,url,read_at,created_at').eq('customer_id', c.id).order('created_at', { ascending: false }).limit(50);
+    return json({ items: data || [] });
+  }
+  if (route === 'inbox/read' && method === 'POST') {
+    const c = await customer(req, sb);
+    await sb.from('inbox').update({ read_at: new Date().toISOString() }).eq('customer_id', c.id).is('read_at', null);
+    return json({ ok: true });
+  }
+
   /* ----- Street name for a pinned location (OpenStreetMap) ----- */
   if (route === 'geo' && method === 'GET') {
     await customer(req, sb);
@@ -541,8 +662,56 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const { data } = await sb.from('support').select('*, customers(name,phone)').order('created_at', { ascending: false }).limit(300);
       return json({ support: data || [] });
     }
-    if (method !== 'POST') fail(404, 'Not found');
     const audit = (type: string, data: Any) => logEvent(sb, { type: 'admin_' + type, data: { admin: a.u, ...data }, ip, ua });
+    const audienceOf = async (au: Any) => {
+      let x = sb.from('customers').select('id,name,phone,state,blocked,last_seen,created_at').eq('blocked', false).limit(20000);
+      if (au?.type === 'customer') x = x.eq('id', str(au.id, 60));
+      if (au?.type === 'inactive') x = x.lt('last_seen', new Date(Date.now() - (Number(au.days) || 14) * 864e5).toISOString());
+      let list = (await x).data || [];
+      if (au?.type === 'open_orders' || au?.type === 'no_orders' || au?.type === 'ordered') {
+        const { data: os } = await sb.from('orders').select('customer_id,stage,cancelled').limit(50000);
+        const open = new Set((os || []).filter((o: Any) => !o.cancelled && o.stage < 4).map((o: Any) => o.customer_id));
+        const any = new Set((os || []).map((o: Any) => o.customer_id));
+        list = list.filter((c: Any) => au.type === 'open_orders' ? open.has(c.id) : au.type === 'ordered' ? any.has(c.id) : !any.has(c.id));
+      }
+      return list;
+    };
+    if (sub === 'notifications' && method === 'GET') {
+      const [h, subs, cs, st] = await Promise.all([
+        sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(100),
+        sb.from('push_subs').select('customer_id'), sb.from('customers').select('id', { count: 'exact', head: true }),
+        sb.from('settings').select('value').eq('key', 'order_updates').maybeSingle(),
+      ]);
+      let smsBalance = null;
+      try { const k = await key('ARKESEL_API_KEY'); if (k) { const r = await fetch('https://sms.arkesel.com/api/v2/clients/balance-details', { headers: { 'api-key': k } }); smsBalance = (await r.json())?.data?.sms_balance ?? null; } } catch { /* ignore */ }
+      return json({ history: h.data || [], customers: cs.count || 0, push_customers: new Set((subs.data || []).map((x: Any) => x.customer_id)).size, push_devices: (subs.data || []).length, sms_balance: smsBalance, order_updates: st.data?.value || { push: true, inbox: true, sms: false } });
+    }
+    if (method !== 'POST') fail(404, 'Not found');
+    if (sub === 'notify') {
+      const title = str(body.title, 80).trim(), text = str(body.body, 400).trim();
+      const kind = ['update', 'deal', 'order'].includes(body.kind) ? body.kind : 'update';
+      const ch = { push: !!body.channels?.push, inbox: !!body.channels?.inbox, sms: !!body.channels?.sms };
+      if (!ch.push && !ch.inbox && !ch.sms) fail(400, 'Choose at least one way to send it.');
+      const list = await audienceOf(body.audience);
+      if (body.dry_run) {
+        const ids = new Set(list.map((c: Any) => c.id));
+        const { data: subs } = await sb.from('push_subs').select('customer_id');
+        return json({ recipients: list.length, with_push: new Set((subs || []).filter((x: Any) => ids.has(x.customer_id)).map((x: Any) => x.customer_id)).size, sms_count: list.filter((c: Any) => c.state?.prefs?.notif?.sms !== false).length });
+      }
+      if (!title || !text) fail(400, 'Add a title and a message.');
+      if (!list.length) fail(400, 'No customers match that audience.');
+      const { data: n } = await sb.from('notifications').insert({ title, body: text, url: str(body.url, 200) || null, kind, audience: body.audience || {}, channels: Object.keys(ch).filter(k => (ch as Any)[k]), created_by: a.u }).select('id').single();
+      const counts = await notify(sb, list, { title, body: text, url: str(body.url, 200) || '/fullpot', kind }, ch, n?.id);
+      await sb.from('notifications').update({ counts }).eq('id', n?.id);
+      await audit('notify', { id: n?.id, title, recipients: list.length, ...counts });
+      return json({ ok: true, counts });
+    }
+    if (sub === 'order-updates') {
+      const v = { push: !!body.push, inbox: !!body.inbox, sms: !!body.sms };
+      await sb.from('settings').upsert({ key: 'order_updates', value: v, updated_at: new Date().toISOString() });
+      await audit('order_updates', v);
+      return json({ ok: true });
+    }
     const idOk = (v: Any) => typeof v === 'string' && /^[a-z0-9_-]{1,30}$/.test(v);
 
     if (sub === 'order') {
@@ -554,7 +723,12 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       if (body.verify) { const { data: o } = await sb.from('orders').select('*').eq('id', id).single(); if (o) await checkPayment(sb, o); }
       await sb.from('orders').update(patch).eq('id', id);
       const { data: o } = await sb.from('orders').select('customer_id').eq('id', id).single();
-      if (patch.stage != null && o) await logEvent(sb, { type: 'order_stage', customer_id: o.customer_id, data: { order: id, stage: patch.stage, by: a.u } });
+      if (patch.stage != null && o) {
+        await logEvent(sb, { type: 'order_stage', customer_id: o.customer_id, data: { order: id, stage: patch.stage, by: a.u } });
+        const [t, b] = STAGE_MSG[patch.stage];
+        await orderUpdate(sb, { id, customer_id: o.customer_id }, t, b.replace('{id}', id)).catch(e => console.error('notify', e));
+      }
+      if (patch.cancelled === true && o) await orderUpdate(sb, { id, customer_id: o.customer_id }, 'Order cancelled', `Order ${id} was cancelled. Contact FullPot support if you have questions.`).catch(() => null);
       await audit('order', { id, ...patch });
       return json({ ok: true });
     }
