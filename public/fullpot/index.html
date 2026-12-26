@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FullPot">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FullPot</title>
+<title>FULLPOT</title>
 <meta name="claude:search" content="A live, clickable preview of the whole FULLPOT mobile app journey, in the FULLPOT brand style with bold headlines and colourful photo cards of Ghanaian meals, from onboarding and phone sign-up with a one-time code to account settings, ratings and notifications, for budget grocery delivery in Ghana, shown inside a phone frame. You share your location or pick an area, set a budget in cedis, pick meals like jollof or waakye, review a basket built from partner stores within the budget, check out with mobile money and track the rider. A built-in AI chat assistant plans meals within budget, edits the basket and explains recipes. Modern mobile shopping app look with rounded cards, a tomato red accent and a deep green budget card.">
 <style>
 @font-face {
@@ -591,12 +591,13 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
 .orec{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:#fff;border:0;border-radius:18px;padding:14px 16px;box-shadow:0 1px 0 var(--line)}
 .orec small{display:block;color:var(--mut);font-size:12.5px;font-weight:600}.orec>b{font-size:18px}
 </style>
+<link rel="stylesheet" href="css/brand.css">
 </head>
-<body>
+<body class="fp-app">
 <div class="stage">
   <div class="pitch">
     <h1>Fill the pot for less.</h1>
-    <p>FullPot is grocery delivery for people who love to cook. Low prices on real ingredients, delivered in a time slot you pick. Not fast food. Tell us a budget or a meal and we build the cheapest full pot across partner stores.</p>
+    <p>FULLPOT is grocery delivery for people who love to cook. Low prices on real ingredients, delivered in a time slot you pick. Not fast food. Tell us a budget or a meal and we build the cheapest full pot across partner stores.</p>
     <ul>
       <li><i></i>Sign up with your phone number and a one-time code</li>
       <li><i></i>Saved addresses, mobile money wallets and food preferences</li>
@@ -620,6 +621,7 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
   </div></div>
 </div>
 
+<script src="js/brand-icons.js"></script>
 <script src="js/install.js"></script>
 <script src="js/call.js"></script>
 <script src="js/live.js"></script>
@@ -708,6 +710,7 @@ const r2=x=>Math.round(x*2)/2;
 const price=(s,pid,t)=>{if(!P[pid]||s.miss.includes(pid)||far(s))return null;const mk=P[pid].pot&&MKT();if(s.kind==="market")return mk?P[pid].pot[t]:null;if(mk)return null;return FP.px[s.id+":"+pid+":"+t]??r2(P[pid].p[t]*s.m[P[pid].c]*(.95+hash(s.id+pid)%11/100))};
 const gh0=x=>"GH₵"+Math.round(x);
 const gh=x=>"GH₵"+(Math.round(x*100)/100).toLocaleString("en-GH",{minimumFractionDigits:2,maximumFractionDigits:2});
+const ghh=x=>gh(x).replace(/\.00$/,"");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
 
@@ -722,7 +725,7 @@ function need(){
   for(const [k,v] of Object.entries(q)){if(S.pantry.includes(k))continue;const n=Math.max(0,Math.ceil(v-1e-9)+(S.adj[k]||0));if(n>0)out[k]=n}
   return out;
 }
-// Delivery: a set fee inside the admin's range, scaled by distance. The FullPot pot pack stop is free for the customer.
+// Delivery: a set fee inside the admin's range, scaled by distance. The FULLPOT pot pack stop is free for the customer.
 function deliveryRaw(stores){if(!stores.length)return 0;let L=stores.filter(s=>s.kind!=="market");if(!L.length)L=stores;const a=S.slot==="asap",lo=a?REV.now_min:REV.slot_min,hi=a?REV.now_max:REV.slot_max;
   return Math.round(lo+(hi-lo)*Math.min(1,Math.max(...L.map(km))/REV.max_km)+REV.extra_store*(L.length-1))}
 const plusOff=stores=>isPlus()&&S.slot!=="asap"?Math.min(REV.plus_slot_off,deliveryRaw(stores)):0;
@@ -791,11 +794,14 @@ function build(){
 {
 const INFO={jollof:[50,"Party-style jollof with a rich chicken stew"],waakye:[70,"Rice and beans with stew, egg, spaghetti and gari"],banku:[45,"Soft banku with grilled tilapia and fresh pepper"],fried:[40,"Ghana-style fried rice with chicken and shito"],redred:[45,"Bean stew in palm oil with fried ripe plantain"],light:[80,"Light soup with goat meat and fufu"],konto:[50,"Kontomire and agushie stew with boiled yam"],gnut:[90,"Groundnut soup with chicken and rice balls"]};
 const pin='<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.1 7-12.5A7 7 0 0 0 5 9.5C5 14.9 12 22 12 22z" fill="var(--red)"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/></svg>';
+const pinB=window.FPI?FPI.svg("location","pin"):pin;
 const SCOL={hh:"#2563eb",cm:"#ef4a23",vd:"#0f3b2c",mf:"#0e9f8e",mk:"#c47f00"};
 S.tab="home";S.orders=[];
 
 function plate(c){return `<svg viewBox="0 0 160 110" aria-hidden="true"><rect width="160" height="110" fill="${c[0]}" opacity=".16"/><ellipse cx="80" cy="64" rx="64" ry="34" fill="rgba(0,0,0,.08)"/><ellipse cx="80" cy="58" rx="64" ry="34" fill="#fff"/><ellipse cx="80" cy="58" rx="50" ry="25" fill="#f6efe5"/><path d="M40 60c4-20 38-24 50-9s-2 24-23 22-29-4-27-13z" fill="${c[0]}"/><path d="M90 44c13-7 33-2 33 11s-18 18-31 13-11-18-2-24z" fill="${c[1]}"/><circle cx="104" cy="54" r="7" fill="${c[2]}"/><circle cx="60" cy="55" r="4" fill="${c[2]}" opacity=".75"/><circle cx="70" cy="62" r="3" fill="#fff" opacity=".6"/></svg>`}
 const icon={cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.8L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>',star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>',account:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>',bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',assist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.4l-1.8-4.9L5 9.7l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>',home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',basket:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h18l-2 11H5z"/><path d="M8 9l4-6 4 6"/></svg>',orders:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>'};
+if(window.FPI)Object.assign(icon,{cart:FPI.svg("basket"),basket:FPI.svg("basket"),home:FPI.svg("home"),assist:FPI.svg("askai"),orders:FPI.svg("delivery"),account:FPI.svg("account"),bell:FPI.svg("alerts"),star:FPI.svg("rating")});
+const BI=(n,c)=>window.FPI?FPI.svg(n,c):"";
 
 // Cost of one meal's ingredients for n people (pantry items left out), using the same store picks as the basket.
 function mealPlan(id,n){const keep={meals:S.meals,mserv:S.mserv,tier:S.tier,adj:S.adj,topup:S.topup,upgrade:S.upgrade,budget:S.budget};
@@ -842,7 +848,7 @@ function banners(){
   if(four)B.push({bg:"#0f3b2c",fg:"#fff",ac:"#ffc83d",k:"Cook tonight",t:`Feed 4 people from ${gh0(Math.ceil(four.t/10)*10)}`,s:`${four.m.n}, delivered to your door`,img:`m-${four.m.id}`,a:`data-bset="${Math.ceil(four.t/10)*10}"`,cta:"Set my budget"});
   DEALS.filter(d=>d.kind==="sponsored_meal"&&d.meal_id&&MEALS.some(m=>m.id===d.meal_id)).slice(0,2).forEach(d=>{const m=MEALS.find(x=>x.id===d.meal_id);B.push({bg:"#ffc83d",fg:"#17130f",ac:"#ef4a23",k:"Sponsored · "+(d.brand||""),t:d.label||m.n,s:"Tap to see the recipe and price",img:`m-${m.id}`,a:`data-meal="${m.id}"`,cta:"See meal"})});
   if(MKT())B.push({bg:"#ef4a23",fg:"#fff",ac:"#ffc83d",k:"Fresh from Makola",t:"Pot packs: market food, packed by us",s:"Tomatoes, peppers, onions at market prices",img:"p-tomato",a:`data-go="assist"`,cta:"Ask what to cook"});
-  if(!isMember())B.push({bg:"#17130f",fg:"#fff",ac:"#ffc83d",k:"FullPot Plus",t:REV.plus_service_free?"No service fee on your orders":"Save on every delivery",s:`${gh0(REV.plus_price)} a month · ${gh0(REV.plus_slot_off)} off slot deliveries`,img:"m-waakye",a:`data-go="plus"`,cta:"See Plus"});
+  if(!isMember())B.push({bg:"#17130f",fg:"#fff",ac:"#ffc83d",k:"FULLPOT Plus",t:REV.plus_service_free?"No service fee on your orders":"Save on every delivery",s:`${gh0(REV.plus_price)} a month · ${gh0(REV.plus_slot_off)} off slot deliveries`,img:"m-waakye",a:`data-go="plus"`,cta:"See Plus"});
   B.push({bg:"#e3f1ea",fg:"#0f3b2c",ac:"#ef4a23",k:"FULLPOT AI · free",t:"Don't know what to cook?",s:`Tell it your budget and what's in your kitchen`,img:"m-jollof",a:`data-go="assist"`,cta:"Ask now"});
   return `<div class="kban" id="kban">${B.map(x=>`<button class="kbn" ${x.a} style="background:${x.bg};color:${x.fg}"><span class="kbt"><small style="color:${x.ac}">${esc(x.k)}</small><b>${esc(x.t)}</b><em>${esc(x.s)}</em><i style="background:${x.ac};color:${x.bg==="#ffc83d"||x.bg==="#e3f1ea"?"#fff":x.fg==="#fff"&&x.ac==="#ffc83d"?"#17130f":"#fff"}">${esc(x.cta)} →</i></span><img src="img/${x.img}.webp" alt="" loading="lazy"></button>`).join("")}</div>
   <div class="kdots" id="kdots">${B.map((_,i)=>`<span${i?"":' class="on"'}></span>`).join("")}</div>`;
@@ -857,20 +863,20 @@ function home(c){
   const hr=new Date().getHours(),hi=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   const card=x=>{const m=x.m,av=mealAvoid(m),dl=deal("meal",m.id);return `<div class="kc${x.on?" on":""}${x.fit||x.on?"":" over"}">
     <button class="kci" data-meal="${m.id}" aria-label="${esc(m.n)}, ${gh(x.cost)}"><span class="kim"><img src="img/m-${m.id}.webp" alt="" loading="lazy">
-     <span class="kbg ${x.on?"g":x.fit?"y":"n"}">${x.on?"✓ In basket":x.fit?"Fits ✓":"Needs more"}</span>${dl?`<span class="kbg s">Sponsored</span>`:""}<span class="kpl" aria-hidden="true">${x.on?"✓":"+"}</span></span>
-     <b>${esc(m.n)}</b><small>${av.length?`Has ${esc(av.join(", ").toLowerCase())}`:`⏱ ${INFO[m.id][0]} min · ${x.n} people`}</small><span class="kp">${x.on?"Change":gh(x.cost)}</span></button></div>`};
+     <span class="kbg ${x.on?"g":x.fit?"y":"n"}">${x.on?"In basket":x.fit?"Fits":"Needs more"}</span>${dl?`<span class="kbg s">Sponsored</span>`:""}<span class="kpl" aria-hidden="true">${BI(x.on?"done":"add")}</span></span>
+     <b>${esc(m.n)}</b><small>${av.length?`Has ${esc(av.join(", ").toLowerCase())}`:`${INFO[m.id][0]} min · ${x.n} people`}</small><span class="kp">${x.on?"Change":gh(x.cost)}</span></button></div>`};
   return `<section class="khero"><div class="khr"><img class="klogo" src="img/fp-logo.svg" alt="FULLPOT"><span class="khb">
     <button class="kib" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button><button class="kib" data-go="account" aria-label="Account">${icon.account}</button></span></div>
-   <button class="kloc" data-go="where">${pin}<span>${esc(addrLine())}</span><i class="car"></i></button>
-   <h1 class="khi">${hi}${first?", "+esc(first):""} 👋<small>What are we cooking today?</small></h1></section>
+   <button class="kloc" data-go="where">${pinB}<span>${esc(addrLine())}</span><i class="car"></i></button>
+   <p class="klab">${hi}${first?", "+esc(first):""}</p><h1 class="khi">What are we cooking today?</h1></section>
   <div class="ksheet">
   ${window.FPInstall?FPInstall.card("top",{bg:"var(--red)",icon:"img/icon-192.png",btn:"#ffc52e",margin:"0 0 14px"}):""}
   ${banners()}
-  <div class="ktiles">${last>=0?`<button data-again="${last}"><span class="kti" style="background:#fde7df">🔁</span><span><b>Order again</b><small>${esc(String(S.orders[last].meals||"Last order").slice(0,22))}</small></span></button>`:""}
-   <button data-go="orders"><span class="kti" style="background:#e3f1ea">🛵</span><span><b>My orders</b><small>${S.orders.filter(o=>o.stage<4&&!o.cancelled).length?"Track it live":"See past orders"}</small></span></button>
-   <button data-go="assist"><span class="kti" style="background:#fff3cf">✨</span><span><b>Ask AI</b><small>Free cook helper</small></span></button>
-   <button data-go="plus"><span class="kti" style="background:#efe9ff">⭐</span><span><b>Plus</b><small>${isMember()?"Member ✓":"Save on fees"}</small></span></button></div>
-  <h2 class="ks"><span class="num">1</span>How much money do you have?</h2>
+  <div class="ktiles">${last>=0?`<button data-again="${last}"><span class="kti">${BI("bag")}</span><span><b>Order again</b><small>${esc(String(S.orders[last].meals||"Last order").slice(0,22))}</small></span></button>`:""}
+   <button data-go="orders"><span class="kti">${BI("delivery")}</span><span><b>My orders</b><small>${S.orders.filter(o=>o.stage<4&&!o.cancelled).length?"Track it live":"See past orders"}</small></span></button>
+   <button data-go="assist"><span class="kti">${BI("askai")}</span><span><b>Ask AI</b><small>Free cook helper</small></span></button>
+   <button data-go="plus"><span class="kti">${BI("rating")}</span><span><b>Plus</b><small>${isMember()?"Member ✓":"Save on fees"}</small></span></button></div>
+  <h2 class="ks"><span class="num">1</span>What's the budget?</h2>
   <section class="kbud"><button class="kb" data-bd="-10" aria-label="Less money">−</button><div class="kv"><small>GH₵</small><b id="bv">${S.budget}</b></div><button class="kb" data-bd="10" aria-label="More money">+</button></section>
   <div class="kchips">${BUDS.map(v=>`<button data-bset="${v}" aria-pressed="${S.budget===v}">${v}</button>`).join("")}</div>
   <h2 class="ks" id="kstep2"><span class="num">2</span>${S.meals.length?"Add another meal?":"Pick a meal to cook"}</h2>
@@ -889,11 +895,11 @@ document.addEventListener("scroll",e=>{const k=e.target;if(!k||k.id!=="kban")ret
 // Order page: total first, then meals, delivery time and the price. Items and shopping settings fold away.
 function fold(k,title,sub,body){return `<details class="fold" data-fold="${k}"${OPEN[k]?" open":""}><summary><span><b>${title}</b>${sub?`<small>${sub}</small>`:""}</span><i class="car"></i></summary><div class="fb">${body}</div></details>`}
 function basket(c){
-  if(!c)return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div><div class="empty">${plate(["#ef4a23","#ffc83d","#0f3b2c"])}<p>Your basket is empty.<small>Set your budget on Home and pick a meal to cook.</small></p></div><button class="btn2" data-go="home" style="margin-top:14px">Choose a meal</button>`;
+  if(!c)return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div><div class="empty">${plate(["#ef4a23","#ffc83d","#0f3b2c"])}<p>Nothing here yet.<small>Tell us the budget and we'll do the hustle.</small></p></div><button class="btn2" data-go="home" style="margin-top:14px">Choose a meal</button>`;
   const over=c.tot>S.budget,left=S.budget-c.tot,swapped=c.notes.find(n=>/cheaper brands/.test(n[1])),other=c.notes.filter(n=>n!==swapped&&n[0]==="warn");
   const shops=c.r.stores.filter(s=>s.kind!=="market").length;
   return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div>
-  <section class="otot${over?" over":""}"><small>Total, delivered</small><b>${gh(c.tot)}</b>
+  <section class="otot${over?" over":""}"><small>Total, delivered</small><b>${ghh(c.tot)}</b>
    <span>${over?`${gh(-left)} more than your ${gh(S.budget)}`:`${gh(left)} left of your ${gh(S.budget)}`}</span>
    ${over?`<button class="btn2 fitb" data-fit>Make it fit ${gh(S.budget)}</button><button class="lnk" data-bd="${Math.ceil(-left/10)*10}">or raise my budget to ${gh(Math.ceil(c.tot/10)*10)}</button>`:""}</section>
   ${other.map(n=>`<div class="note warn">${esc(n[1])}</div>`).join("")}
@@ -938,6 +944,7 @@ function track(){
   <div class="trk trkm"><div class="map"><svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#E8DFD2" stroke-width="10" fill="none" stroke-linecap="round"><path d="M-10 128H330"/><path d="M-10 74H330"/><path d="M60 -10V160"/><path d="M190 -10V160"/><path d="M262 -10V160"/><path d="M-10 20L330 150" stroke-width="7"/></g><path d="M34 112C80 112 96 96 120 80S160 56 190 52 250 42 288 32" fill="none" stroke="#E5341D" stroke-width="4" stroke-linecap="round" stroke-dasharray="${o.stage>=4?"0":"1 0"}"/><circle cx="34" cy="112" r="8" fill="#0F4D33" stroke="#fff" stroke-width="3"/><path d="M288 14c-7 0-12 5-12 11 0 8 12 19 12 19s12-11 12-19c0-6-5-11-12-11z" fill="#E5341D"/><circle cx="288" cy="25" r="4" fill="#fff"/>${(()=>{const P=[[34,112],[96,96],[152,62],[222,46],[288,32]][Math.min(o.stage,4)];return o.stage>0&&o.stage<4?`<circle cx="${P[0]}" cy="${P[1]}" r="13" fill="#E5341D" opacity=".18"/><circle cx="${P[0]}" cy="${P[1]}" r="8" fill="#fff" stroke="#E5341D" stroke-width="4"/>`:""})()}</svg></div>
   <div class="trkb"><span class="lab">${o.stage>=4?"Delivered":"Arriving"} · ${esc(o.slot)}</span><b>${eta}</b><small>To ${esc(o.addr)}${o.lm?" · "+esc(o.lm):""}</small><div class="seg5">${[0,1,2,3,4].map(k=>`<i class="${k<=o.stage?"on":""}"></i>`).join("")}</div></div></div>
   ${o.code&&o.stage<4&&!o.cancelled?`<div class="note good" style="font-size:15px"><b style="font-size:22px;letter-spacing:.12em">Pot code ${esc(o.code)}</b><br>${o.riderStatus==="outside"?`${esc(o.rider||"Your rider")} is outside.`:`${esc(o.rider||"Your rider")} is ${o.stage>=3?"on the way":"collecting your bags"}.`} Give this code to the rider at the door.${o.riderPhone?` <a href="tel:+233${esc(o.riderPhone)}" style="font-weight:800">Call rider</a>`:""}</div>`:""}
+  ${o.stage>=4&&!o.cancelled?`<section class="potfull">${BI("coin","pfc")}<b>Pot's full!</b><span>Ayekoo. Your haul is home.</span></section>`:""}
   <div class="tl">${steps.map((s,i)=>`<div class="ts ${i<o.stage||o.stage===4?"done":i===o.stage?"now":""}"><div class="dot">${i<o.stage||o.stage===4?"✓":i+1}</div><div><b>${esc(s[0])}</b><small>${esc(s[1])}</small></div></div>`).join("")}</div>
   ${o.cancelled?`<div class="note warn">This order was cancelled. ${o.payStatus==="refund_due"?"Your refund is on its way.":"Nothing was charged."}</div>`:o.stage<4?`${/pending|failed|unpaid/.test(o.payStatus||"")&&!/Cash on delivery/.test(o.pay)?`<button class="btn2" data-paynow>Pay now</button>`:""}${o.stage===0?`<button class="btn2 out" data-act="cancel">Cancel order</button>`:""}`:rateCard(o)}
   <button class="btn2 ai" data-ask="${esc("Give me simple steps to cook "+o.meals+" for "+(o.plan?o.plan.servings:4)+" people")}">${icon.assist} How do I cook this?</button>`;
@@ -1110,13 +1117,13 @@ function otp(){
 }
 function account(){
   const u=S.user,rows=[["profile","Profile",u.email||"Add your email"],["addrs","Saved addresses",S.addresses.length+" saved"],["pays","Payment methods",S.pays.length?S.pays.length+" wallet"+(S.pays.length>1?"s":""):"Add mobile money"],["prefs","Food preferences",S.prefs.avoid.length?"Avoiding "+S.prefs.avoid.length:"No restrictions"],["notifset","Notifications",S.prefs.notif.orders?"Order updates on":"Order updates off"],["help","Help and support","FAQs, report a problem"],["invite","Invite friends","Give GH₵20, get GH₵20"]];
-  rows.unshift(["plus","FullPot Plus",isMember()?"Member until "+new Date(u.plus).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):`${gh0(REV.plus_price)} a month · free service fee, cheaper slots`]);
+  rows.unshift(["plus","FULLPOT Plus",isMember()?"Member until "+new Date(u.plus).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):`${gh0(REV.plus_price)} a month · free service fee, cheaper slots`]);
   return `<div class="hdr"><b style="font-size:22px">Account</b><button class="bell" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button></div>
   <div class="prof"><div class="av big">${initials(u.name)}</div><div><b>${esc(u.name)}</b><small>${esc(fmtPhone(u.phone))}</small><small>${S.orders.length} order${S.orders.length===1?"":"s"} · member since ${esc(u.since)}</small></div></div>
   <div class="list">${rows.map(([k,t,s])=>`<button class="row" data-go="${k}"><span><b>${t}</b><small>${esc(s)}</small></span><i class="car r"></i></button>`).join("")}</div>
   ${window.FPInstall?FPInstall.card("settings",{bg:"var(--red)",icon:"img/icon-192.png",btn:"#ffc52e",margin:"14px 0"}):""}
   <button class="btn2 out" data-act="logout">Log out</button>
-  <p class="demo">FullPot · version 1.0</p>`;
+  <p class="demo">FULLPOT · version 1.0</p>`;
 }
 function profile(){const u=S.user;
   return `${back("account","Profile")}<form id="prof" class="auth">
@@ -1138,7 +1145,7 @@ function addrform(){
   <form id="addrf" class="auth">
   ${first?`<p class="obp">Add your first delivery address. You can save more later.</p>`:""}
   <div class="hs">${["Home","Work","Family","Other"].map(l=>`<label class="pill rad"><input type="radio" name="al" value="${l}"${a.label===l?" checked":""}>${l}</label>`).join("")}</div>
-  <div class="locbox${a.lat?" on":""}" id="ad_box"><button type="button" class="cta locbtn" id="ad_loc">📍 ${a.lat?"Update my location":"Use my current location"}</button>
+  <div class="locbox${a.lat?" on":""}" id="ad_box"><button type="button" class="cta locbtn" id="ad_loc">${a.lat?"Update my location":"Use my current location"}</button>
    <p class="locmsg" id="ad_locmsg" role="status">${a.lat?`Pinned: <b>${esc(a.street||"your location")}</b>${a.acc?` · accurate to about ${Math.round(a.acc)} m`:""}`:"We'll pin your exact spot so the rider finds you. Stand where you want delivery, then tap the button."}</p>
    <input type="hidden" id="ad_lat" value="${a.lat??""}"><input type="hidden" id="ad_lng" value="${a.lng??""}"><input type="hidden" id="ad_acc" value="${a.acc??""}"><input type="hidden" id="ad_street" value="${esc(a.street||"")}"></div>
   <label class="f">GhanaPost GPS address <small>(optional)</small><input id="ad_gps" placeholder="GA-123-4567" value="${esc(a.gps)}"></label>
@@ -1186,7 +1193,7 @@ function help(){
   <p class="demo">Support line 030 255 5010 (sample number)</p>`;
 }
 function plus(){const on=isMember(),u=S.user,cap=Number(REV.plus_max_orders)||0;
-  return `${back("account","FullPot Plus")}
+  return `${back("account","FULLPOT Plus")}
   <div class="trk"><small>${on?"You're a member":"Membership"}</small><b>${on?"Plus until "+esc(new Date(u.plus).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})):gh0(REV.plus_price)+" a month"}</b><small>${on&&cap?`${Math.min(cap,u.plusLeft??cap)} of ${cap} Plus orders left in the last 30 days. After that, normal fees apply until the count frees up.`:cap?`Plus savings cover up to ${cap} orders in any 30 days.`:"For families who shop every week."}</small></div>
   <div class="list">${[REV.plus_service_free?["No service fee",`Save ${gh(REV.service)} on every order`]:null,REV.plus_slot_off?["Cheaper delivery slots",`${gh0(REV.plus_slot_off)} off every slot delivery`]:null,["Same shop, same prices","No markups on store items, ever"]].filter(Boolean).map(([t,s])=>`<div class="row"><span><b>${t}</b><small>${esc(s)}</small></span></div>`).join("")}</div>
   ${on?"":`<button class="cta" data-act="joinplus">Join for ${gh0(REV.plus_price)} a month</button><p class="demo">Paid by MoMo or card. One month at a time, no auto-renew.</p>`}`;
@@ -1354,7 +1361,7 @@ let rt;scr.addEventListener("input",e=>{const t=e.target;
   if(t.id==="search"){const q=t.value.toLowerCase().trim();for(const m of scr.querySelectorAll(".pc"))m.hidden=!!q&&!m.dataset.k.includes(q)}});
 const tick=()=>{const d=new Date();$("clock").textContent=d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")};tick();setInterval(tick,30000);
 const start=d=>{if(d&&d.meals)Object.assign(S,d);render()};
-$("view").innerHTML='<div style="padding:60px 20px;text-align:center;color:#888">Loading FullPot…</div>';FP.boot({P,MEALS,STORES,SPOS,STAPLES,PANTRY,INFO,MCOL,SCOL,S,render,go,note,toast,summary,setChanged:()=>{changed=true}}).then(start,()=>start({}));
+$("view").innerHTML='<div style="padding:60px 20px;text-align:center;color:#888">Loading FULLPOT…</div>';FP.boot({P,MEALS,STORES,SPOS,STAPLES,PANTRY,INFO,MCOL,SCOL,S,render,go,note,toast,summary,setChanged:()=>{changed=true}}).then(start,()=>start({}));
 }
 </script>
 <script>

@@ -27,13 +27,15 @@ const ICONS={
 const TINT={Store:"g",Doc:"g",Receipt:"n",Cold:"g",Time:"y",Alerts:"y",Rating:"y",MoMo:"y",Delivery:"n",Bag:"y",Camera:"n",Chat:"n"};
 // icon(name,size): bare line icon under 30px; a tinted rounded tile at 30px and up
 function icon(name,size=22){
+  const BMAP={Bag:"bag",Call:"call",Delivery:"delivery",Done:"done",Location:"location",MoMo:"momo",Receipt:"receipt",Store:"store",Time:"time",Budget:"budget",Alerts:"alerts",Account:"account",Chat:"askai",Rating:"rating",Home:"home",Close:"close",Wallet:"wallet",Gift:"gift",Deals:"deals"};
+  if(window.FPI&&BMAP[name])return FPI.svg(BMAP[name],size>=30?"dp":"").replace("<svg ",`<svg width="${size}" height="${size}" style="flex:none;display:block" `);
   const svg=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none;display:block">${ICONS[name]}</svg>`;
   if(size<30)return svg(size);
   return `<span class="ic ${TINT[name]||""}" style="width:${size+4}px;height:${size+4}px">${svg(Math.round(size*.55))}</span>`;
 }
 
 
-/* FullPot Riders: live app. Talks to /api/fullpot/rider/*. */
+/* FULLPOT Riders: live app. Talks to /api/fullpot/rider/*. */
 (function(){
 "use strict";
 const API="/api/fullpot/";
@@ -136,7 +138,7 @@ const field=(lab,html)=>`<div class="small muted" style="font-weight:600;margin-
 const inp=(id,val,ph,type="text",extra="")=>`<input id="${id}" type="${type}" value="${esc(val)}" placeholder="${esc(ph)}" ${extra} style="width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;font:600 16px var(--f);background:#fff">`;
 
 /* ---------- Install as an app (shared helper in js/install.js) ---------- */
-const FPI=window.FPInstall||{card:()=>""};FPI.app="FullPot Riders";FPI.onchange=()=>render();
+const FPI=window.FPInstall||{card:()=>""};FPI.app="FULLPOT Riders";FPI.onchange=()=>render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/fullpot/rider-sw.js",{scope:"/fullpot/rider"}).catch(()=>{});
 const installCard=where=>FPI.card(where==="me"?"settings":"top",{icon:"img/rider-icon-192.png",bg:"var(--grn)",margin:where==="login"?"20px 0 0":"14px 0 0"});
 function sLogin(){
@@ -263,7 +265,7 @@ function sArea(){
   const cur=R.rider.area||"near",rad=R.rider.radius||8;
   return `<div class="sheet-bg" data-act="closesheet"><div class="sheet"><div class="grab"></div><h2>Where do you want orders?</h2>
    <p class="small muted" style="font-weight:600;margin-top:4px">You'll see orders with a store or the customer in this area.</p>
-   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:14px">${[["near","📍 Near me"],["all","All of Accra"],...ZONES.map(z=>[z,z])].map(([k,l])=>`<button class="pill ${cur===k?"ink":""}" data-act="setarea" data-a="${esc(k)}">${esc(l)}</button>`).join("")}</div>
+   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:14px">${[["near","Near me"],["all","All of Accra"],...ZONES.map(z=>[z,z])].map(([k,l])=>`<button class="pill ${cur===k?"ink":""}" data-act="setarea" data-a="${esc(k)}">${esc(l)}</button>`).join("")}</div>
    ${cur!=="all"?`<div class="eb" style="margin-top:16px">Distance</div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${[3,5,8,12,20].map(k=>`<button class="pill ${rad===k?"ink":""}" data-act="setrad" data-r="${k}">${k} km</button>`).join("")}</div>`:""}
    <button class="btn" style="margin-top:18px" data-act="closearea">Done</button></div></div>`;
 }
@@ -289,10 +291,10 @@ function sToCust(){
    <div class="card row" style="margin-top:14px">${icon("Bag",34)}<div style="flex:1"><b>${j.bags} sealed bag${j.bags>1?"s":""}</b><div class="small muted" style="font-weight:700">${j.stores.length} store${j.stores.length>1?"s":""} · ${j.items.length} items${j.cold?" · cold box":""}</div></div></div>
    <a class="btn ghost sm" style="margin-top:14px" href="${navUrl(j.lat,j.lng,j.addr)}" target="_blank" rel="noopener">${icon("Location",22)} Directions${j.lat?"":" (address search)"}</a>
    ${callRow(j)}
-   <div class="row" style="gap:12px;margin-top:10px"><a class="btn ghost sm" style="flex:1" href="tel:+233${esc(j.cust.phone)}">${icon("Call",22)} Phone call</a><a class="btn ghost sm" style="flex:1" href="sms:+233${esc(j.cust.phone)}?body=${encodeURIComponent("Hi, it's your FullPot rider with order "+j.id+".")}">${icon("Chat",22)} Text</a></div>
+   <div class="row" style="gap:12px;margin-top:10px"><a class="btn ghost sm" style="flex:1" href="tel:+233${esc(j.cust.phone)}">${icon("Call",22)} Phone call</a><a class="btn ghost sm" style="flex:1" href="sms:+233${esc(j.cust.phone)}?body=${encodeURIComponent("Hi, it's your FULLPOT rider with order "+j.id+".")}">${icon("Chat",22)} Text</a></div>
    <button class="btn" style="margin-top:16px" data-act="outside" ${R.busy?"disabled":""}>I'm outside</button></div>`;
 }
-// Free in-app call: rings the customer inside their FullPot app over data. The phone number stays hidden.
+// Free in-app call: rings the customer inside their FULLPOT app over data. The phone number stays hidden.
 function callRow(j){
   return `<button class="btn sm" style="margin-top:12px;background:${GREEN};color:#fff" data-act="appcall">${icon("Call",22)} Call ${esc(j.cust.name.split(" ")[0])} in the app · free</button>`;
 }
@@ -301,7 +303,7 @@ function sHandover(){
   return `<div class="scroll" style="padding-top:10px">${tripHead()}
    <div class="eb">Handover · ${esc(j.id)}</div>
    <h1 style="font-size:28px;margin-top:6px">Ask ${esc(j.cust.name.split(" ")[0])} for their pot code</h1>
-   <p class="small" style="font-weight:700;margin-top:8px">It's the 4-digit code in their FullPot app and texts. Hand over the bags only when it matches.${j.cash?` Collect <b>${money(j.cash)}</b> cash first.`:""}</p>
+   <p class="small" style="font-weight:700;margin-top:8px">It's the 4-digit code in their FULLPOT app and texts. Hand over the bags only when it matches.${j.cash?` Collect <b>${money(j.cash)}</b> cash first.`:""}</p>
    <div class="code" style="margin-top:18px">${[0,1,2,3].map(i=>`<span class="${i===c.length?"cur":""}">${c[i]||""}</span>`).join("")}</div>
    <div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>k===""?"<span></span>":`<button data-act="key" data-k="${k}">${k}</button>`).join("")}</div>
    <label class="card row" style="width:100%;margin-top:16px;cursor:pointer">${icon("Camera",34)}<div style="flex:1"><b>${R.photo?"Doorstep photo added":"No answer? Add a doorstep photo"}</b><div class="small muted" style="font-weight:700">Only if no one answers. Leave the bags with a neighbour or security.</div></div>${R.photo?icon("Done",28):""}<input type="file" accept="image/*" capture="environment" id="photo" style="display:none"></label>
@@ -331,7 +333,7 @@ function sEarn(){
    <div class="row" style="margin-top:14px;gap:12px;align-items:stretch"><div class="stat"><div class="eb">Trips</div><b>${st.weekTrips||0}</b></div><div class="stat"><div class="eb">Tips</div><b>${money(st.tips||0,false)}</b></div><div class="stat"><div class="eb">Bonuses</div><b>${money(st.bonusWeek||0,false)}</b></div><div class="stat"><div class="eb">All time</div><b>${st.trips||0}</b></div></div>
    <div class="card" style="margin-top:16px;background:var(--grn);color:#fff;border:0">
     <div class="row">${icon("MoMo",42)}<div style="flex:1"><div class="eb" style="color:rgba(255,255,255,.75)">${pend?"Payout being processed":"Ready to cash out"}</div><div class="t" style="font-size:28px;margin-top:3px">${money(pend?pend.amount:st.balance||0)}</div></div></div>
-    <div class="small" style="font-weight:700;margin-top:6px;opacity:.9">MoMo · ${esc(R.rider.momo||R.rider.phone)}. FullPot sends payouts to your MoMo after checking them.</div>
+    <div class="small" style="font-weight:700;margin-top:6px;opacity:.9">MoMo · ${esc(R.rider.momo||R.rider.phone)}. FULLPOT sends payouts to your MoMo after checking them.</div>
     ${pend?"":`<button class="btn light sm" style="margin-top:12px" data-act="cashout" ${R.busy?"disabled":""}>Cash out ${money(st.balance||0)}</button>`}</div>
    <h2 style="margin:22px 0 8px">Recent trips</h2>
    ${st.recent&&st.recent.length?`<div class="card list" style="padding:2px 14px">${st.recent.map(t=>`<div class="li">${icon("Receipt",30)}<div style="flex:1"><b>${esc((t.stores||[]).join(" + ")||t.id)}</b><div class="small muted" style="font-weight:700">${esc(t.id)} · ${new Date(t.at).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"})}</div></div><b>${mtxt(t.pay)}</b></div>`).join("")}</div>`:`<p class="small muted">Your delivered trips show here.</p>`}
@@ -347,12 +349,12 @@ function sMe(){
   const r=R.rider,st=R.stats||{},docs=r.docs||{},ini=r.name.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase();
   const D=[["ghana_card","Ghana Card"],["licence","Rider licence (A)"],["insurance","Bike insurance"],["roadworthy","Roadworthy"]];
   return `<div class="scroll"><div class="card row" style="margin-top:4px;box-shadow:var(--sh-2)">
-    <label style="position:relative;cursor:pointer">${r.photo?`<img src="${r.photo}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;display:block">`:`<div style="width:64px;height:64px;border-radius:50%;background:var(--yell);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px">${esc(ini)}</div>`}<span style="position:absolute;right:-4px;bottom:-4px;background:var(--red);color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px">📷</span><input type="file" accept="image/*" data-up="photo" style="display:none"></label>
+    <label style="position:relative;cursor:pointer">${r.photo?`<img src="${r.photo}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;display:block">`:`<div style="width:64px;height:64px;border-radius:50%;background:var(--yell);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px">${esc(ini)}</div>`}<span style="position:absolute;right:-4px;bottom:-4px;background:var(--red);color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px">${icon("Camera",14)}</span><input type="file" accept="image/*" data-up="photo" style="display:none"></label>
     <div style="flex:1"><h2>${esc(r.name)}</h2><div class="small muted" style="margin-top:3px">+233 ${esc(r.phone)} · ${esc(r.zone||"Accra")}</div></div></div>
    <div class="row" style="margin-top:16px;gap:12px;align-items:stretch"><div class="stat"><div class="eb">Rating</div><b>${st.rating||"New"}</b></div><div class="stat"><div class="eb">Trips</div><b>${st.trips||0}</b></div><div class="stat"><div class="eb">Balance</div><b>${money(st.balance||0,false)}</b></div></div>
    <div class="card" style="margin-top:16px"><div class="row">${icon("Delivery",38)}<div style="flex:1"><b>${esc(r.bike||"Motorbike")}</b><div class="small muted" style="font-weight:700">${esc(r.plate||"Plate not set")}</div></div><span class="pill green">Active</span></div></div>
    <h2 style="margin:22px 0 8px">Documents</h2>
-   <p class="small muted" style="font-weight:600;margin-bottom:8px">Take a clear photo of each document. FullPot checks them and marks them verified.</p>
+   <p class="small muted" style="font-weight:600;margin-bottom:8px">Take a clear photo of each document. FULLPOT checks them and marks them verified.</p>
    <div class="card list" style="padding:2px 14px">${D.map(([k,l])=>{const v=docs[k]||"No photo yet",has=(r.docPhotos||[]).includes(k);return `<div class="li">${icon("Doc",30)}<div style="flex:1"><b>${l}</b><div class="small muted" style="font-weight:700">${esc(v)}</div></div>${/verified/i.test(v)?icon("Done",24):""}<label class="pill ${has?"":"red"}" style="cursor:pointer">${has?"Replace":"Upload"}<input type="file" accept="image/*" data-up="doc" data-doc="${k}" style="display:none"></label></div>`}).join("")}</div>
    ${installCard("me")}
    <div class="row" style="gap:12px;margin-top:18px"><a class="btn sm" style="flex:1" href="tel:112">${icon("Shield",22)} Emergency 112</a></div>
@@ -437,11 +439,11 @@ const A={
   async outside(){await job("outside");set({screen:"handover"});toast("Customer told you're outside.")},
   key(b){const k=b.dataset.k;if(k==="⌫")R.hcode=R.hcode.slice(0,-1);else if(R.hcode.length<4)R.hcode+=k;render()},
   needcode(){toast("Enter the 4-digit code from the customer")},
-  async finish(){if(R.hcode.length!==4&&!confirm("Leave the bags without the code? Your doorstep photo will be sent to the customer and FullPot."))return;
+  async finish(){if(R.hcode.length!==4&&!confirm("Leave the bags without the code? Your doorstep photo will be sent to the customer and FULLPOT."))return;
     const cust=R.job.cust;try{const d=await job("deliver",R.hcode.length===4?{code:R.hcode}:{photo:R.photo});R.done={...d.done,cust};R.stats=d.stats;R.job=null;R.hcode="";R.photo=null;set({screen:"done"})}catch(e){if(R.hcode.length===4){R.hcode="";render()}}},
   next(){set({screen:"home",tab:"jobs",done:null});fetchOffers()},
   async break(){try{await call("rider/online",{online:false})}catch(e){}R.online=false;stopOnline();set({screen:"home",tab:"jobs",done:null,offers:[]})},
-  async cashout(){if(!confirm(`Cash out ${mtxt(R.stats.balance)} to MoMo ${R.rider.momo||R.rider.phone}?`))return;R.busy=true;render();try{const d=await call("rider/cashout",{});R.stats=d.stats;R.busy=false;render();toast("Payout requested. FullPot sends it to your MoMo.")}catch(e){R.busy=false;render();toast(e.message)}},
+  async cashout(){if(!confirm(`Cash out ${mtxt(R.stats.balance)} to MoMo ${R.rider.momo||R.rider.phone}?`))return;R.busy=true;render();try{const d=await call("rider/cashout",{});R.stats=d.stats;R.busy=false;render();toast("Payout requested. FULLPOT sends it to your MoMo.")}catch(e){R.busy=false;render();toast(e.message)}},
   async logout(){try{await call("rider/logout",{})}catch(e){}stopOnline();set({screen:"login",rider:null,job:null,online:false,offers:[]})},
 };
 document.addEventListener("click",e=>{

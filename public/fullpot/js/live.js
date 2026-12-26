@@ -1,4 +1,4 @@
-/* FullPot live layer: connects the app to /api/fullpot (catalogue, sign-in, profile, orders, payments, AI, activity). */
+/* FULLPOT live layer: connects the app to /api/fullpot (catalogue, sign-in, profile, orders, payments, AI, activity). */
 (function () {
   "use strict";
   const API = "/api/fullpot/";
@@ -65,7 +65,7 @@
     px: {}, ctx: null, ev, call, applyState,
     payText(o) {
       if (/Cash on delivery/.test(o.pay)) return `Pay ${o.tot.toFixed ? "GH₵" + o.tot.toFixed(2) : o.tot} at the door`;
-      return ({ paid: "Paid with " + o.pay, pending: "Waiting for payment on " + o.pay, failed: "Payment didn't go through. Tap Pay now", awaiting_setup: "FullPot will call you to arrange payment", refund_due: "Refund on its way", unpaid: "Waiting for payment" })[o.payStatus] || o.pay;
+      return ({ paid: "Paid with " + o.pay, pending: "Waiting for payment on " + o.pay, failed: "Payment didn't go through. Tap Pay now", awaiting_setup: "FULLPOT will call you to arrange payment", refund_due: "Refund on its way", unpaid: "Waiting for payment" })[o.payStatus] || o.pay;
     },
     async boot(ctx) {
       const restoreCustom = d => {
@@ -77,7 +77,7 @@
         });
       };
       FP.ctx = ctx;
-      if (window.FPInstall) { FPInstall.app = "FullPot"; FPInstall.onchange = () => ctx.render(); }
+      if (window.FPInstall) { FPInstall.app = "FULLPOT"; FPInstall.onchange = () => ctx.render(); }
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("/fullpot/sw.js", { scope: "/fullpot" }).catch(() => {});
       const { P, MEALS, STORES, SPOS, STAPLES, PANTRY, INFO, MCOL, SCOL } = ctx;
       let d = {};
@@ -133,7 +133,7 @@
         const r = await call("plus/verify", { ref: pref });
         if (r.user) { d.user = r.user; d.known = r.user; }
         d.tab = "plus";
-        setTimeout(() => ctx.note(r.paid ? "Welcome to FullPot Plus" : "Payment not confirmed yet", r.paid ? "Your service fee is now free and slot deliveries are cheaper." : "If you approved it on your phone, it will update in a moment."), 300);
+        setTimeout(() => ctx.note(r.paid ? "Welcome to FULLPOT Plus" : "Payment not confirmed yet", r.paid ? "Your service fee is now free and slot deliveries are cheaper." : "If you approved it on your phone, it will update in a moment."), 300);
         history.replaceState(null, "", location.pathname);
       }
       const oq = new URLSearchParams(location.search).get("order");
@@ -288,21 +288,21 @@
       localStorage.setItem("fp_push", "off"); FP.ctx.toast("Phone notifications turned off"); FP.ctx.render();
     },
     box(st, compact) {
-      const t = { off: ["🔔 Get order updates on your phone", "Know when your shopper starts, when the rider is close, and hear about deals.", `<button class="cta" data-push="on" style="margin:8px 0 0;padding:10px 16px;font-size:14px">Turn on notifications</button>`],
-        "ios-install": ["🔔 Get FullPot alerts on your iPhone", "Tap the Share button <b>⬆︎</b> at the bottom of Safari, choose <b>Add to Home Screen</b>, then open FullPot from your home screen and turn on notifications.", ""],
-        denied: ["🔕 Notifications are blocked", /Android/.test(navigator.userAgent) ? "Tap the lock icon next to zelvoo.app, then Permissions → Notifications → Allow." : "Allow notifications for FullPot in your phone's Settings → Notifications.", ""],
-        on: ["🔔 Phone notifications are on", "You'll get order updates on this phone.", `<button class="ghost2" data-push="off">Turn off</button>`] }[st];
+      const t = { off: ["Get order updates on your phone", "Know when your shopper starts, when the rider is close, and hear about deals.", `<button class="cta" data-push="on" style="margin:8px 0 0;padding:10px 16px;font-size:14px">Turn on notifications</button>`],
+        "ios-install": ["Get FULLPOT alerts on your iPhone", "Tap the Share button <b>⬆︎</b> at the bottom of Safari, choose <b>Add to Home Screen</b>, then open FULLPOT from your home screen and turn on notifications.", ""],
+        denied: ["Notifications are blocked", /Android/.test(navigator.userAgent) ? "Tap the lock icon next to zelvoo.app, then Permissions → Notifications → Allow." : "Allow notifications for FULLPOT in your phone's Settings → Notifications.", ""],
+        on: ["Phone notifications are on", "You'll get order updates on this phone.", `<button class="ghost2" data-push="off">Turn off</button>`] }[st];
       if (!t) return "";
-      return `<div class="pushbox" style="background:#fff6ef;border:1px solid #f3c9b8;border-radius:16px;padding:12px 14px;margin:${compact ? "10px 0" : "4px 0 14px"};position:relative">
-        ${st === "off" || st === "ios-install" ? `<button data-push="hide" aria-label="Not now" style="position:absolute;right:8px;top:6px;border:0;background:none;font-size:18px;color:#9a8b7e">×</button>` : ""}
-        <b style="display:block;margin-right:22px">${t[0]}</b><small style="display:block;margin-top:4px;color:#5b4f46;line-height:1.4">${t[1]}</small>${t[2]}</div>`;
+      return `<div class="pushbox" style="margin:${compact ? "10px 0" : "4px 0 14px"}">
+        ${st === "off" || st === "ios-install" ? `<button data-push="hide" aria-label="Not now" class="pbx">×</button>` : ""}
+        <b>${t[0]}</b><small>${t[1]}</small>${t[2]}</div>`;
     },
     decorate(tab) {
       const v = document.getElementById("view"); if (!v) return;
       const st = FP.push.state();
       if (tab === "home" && ["off", "ios-install"].includes(st) && !localStorage.getItem("fp_push_hide")) {
-        const host = v.querySelector(".hdr") || v.firstElementChild;
-        const el = document.createElement("div"); el.innerHTML = FP.push.box(st); host ? host.after(el.firstElementChild) : v.prepend(el.firstElementChild);
+        const sheet = v.querySelector(".ksheet"), host = v.querySelector(".hdr") || v.firstElementChild;
+        const el = document.createElement("div"); el.innerHTML = FP.push.box(st); sheet ? sheet.prepend(el.firstElementChild) : host ? host.after(el.firstElementChild) : v.prepend(el.firstElementChild);
       }
       if (tab === "notifset") { const el = document.createElement("div"); el.innerHTML = FP.push.box(st, true); const list = v.querySelector(".list"); if (list) list.before(el.firstElementChild); }
       if (tab === "track" && st === "off" && !localStorage.getItem("fp_push_hide_t")) { const el = document.createElement("div"); el.innerHTML = FP.push.box(st, true); v.appendChild(el.firstElementChild); }
@@ -357,12 +357,12 @@
       if (done) return; done = true; navigator.geolocation.clearWatch(wid); clearTimeout(t1); btn.disabled = false;
       if (!best) return;
       const { latitude: lat, longitude: lng, accuracy: acc } = best.coords;
-      if (!(lat > 4 && lat < 12 && lng > -4 && lng < 2)) return say("That location is outside Ghana. FullPot delivers in Ghana only, so type your GhanaPost GPS address instead.", true);
+      if (!(lat > 4 && lat < 12 && lng > -4 && lng < 2)) return say("That location is outside Ghana. FULLPOT delivers in Ghana only, so type your GhanaPost GPS address instead.", true);
       document.getElementById("ad_lat").value = lat.toFixed(6); document.getElementById("ad_lng").value = lng.toFixed(6); document.getElementById("ad_acc").value = Math.round(acc);
       // nearest delivery area
       const sel = document.getElementById("ad_area");
       if (sel && typeof AREAS !== "undefined") { let bi = 0, bd = 1e9; AREAS.forEach((a, i) => { const d = Math.hypot(a[1] - lat, a[2] - lng); if (d < bd) { bd = d; bi = i; } }); sel.value = String(bi); }
-      box.classList.add("on"); btn.textContent = "📍 Update my location";
+      box.classList.add("on"); btn.textContent = "Update my location";
       const weak = acc > 100 ? " Accuracy is low: step outside or near a window and tap Update to improve it." : "";
       say(`Pinned your location · accurate to about ${Math.round(acc)} m.${weak}`, false);
       const r = await call("geo?lat=" + lat.toFixed(6) + "&lng=" + lng.toFixed(6));
@@ -383,7 +383,7 @@
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
     setTimeout(() => { if (best && !done) finish(); }, 8000);
   };
-  /* Images for products or meals added by admin fall back to the FullPot coin. */
+  /* Images for products or meals added by admin fall back to the FULLPOT coin. */
   addEventListener("error", e => { const t = e.target; if (t && t.tagName === "IMG" && !t.dataset.fb) { t.dataset.fb = 1; t.src = "img/fp-coin.svg"; t.style.objectFit = "contain"; t.style.padding = "12%"; } }, true);
 
   /* Log taps on buttons, with what they do. */

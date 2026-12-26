@@ -1,0 +1,216 @@
+/* FULLPOT Brand Book 2.0: shared layer for the customer app (body.fp-app) and the rider app (body.fp-rider).
+   Flat colour, 3 px ink outlines, hard drops that are never blurred, Titan One headlines, Nunito for everything else. */
+@font-face{font-family:"Titan One";src:url(../fonts/titan.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Nunito;src:url(../fonts/nu.woff2) format("woff2");font-weight:200 1000;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Nunito;src:url(../fonts/nux.woff2) format("woff2");font-weight:200 1000;font-style:normal;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113}
+:root{
+  --red:#E5341D;--red2:#B3200E;--redl:#FCEBE8;--red20:#FAD6D2;
+  --yel:#FFC52E;--yell:#FFF3D5;--gold10:#FFF9EA;
+  --grn:#0F4D33;--ok:#0F4D33;--grnl:#E7EDEB;--grn20:#CFDBD6;
+  --ink:#121212;--ink2:#2A2622;--mut:#5C544C;--cream:#FFF4E0;--blush:#FFD9CC;--alarm:#B3200E;
+  --bg:#FFF4E0;--card:#fff;--line:#E9DCC6;--line2:#F5EBDB;
+  --bd:3px solid #121212;--bd2:2px solid #121212;
+  --d1:3px 3px 0 #121212;--d2:5px 5px 0 #121212;--d3:8px 8px 0 #121212;--d4:10px 10px 0 #121212;
+  --sh-1:var(--d1);--sh-2:var(--d2);--sh-red:var(--d2);
+  --r-sm:8px;--r-md:14px;--r-lg:20px;--r-xl:28px;
+  --snap:cubic-bezier(.34,1.56,.64,1);
+  --f:Nunito,CediFix,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fh:"Titan One",CediFix,Nunito,system-ui,sans-serif;
+}
+.bi{display:block;flex:none}
+.bi.dp{filter:drop-shadow(2px 2px 0 #121212)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ================= customer app ================= */
+.fp-app{font:500 16px/1.45 var(--f)}
+.fp-app *{font-family:inherit}
+.fp-app .scr{background:var(--bg)}
+/* headlines: Titan One, sentence case, never letter-spaced, never faux-bold */
+.fp-app h1,.fp-app h2,.fp-app .khi,.fp-app .ks,.fp-app .hdr b,.fp-app .otot>b,.fp-app .kv b,.fp-app .trkm b,.fp-app .mtitle h1,.fp-app .mprice b,
+.fp-app .pitch h1,.fp-app .banner h2,.fp-app .bamt b,.fp-app .ring b,.fp-app .kbt b,.fp-app .potfull b,.fp-app .empty p,.fp-app .onb h2,.fp-app .aih b,.fp-app .prof b{
+  font-family:var(--fh)!important;font-weight:400!important;letter-spacing:0!important;text-transform:none!important;font-synthesis:none}
+.fp-app h3,.fp-app .oh{font-weight:900;font-size:18px}
+.fp-app .hdr b{font-size:24px!important}
+/* labels: Nunito Black, upper case, +16% tracking */
+.fp-app .klab,.fp-app .trkm .lab,.fp-app .gh2,.fp-app .kbt small,.fp-app .otot small{font-weight:900;text-transform:uppercase;letter-spacing:.16em;font-size:13px}
+
+/* round icon buttons */
+.fp-app .back,.fp-app .bell,.fp-app .kib{background:#fff;color:var(--ink);border:var(--bd)!important;box-shadow:var(--d1)!important;border-radius:50%!important;width:46px;height:46px;transition:transform .12s var(--snap),box-shadow .12s}
+.fp-app .back:active,.fp-app .bell:active,.fp-app .kib:active{transform:translate(3px,3px);box-shadow:0 0 0 #121212!important}
+.fp-app .kib svg,.fp-app .bell svg{width:24px;height:24px}
+
+/* pill buttons press into their shadow */
+.fp-app .cta,.fp-app .fab,.fp-app .btn2,.fp-app .otot .fitb,.fp-app .kgo,.fp-app .gps{border:var(--bd)!important;box-shadow:var(--d2)!important;border-radius:999px!important;font-weight:900;transition:transform .12s var(--snap),box-shadow .12s}
+.fp-app .cta:active,.fp-app .fab:active,.fp-app .btn2:active,.fp-app .otot .fitb:active,.fp-app .kgo:active,.fp-app .gps:active{transform:translate(5px,5px);box-shadow:0 0 0 #121212!important}
+.fp-app .cta,.fp-app .fab,.fp-app .otot .fitb{background:var(--red);color:#fff}
+.fp-app .fab{left:16px;right:16px;min-height:64px}
+.fp-app .fab small{opacity:.95;font-weight:700}
+.fp-app .fab:disabled{background:#E9B3A9;color:var(--ink);box-shadow:var(--d1)!important}
+.fp-app .btn2{background:#fff;color:var(--ink);min-height:52px}
+.fp-app .btn2.out{color:var(--red)}
+.fp-app .btn2.ai{background:var(--grn);color:#fff}
+.fp-app .btn2 .bi,.fp-app .btn2 svg{width:24px;height:24px;display:inline-block;vertical-align:-6px}
+.fp-app .cta.gold{background:var(--yel);color:var(--ink)}
+.fp-app .ghost2{background:#fff;border:var(--bd2)!important;box-shadow:var(--d1)!important;font-weight:900;border-radius:999px}
+.fp-app .gps{background:#fff;text-align:left;border-radius:var(--r-lg)!important}
+
+/* cards: 3 px ink border, hard drop */
+.fp-app .sum,.fp-app .tl,.fp-app .ord,.fp-app .list,.fp-app .prof,.fp-app .ring,.fp-app .grp,.fp-app .stat2 div,.fp-app .ings,.fp-app .obart,.fp-app .otot,.fp-app .fold,.fp-app .orec,.fp-app .kc,.fp-app .trk.trkm,.fp-app .aicard,.fp-app .msg.a{
+  border:var(--bd)!important;box-shadow:var(--d2)!important;border-radius:var(--r-lg)!important;background:#fff}
+.fp-app .opt,.fp-app .when button,.fp-app .ktiles button,.fp-app .it2,.fp-app .bm{border-radius:var(--r-md)}
+.fp-app .opt,.fp-app .when button,.fp-app .ktiles button{border:var(--bd2)!important;box-shadow:var(--d1)!important;background:#fff}
+.fp-app .opt:has(input:checked),.fp-app .when button[aria-pressed=true]{background:var(--yell)!important;border-color:var(--ink)!important;box-shadow:var(--d1)!important}
+.fp-app .when button[aria-pressed=true] i{border-color:var(--red)}
+.fp-app .opt input,.fp-app .chk input{accent-color:var(--red)}
+.fp-app .f input,.fp-app textarea,.fp-app .ph,.fp-app .sel,.fp-app .otp,.fp-app select{border:var(--bd2)!important;box-shadow:none!important;border-radius:var(--r-md)!important;background:#fff}
+.fp-app .f input:focus,.fp-app textarea:focus,.fp-app select:focus{outline:3px solid var(--yel);outline-offset:1px}
+.fp-app .gh,.fp-app .it,.fp-app .it2,.fp-app .brl,.fp-app .ingr{border-color:var(--line)!important}
+
+/* chips: upper case, flat, inked */
+.fp-app .pill{border:var(--bd2)!important;box-shadow:none;font-weight:800;background:#fff;min-height:44px}
+.fp-app .pill[aria-pressed=true]{background:var(--ink);color:#fff}
+.fp-app .tag{background:var(--grn);color:#fff;border:var(--bd2);text-transform:uppercase;letter-spacing:.12em;font-weight:900;font-size:12px}
+.fp-app .tag.x{background:var(--red);color:#fff}
+.fp-app .kbg{border:var(--bd2);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.1em;padding:3px 8px;box-shadow:2px 2px 0 #121212}
+.fp-app .kbg.y{background:var(--yel);color:var(--ink)}.fp-app .kbg.g{background:var(--grn);color:#fff}.fp-app .kbg.n{background:#fff;color:var(--ink)}.fp-app .kbg.s{background:var(--ink);color:#fff;box-shadow:none}
+.fp-app .badge{background:var(--red);color:#fff;border:2px solid #121212!important;font-weight:900}
+.fp-app .note{border:var(--bd2)!important;border-radius:var(--r-md);font-weight:700;color:var(--ink)!important}
+.fp-app .note.warn{background:var(--yell)}.fp-app .note.good{background:var(--grnl)}
+.fp-app .def{background:var(--grn);color:#fff;text-transform:uppercase;letter-spacing:.12em;font-weight:900}
+.fp-app .seg{background:var(--line2);border:var(--bd2)!important;border-radius:999px}
+.fp-app .seg button{border-radius:999px;font-weight:800}
+.fp-app .seg button[aria-pressed=true]{background:var(--ink)!important;color:#fff!important;box-shadow:none!important}
+.fp-app .qs,.fp-app .stp.dk{background:#fff!important;border:var(--bd2)!important;border-radius:999px!important}
+.fp-app .qs button,.fp-app .stp.dk button{color:var(--ink)!important;font-weight:900}
+.fp-app .num{background:var(--red)!important;color:#fff!important;border:var(--bd2);font-family:var(--fh)!important;font-weight:400!important}
+
+/* floating nav: pill bar, 5 items, active item on a gold circle */
+.fp-app .tabs{left:12px;right:12px;bottom:12px;height:72px;background:#fff;border:var(--bd)!important;box-shadow:var(--d2)!important;border-radius:999px;padding:0 6px}
+.fp-app .tabs button,.fp-app .tabs .tl2{color:var(--ink)!important;font-weight:800;font-size:11.5px}
+.fp-app .tabs button[aria-current=page]:not(.cart){background:none!important;color:var(--ink)!important;margin:0}
+.fp-app .tabs button[aria-current=page]:not(.cart) .tl2{color:var(--ink)!important;font-weight:900}
+.fp-app .tabs button svg{width:26px;height:26px;padding:0;margin:0;border:0;background:none;box-shadow:none;border-radius:50%;transition:transform .2s var(--snap),background .12s}
+.fp-app .tabs button[aria-current=page]:not(.cart) svg{background:var(--yel);padding:5px;width:38px;height:38px;border:var(--bd2);margin:-6px 0 -3px}
+.fp-app .tabs .cart svg{width:60px;height:60px;padding:13px;background:var(--red);border:var(--bd)!important;box-shadow:var(--d1)!important;margin-top:-30px;border-radius:50%}
+.fp-app .tabs .cart[aria-current=page] svg{background:var(--yel)}
+.fp-app .tabs .cart .tl2{color:var(--ink)!important}
+.fp-app .tabs .cart .badge{top:-26px;left:calc(50% + 14px);background:var(--grn);border:2px solid #121212!important}
+
+/* toasts: top, ink, icon */
+.fp-app .toast{background:var(--ink);color:#fff;border:var(--bd)!important;box-shadow:var(--d1)!important;border-radius:var(--r-md);font-weight:800;font-size:15px;top:52px;transition:opacity .2s,translate .32s var(--snap)}
+.fp-app .toast::before{content:"";display:inline-block;width:18px;height:18px;margin:0 8px -3px 0;border-radius:50%;background:var(--yel);border:2px solid #fff}
+
+/* home */
+.fp-app .khero{background:var(--red)!important;border-bottom:var(--bd);padding-bottom:46px;color:#fff;position:relative;overflow:hidden}
+.fp-app .khero::after{content:"";position:absolute;right:10px;top:96px;width:96px;height:96px;background:url(../img/fp-coin.svg) center/contain no-repeat;transform:rotate(10deg);z-index:0}
+.fp-app .khero>*{position:relative;z-index:1}
+.fp-app .klogo{height:42px}
+.fp-app .kloc{background:#fff;color:var(--ink);border:var(--bd2);box-shadow:var(--d1);font-weight:900}
+.fp-app .kloc .pin{width:20px;height:20px}.fp-app .kloc .car{border-color:var(--ink)}
+.fp-app .klab{margin:16px 0 0;color:var(--yel)}
+.fp-app .khi{font-size:28px!important;line-height:1.1!important;margin:4px 0 0;color:#fff;max-width:240px;text-shadow:2px 2px 0 #121212}
+.fp-app .ksheet{background:var(--bg);border-top:var(--bd);border-radius:var(--r-xl) var(--r-xl) 0 0;margin-top:-28px}
+.fp-app .kban{border-radius:var(--r-lg);border:var(--bd);box-shadow:var(--d2);margin-right:5px}
+.fp-app .kbn{border-radius:0!important}
+.fp-app .kbn img{filter:drop-shadow(4px 4px 0 rgba(18,18,18,.9))}
+.fp-app .kbt b{font-size:22px!important;line-height:1.1!important}
+.fp-app .kbt i{border:var(--bd2);box-shadow:2px 2px 0 #121212;font-weight:900}
+.fp-app .kdots span{background:#E2CFB0;border:0}.fp-app .kdots span.on{background:var(--red)}
+.fp-app .ktiles{padding:2px 18px 8px}
+.fp-app .kti{width:44px;height:44px;border-radius:var(--r-md);background:var(--cream);border:var(--bd2)}
+.fp-app .kti .bi{width:30px;height:30px}
+.fp-app .ktiles b{font-weight:900;font-size:15px}
+.fp-app .ks{font-size:22px!important;margin:26px 0 12px}
+.fp-app .ks .num{width:34px;height:34px;font-size:17px;box-shadow:2px 2px 0 #121212}
+/* budget is the hero: the biggest type on the screen, red Titan */
+.fp-app .kbud{background:#fff;color:var(--ink);border:var(--bd);box-shadow:var(--d3);border-radius:var(--r-xl);padding:16px}
+.fp-app .kv small{color:var(--ink);opacity:1;font-weight:900;letter-spacing:.16em}
+.fp-app .kv b{font-size:58px!important;color:var(--red);line-height:1!important}
+.fp-app .kb{width:60px;height:60px;background:var(--yel);color:var(--ink);border:var(--bd);box-shadow:var(--d1);font-weight:900;transition:transform .12s var(--snap),box-shadow .12s}
+.fp-app .kb:active{transform:translate(3px,3px);box-shadow:none}
+.fp-app .kchips{gap:8px;margin-top:14px}
+.fp-app .kchips button{border:var(--bd2);border-radius:999px;background:#fff;box-shadow:2px 2px 0 #121212;font-weight:900;min-height:44px}
+.fp-app .kchips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.fp-app .kcats span{border:var(--bd2)!important;box-shadow:var(--d1)!important;background:#fff}
+.fp-app .kcats button{font-weight:900}
+.fp-app .kcats button[aria-pressed=true] span{border-color:var(--ink)!important;background:var(--yel);box-shadow:var(--d1),0 0 0 3px var(--yel)!important}
+.fp-app .kcats button[aria-pressed=true]{color:var(--ink)}
+.fp-app .khint{color:var(--ink2);font-weight:700;font-size:15px}
+.fp-app .kgrid{gap:14px}
+.fp-app .kc{padding:8px 8px 10px;transition:transform .12s var(--snap),box-shadow .12s}
+.fp-app .kc:active{transform:translate(3px,3px);box-shadow:var(--d1)!important}
+.fp-app .kc.on{background:var(--grnl)}
+.fp-app .kim img{background:var(--cream);border:var(--bd2);border-radius:var(--r-md)}
+.fp-app .kc b{font-weight:900;font-size:15.5px}
+.fp-app .kc small{color:var(--mut);font-weight:700;font-size:13px}
+.fp-app .kc .kp{background:var(--yel);color:var(--ink);border:var(--bd2);border-radius:999px;font-weight:900;font-size:16px}
+.fp-app .kc.on .kp{background:var(--grn);color:#fff}
+.fp-app .kc.over .kp{background:#fff;color:var(--mut)}
+.fp-app .kpl{background:none;box-shadow:none;width:40px;height:40px;bottom:-12px}
+.fp-app .kpl .bi{width:40px;height:40px;filter:drop-shadow(2px 2px 0 #121212)}
+.fp-app .fold summary b{font-weight:900}
+.fp-app .fold summary .car,.fp-app .car{border-color:var(--ink)}
+
+/* order page */
+.fp-app .otot>b{font-size:46px!important;color:var(--ink)}
+.fp-app .otot>span{border:var(--bd2);font-weight:900}
+.fp-app .otot:not(.over)>span{background:var(--grn);color:#fff}
+.fp-app .otot.over{background:var(--redl)}
+.fp-app .otot.over>span{background:var(--red);color:#fff}
+.fp-app .oh .num{width:30px;height:30px}
+.fp-app .orec>b{font-family:var(--fh);font-weight:400;font-size:22px}
+
+/* tracking + done */
+.fp-app .trkm b{color:var(--red)!important;font-size:30px!important}
+.fp-app .ts.now .dot{background:var(--red);border:var(--bd2);box-shadow:none}
+.fp-app .ts.done .dot{background:var(--grn);border:var(--bd2)}
+.fp-app .dot{border:var(--bd2)!important;background:#fff;color:var(--ink);font-weight:900}
+.fp-app .potfull{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin:14px 0 4px;padding:22px 16px 20px;background:var(--grn);color:#fff;border:var(--bd);box-shadow:var(--d3);border-radius:var(--r-xl)}
+.fp-app .potfull .pfc{width:64px;height:64px;filter:drop-shadow(3px 3px 0 #121212);animation:fpflip .6s var(--snap) both}
+.fp-app .potfull b{font-size:34px!important;color:var(--yel)}
+.fp-app .potfull span{font-weight:800;font-size:16px}
+@keyframes fpflip{from{transform:rotateY(0) translateY(-14px);opacity:0}60%{opacity:1}to{transform:rotateY(720deg) translateY(0)}}
+.fp-app .stars button{color:#fff;-webkit-text-stroke:2px #121212;font-size:36px}
+.fp-app .stars button.on{color:var(--yel)!important;-webkit-text-stroke:2px #121212!important}
+
+/* onboarding, AI, empty */
+.fp-app .onb.red h2{font-size:34px!important;text-shadow:3px 3px 0 #121212}
+.fp-app .spark{background:var(--yel);border:var(--bd2);color:var(--ink)}
+.fp-app .spark svg{width:26px;height:26px}
+.fp-app .msg.u{background:var(--ink);border:var(--bd2)}
+.fp-app .askf{border:var(--bd)!important;box-shadow:var(--d2)!important;border-radius:999px}
+.fp-app .askf button{background:var(--red);color:#fff;border:var(--bd2)!important;border-radius:50%}
+.fp-app .empty p{font-size:24px!important;color:var(--ink)}
+.fp-app .mhero{background:var(--blush)!important;border-bottom:var(--bd)}
+.fp-app .msheet{border-top:var(--bd);box-shadow:none}
+.fp-app .mprice b{color:var(--red)}
+.fp-app .brandln svg,.fp-app .brandln .bi{width:22px;height:22px;display:inline-block;vertical-align:-5px;margin-right:6px}
+.fp-app .install-card,.fp-app [data-fpinstall]{border:var(--bd);box-shadow:var(--d2)}
+
+/* ================= rider app ================= */
+.fp-rider{font-family:var(--f)}
+.fp-rider h1,.fp-rider h2,.fp-rider .big{font-family:var(--fh)!important;font-weight:400!important;letter-spacing:0!important}
+.fp-rider .card,.fp-rider .ticket{border:var(--bd)!important;box-shadow:var(--d2)!important;border-radius:var(--r-lg)}
+.fp-rider .ticket{border-left:var(--bd)!important}
+.fp-rider .btn{border:var(--bd);box-shadow:var(--d2);font-weight:900;transition:transform .12s var(--snap),box-shadow .12s}
+.fp-rider .btn:active{transform:translate(5px,5px);box-shadow:0 0 0 #121212;background:var(--red)}
+.fp-rider .btn.ghost{background:#fff;border:var(--bd);box-shadow:var(--d2)}
+.fp-rider .btn.green{box-shadow:var(--d2)}
+.fp-rider .btn.light{background:var(--yel);color:var(--ink);box-shadow:var(--d2)}
+.fp-rider .pill{border:var(--bd2);font-weight:900;text-transform:uppercase;letter-spacing:.08em}
+.fp-rider .pill.gold{background:var(--yel);color:var(--ink)}.fp-rider .pill.green{background:var(--grn);color:#fff}.fp-rider .pill.red{background:var(--red);color:#fff}
+.fp-rider .nav{border:var(--bd);box-shadow:var(--d2);border-radius:999px;height:70px}
+.fp-rider .nav button{color:var(--ink);font-weight:800;background:none}
+.fp-rider .nav button svg{border-radius:50%;padding:0;transition:transform .2s var(--snap)}
+.fp-rider .nav button.on{background:none;color:var(--ink);font-weight:900}
+.fp-rider .nav button.on svg{background:var(--yel);border:var(--bd2);padding:4px;width:36px;height:36px;margin:-6px 0 -2px}
+.fp-rider .ic{background:var(--cream);border:var(--bd2)}
+.fp-app .pushbox{position:relative;background:var(--yell);border:var(--bd);box-shadow:var(--d2);border-radius:var(--r-lg);padding:14px 16px}
+.fp-app .pushbox b{display:block;margin-right:28px;font-weight:900;font-size:16px}
+.fp-app .pushbox small{display:block;margin-top:4px;color:var(--ink2);line-height:1.4;font-size:14px;font-weight:600}
+.fp-app .pushbox .pbx{position:absolute;right:10px;top:8px;width:32px;height:32px;border-radius:50%;background:#fff;border:var(--bd2);font-size:18px;font-weight:900;line-height:1;color:var(--ink)}
+.fp-app .pushbox .cta{min-height:48px}
+.fp-app .bm{background:#fff;border:var(--bd2)!important;box-shadow:var(--d1)!important;border-radius:var(--r-md)}
+.fp-app .bm img{border:var(--bd2);border-radius:var(--r-sm)}
+.fp-rider .pill{letter-spacing:.05em}.fp-rider .ced{letter-spacing:0}
+.fp-rider .stat{border:var(--bd2)!important;box-shadow:var(--d1)!important;border-radius:var(--r-md)}

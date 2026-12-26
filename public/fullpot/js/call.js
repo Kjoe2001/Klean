@@ -1,5 +1,5 @@
-/* FullPot in-app voice calls (rider to customer). WebRTC audio, peer to peer; the server only relays the call setup.
-   Rider:    FPCall.start({ name, photo, tel })   – rings the customer in their FullPot app.
+/* FULLPOT in-app voice calls (rider to customer). WebRTC audio, peer to peer; the server only relays the call setup.
+   Rider:    FPCall.start({ name, photo, tel })   – rings the customer in their FULLPOT app.
    Customer: FPCall.ring(call)                    – shows the incoming call screen. */
 (function () {
   "use strict";
@@ -159,7 +159,7 @@
     const r = await api("rider/call/start", { sdp: pc.localDescription.sdp });
     if (r.error) { c.over = true; teardown(c); show({ ...c, state: "done", retry: true, status: "Couldn't call", note: r.error }); return; }
     c.id = r.id;
-    show({ ...c, state: "calling", status: "Ringing…", note: r.push ? "" : "The customer may not see it if their FullPot app is closed. If they don't answer, call by phone." });
+    show({ ...c, state: "calling", status: "Ringing…", note: r.push ? "" : "The customer may not see it if their FULLPOT app is closed. If they don't answer, call by phone." });
     beep(RINGBACK);
     let answered = false;
     c.poll = setInterval(async () => {
@@ -186,7 +186,7 @@
     }
     if (seen[k.id]) return; seen[k.id] = 1;
     const c = newCall({ id: k.id, role: "cust", name: k.rider.name + " · your rider", photo: k.rider.photo, offer: k.offer, tel: o && o.tel, after: o && o.after });
-    show({ ...c, state: "ringing", status: "FullPot call · order " + k.order });
+    show({ ...c, state: "ringing", status: "FULLPOT call · order " + k.order });
     beep(RINGTONE);
     if (navigator.vibrate) { c.vib = setInterval(() => navigator.vibrate([500, 300, 500]), 2200); navigator.vibrate([500, 300, 500]); }
     const stopVib = () => { clearInterval(c.vib); if (navigator.vibrate) navigator.vibrate(0); };
