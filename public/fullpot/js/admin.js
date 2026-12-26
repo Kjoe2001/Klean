@@ -107,7 +107,7 @@
   let counts = {};
   function go(t) {
     tab = t; clearInterval(timer); navBar(counts);
-    const main = $("#main"); main.innerHTML = `<p class="muted">Loading…</p>`;
+    const main = $("#main"); main.onclick = null; main.innerHTML = `<p class="muted">Loading…</p>`;
     const V = { overview, money, revenue, orders, riders, customers, activity, notify, catalog, partners, support, settings }[t];
     const run = () => V(main).catch(e => { if (e.message !== "signed out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
     run();
@@ -116,7 +116,7 @@
 
   async function overview(main) {
     const r = await call("admin/overview"); addNames(r.names);
-    const s = r.stats; counts = { orders: s.ordersOpen, support: s.supportOpen }; navBar(counts);
+    const s = r.stats; counts = { orders: s.ordersOpen, support: (s.supportOpen || 0) + (s.alertsOpen || 0) }; navBar(counts);
     const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); days.push([d, r.days[d] || { orders: 0, revenue: 0 }]); }
     const max = Math.max(1, ...days.map(d => d[1].orders));
     main.innerHTML = `<div class="grid">
@@ -127,10 +127,12 @@
       <div class="stat"><b>${s.ordersToday}</b><span>Orders today</span></div>
       <div class="stat"><b>${gh(s.revenueToday)}</b><span>Paid today</span></div>
       <div class="stat"><b>${s.ordersOpen}</b><span>Open orders</span></div>
-      <div class="stat"><b>${s.supportOpen}</b><span>Open support requests</span></div></div>
+      <div class="stat"><b>${s.supportOpen}</b><span>Open support requests</span></div>
+      <div class="stat${s.alertsOpen ? " live" : ""}" style="cursor:pointer" data-goto="support"><b>${s.alertsOpen || 0}</b><span>Needs attention (stores, riders)</span></div></div>
       <div class="two"><div class="card"><h2>Live activity <span class="tag">updates every 10 s</span></h2><div class="feed">${feed(r.recent)}</div></div>
       <div class="card"><h2>Orders, last 14 days</h2><div class="chart">${days.map(([d, v]) => `<div style="height:${v.orders / max * 100}%" title="${d}: ${v.orders} orders, ${gh(v.revenue)}"><span>${d.slice(8)}</span></div>`).join("")}</div>
       <p class="muted" style="margin-top:28px">${s.eventsToday} actions recorded today.</p></div></div>`;
+    const gt = main.querySelector("[data-goto]"); if (gt) gt.onclick = () => go("support");
   }
 
   async function orders(main) {
@@ -556,8 +558,61 @@
 
   async function support(main) {
     const r = await call("admin/support");
-    main.innerHTML = `<div class="card"><h2>Support requests</h2><table><tr><th>When</th><th>Customer</th><th>Message</th><th>Status</th></tr>${r.support.map(s => `<tr><td>${when(s.created_at)}<br><span class="muted">#${s.id}</span></td><td>${esc(s.customers?.name)}<br><span class="muted">0${esc(s.customers?.phone)}</span></td><td>${esc(s.message)}</td><td><select data-id="${s.id}" style="width:auto">${["open", "replied", "closed"].map(x => `<option${x === s.status ? " selected" : ""}>${x}</option>`).join("")}</select></td></tr>`).join("") || `<tr><td colspan=4 class="muted">No requests yet.</td></tr>`}</table></div>`;
-    main.querySelectorAll("select[data-id]").forEach(sel => sel.onchange = async () => { await call("admin/support", { id: +sel.dataset.id, status: sel.value }); toast("Saved"); });
+    const open = r.alerts.filter(a => a.status === "open"), done = r.alerts.filter(a => a.status !== "open").slice(0, 15);
+    const due = r.refunds.filter(x => x.status === "due" || x.status === "failed"), past = r.refunds.filter(x => !(x.status === "due" || x.status === "failed")).slice(0, 30);
+    const ST = { open: "open", replied: "in_progress", closed: "resolved" }, stOf = t => ST[t.status] || t.status;
+    const k = r.contact || {}, W = r.watch || {};
+    const lvl = { urgent: "failed", warn: "pending", info: "" };
+    const src = t => t.source === "rider" ? `Rider<br><b>${esc(t.riders?.name)}</b><br><span class="muted">0${esc(t.riders?.phone)}</span>`
+      : t.source === "partner" ? `Store staff<br><b>${esc(t.partners?.name)}</b><br><span class="muted">0${esc(t.partners?.phone)}</span>`
+      : `Customer<br><b>${esc(t.customers?.name || "")}</b><br><span class="muted">0${esc(t.customers?.phone)}</span>`;
+    main.innerHTML = `
+      <div class="card"><h2>Needs attention <span class="tag">${open.length} open</span></h2>
+        <p class="muted">Raised automatically when a store hasn't opened an order, a rider stops responding or is late, no rider takes an order, or an item runs out and the customer asked to be called. Checked every minute.</p>
+        <table><tr><th>When</th><th>What</th><th>Order</th><th></th></tr>${open.map(a => `<tr><td>${when(a.created_at)}</td><td><span class="tag ${lvl[a.level] || ""}">${esc(a.level)}</span> ${esc(a.message)}</td><td>${esc(a.order_id || "")}</td><td><button class="btn o s" data-res="${a.id}">Resolve</button></td></tr>`).join("") || `<tr><td colspan=4 class="muted">Nothing needs attention right now.</td></tr>`}</table>
+        ${done.length ? `<details style="margin-top:10px"><summary class="muted">Recently resolved</summary><table>${done.map(a => `<tr><td>${when(a.resolved_at || a.created_at)}</td><td class="muted">${esc(a.message)}</td><td class="muted">${esc(a.resolved_by || "auto")}</td></tr>`).join("")}</table></details>` : ""}</div>
+      <div class="card"><h2>Refunds to send <span class="tag">${due.length}</span></h2>
+        <p class="muted">Created when a paid order is cancelled, a customer takes items out, or a store runs out and the customer chose a refund. Send through Paystack, or pay another way and mark it paid.</p>
+        <table><tr><th>When</th><th>Order</th><th>Customer</th><th>Amount</th><th>Why</th><th></th></tr>${due.map(x => `<tr><td>${when(x.created_at)}</td><td>${esc(x.order_id)}<br><span class="muted">${esc(x.orders?.pay_method || "")}</span></td><td>${esc(x.orders?.customers?.name || "")}<br><span class="muted">0${esc(x.orders?.customers?.phone || "")}</span></td><td><b>${gh(x.amount)}</b></td><td>${esc(x.reason)}${x.status === "failed" ? `<br><span class="no">Failed: ${esc(x.message)}</span>` : ""}</td>
+          <td style="white-space:nowrap">${x.orders?.pay_ref ? `<button class="btn g s" data-rsend="${x.id}">Send via Paystack</button> ` : ""}<button class="btn o s" data-rman="${x.id}">Mark paid</button> <button class="btn o s" data-rx="${x.id}">Cancel</button></td></tr>`).join("") || `<tr><td colspan=6 class="muted">No refunds waiting.</td></tr>`}</table>
+        ${past.length ? `<details style="margin-top:10px"><summary class="muted">Past refunds</summary><table>${past.map(x => `<tr><td>${when(x.sent_at || x.created_at)}</td><td>${esc(x.order_id)}</td><td>${gh(x.amount)}</td><td>${esc({ sent: "Sent via Paystack", manual: "Paid manually", cancelled: "Cancelled" }[x.status] || x.status)}</td><td class="muted">${esc(x.reason)}</td></tr>`).join("")}</table></details>` : ""}</div>
+      <div class="card"><h2>Complaints and messages</h2>
+        <table><tr><th>When</th><th>From</th><th>Message</th><th>Reply</th></tr>${r.support.map(t => `<tr><td>${when(t.created_at)}<br><span class="muted">#${t.id}</span></td><td>${src(t)}</td>
+          <td><b>${esc(t.category || "Message")}</b>${t.order_id ? ` · <a href="#" data-ord="${esc(t.order_id)}">${esc(t.order_id)}</a>` : ""}<br>${esc(t.message)}${t.photo ? `<br><a href="${esc(t.photo)}" target="_blank" rel="noopener"><img src="${esc(t.photo)}" alt="Photo" style="max-width:120px;max-height:120px;border-radius:8px;margin-top:6px"></a>` : ""}${t.reply ? `<br><span class="ok">Replied: ${esc(t.reply)}</span>` : ""}</td>
+          <td style="min-width:240px"><select data-st="${t.id}" style="margin-bottom:6px">${[["open", "Open"], ["in_progress", "Working on it"], ["resolved", "Resolved"]].map(([v, l]) => `<option value="${v}"${v === stOf(t) ? " selected" : ""}>${l}</option>`).join("")}</select>
+            <textarea data-rp="${t.id}" placeholder="Reply${t.source === "customer" ? " (sent to their app and phone)" : " (sent by SMS)"}"></textarea>
+            ${t.source === "customer" ? `<label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:4px"><input type="checkbox" data-sms="${t.id}" style="width:auto"> Also send as SMS</label>` : ""}
+            <div style="display:flex;gap:6px;margin-top:6px"><button class="btn g s" data-send="${t.id}">Send reply</button>${t.order_id && t.source === "customer" ? `<button class="btn o s" data-refund="${t.id}" data-o="${esc(t.order_id)}">Refund…</button>` : ""}</div></td></tr>`).join("") || `<tr><td colspan=4 class="muted">No messages yet.</td></tr>`}</table></div>
+      <div class="two"><div class="card"><h2>How to reach FULLPOT</h2><p class="muted">Shown in the customer app (Help), the rider app (Me) and the store page. Leave a field empty to hide it.</p>
+        <div class="row2"><div><label>Support phone</label><input id="kp" value="${esc(k.phone || "")}" placeholder="0241234567"></div><div><label>WhatsApp number</label><input id="kw" value="${esc(k.whatsapp || "")}" placeholder="0241234567"></div></div>
+        <div class="row2"><div><label>Support email</label><input id="ke" value="${esc(k.email || "")}" placeholder="help@…"></div><div><label>Hours</label><input id="kh" value="${esc(k.hours || "")}" placeholder="Every day, 7 am to 9 pm"></div></div>
+        <button class="btn g" id="ksv" style="margin-top:12px">Save contact details</button></div>
+      <div class="card"><h2>What happens when something goes wrong</h2><table>
+        <tr><td>Store hasn't opened a new order</td><td>Reminder text at ${W.storeRemind} min · you're alerted at ${W.storeTeam} min</td></tr>
+        <tr><td>Store has no staff set up</td><td>You're alerted as soon as the order is paid</td></tr>
+        <tr><td>Rider waiting at the store, bags not packed</td><td>Store texted and you're alerted at ${W.storeUnpacked} min</td></tr>
+        <tr><td>Item out of stock</td><td>Follows the customer's choice: similar item, call them first (you're alerted), or leave out and refund</td></tr>
+        <tr><td>No rider takes an ASAP order</td><td>You're alerted at ${W.noRiderAsap} min · customer told at ${W.noRiderCustomer} min</td></tr>
+        <tr><td>No rider for a time slot</td><td>You're alerted ${W.slotTeamBefore} min before · customer told when the slot starts</td></tr>
+        <tr><td>Rider stops responding</td><td>Rider texted at ${W.riderPing} min · you're alerted at ${W.riderTeam} min · trip given to another rider at ${W.riderRelease} min if nothing was collected</td></tr>
+        <tr><td>Rider late</td><td>You're alerted ${W.riderLateToStore} min after accepting with no pickup, or ${W.riderLateToCustomer} min after the last pickup</td></tr>
+        <tr><td>Customer wants to take items out</td><td>Allowed until the rider collects them · store texted · refund created if paid</td></tr></table></div></div>`;
+    const again = () => support(main);
+    const act = async (fn, msg) => { try { await fn(); if (msg) toast(msg); again(); } catch (e) { toast(e.message); } };
+    main.onclick = e => {
+      const b = e.target.closest("button,a[data-ord]"); if (!b) return; const d = b.dataset;
+      if (d.ord) { e.preventDefault(); call("admin/orders?q=" + encodeURIComponent(d.ord)).then(x => { const o = (x.orders || []).find(y => y.id === d.ord); if (o) orderModal(o); else toast("Order not found"); }).catch(err => toast(err.message)); return; }
+      if (d.res) return act(() => call("admin/alert", { id: +d.res }), "Resolved");
+      if (d.rsend) { if (!confirm("Send this refund to the customer through Paystack now? Real money is returned.")) return; b.disabled = true; return act(() => call("admin/refund/send", { id: +d.rsend }), "Refund sent through Paystack"); }
+      if (d.rman) { const note = prompt("How did you pay the customer? (e.g. MoMo from the office phone)"); if (note === null) return; return act(() => call("admin/refund/mark", { id: +d.rman, status: "manual", note }), "Marked as paid"); }
+      if (d.rx) { if (!confirm("Cancel this refund? The customer won't be paid.")) return; return act(() => call("admin/refund/mark", { id: +d.rx, status: "cancelled" }), "Refund cancelled"); }
+      if (d.send) { const id = +d.send, reply = main.querySelector(`[data-rp="${id}"]`).value.trim(), sms = !!main.querySelector(`[data-sms="${id}"]`)?.checked;
+        if (!reply) return toast("Write a reply first"); b.disabled = true; return act(() => call("admin/support", { id, reply, sms, status: main.querySelector(`[data-st="${id}"]`).value === "open" ? "in_progress" : main.querySelector(`[data-st="${id}"]`).value }), "Reply sent"); }
+      if (d.refund) { const amt = prompt("Refund how much for order " + d.o + "? (GH₵)"); if (!amt) return; const reason = prompt("Reason", "Complaint #" + d.refund) || "Complaint #" + d.refund;
+        return act(() => call("admin/refund", { order_id: d.o, amount: Number(amt), reason, support_id: +d.refund }), "Refund added to the list above"); }
+      if (b.id === "ksv") return act(() => call("admin/contact", { phone: $("#kp").value, whatsapp: $("#kw").value, email: $("#ke").value, hours: $("#kh").value }), "Contact details saved");
+    };
+    main.querySelectorAll("select[data-st]").forEach(sel => sel.onchange = async () => { try { await call("admin/support", { id: +sel.dataset.st, status: sel.value }); toast("Saved"); } catch (e) { toast(e.message); } });
   }
 
   async function settings(main) {

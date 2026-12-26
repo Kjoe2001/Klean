@@ -106,7 +106,7 @@ async function countSince(sb: Any, table: string, col: string, val: string, mins
 function publicUser(c: Any) {
   return { id: c.id, name: c.name, phone: c.phone, email: c.email, since: new Date(c.created_at).toLocaleString('en-GB', { month: 'short', year: 'numeric' }), plus: c.plus_until && new Date(c.plus_until) > new Date() ? c.plus_until : null };
 }
-const ORDER_COLS = 'id,customer_id,stage,cancelled,total,pay_method,pay_status,pay_ref,pay_message,slot,address,landmark,stores,km,meals,plan,items,rating,created_at,updated_at,lat,lng,rider_id,rider_status,handover_code,delivered_at';
+const ORDER_COLS = 'id,customer_id,stage,cancelled,total,pay_method,pay_status,pay_ref,pay_message,slot,address,landmark,stores,km,meals,plan,items,rating,created_at,updated_at,lat,lng,rider_id,rider_status,handover_code,delivered_at,removed';
 async function myOrders(sb: Any, cid: string) {
   const { data } = await sb.from('orders').select(ORDER_COLS + ', rider:riders(name,phone)').eq('customer_id', cid).order('created_at', { ascending: false }).limit(50);
   return (data || []).map((o: Any) => (o.rider_id && o.stage < 4 && !o.cancelled ? o : { ...o, handover_code: null }));
@@ -196,8 +196,9 @@ async function riderJob(sb: Any, r: Any, ctx?: Any) {
   if (!o) return null;
   const j = jobOf(o, ctx || await riderCtx(sb), true);
   j.cust = { name: o.customers?.name || 'Customer', phone: o.customers?.phone || '' };
-  const { data: os } = await sb.from('order_stores').select('store_id,ready_at').eq('order_id', o.id);
+  const { data: os } = await sb.from('order_stores').select('store_id,ready_at,missing').eq('order_id', o.id);
   for (const s of j.stores) s.ready = !!(os || []).find((x: Any) => x.store_id === s.id && x.ready_at);
+  j.swap = {}; for (const x of os || []) for (const [pid, m] of Object.entries(x.missing || {})) if ((m as Any).choice !== 'refund') j.swap[pid] = (m as Any).choice;
   return j;
 }
 
@@ -251,10 +252,181 @@ function partnerView(o: Any, row: Any, sid: string, ctx: Any) {
   }
   return {
     id: o.id, at: o.created_at, slot: o.slot, status, eta, stops: j.stores.length, stop_no: idx + 1,
-    items: j.items.filter((i: Any) => i.store === sid).map((i: Any) => ({ name: i.name, unit: i.unit, level: i.level, qty: i.qty, cold: i.cold })),
+    items: j.items.filter((i: Any) => i.store === sid).map((i: Any) => ({ pid: i.pid, name: i.name, unit: i.unit, level: i.level, qty: i.qty, cold: i.cold })),
     rider: o.rider_id && r ? { name: str(r.name, 80).split(' ')[0], phone: r.phone } : null,
     seen: !!row.seen_at, ready: !!row.ready_at, ready_at: row.ready_at, picked_at: t['p' + idx] || null,
+    missing: row.missing || {}, choice: subChoice(o),
+    removed: (Array.isArray(o.removed) ? o.removed : []).filter((i: Any) => i.store === sid).map((i: Any) => ({ name: (ctx.prods.find((p: Any) => p.id === i.pid) || {}).name || i.pid, qty: i.qty, reason: i.reason })),
   };
+}
+/* ---------- When things go wrong: escalation rules, item changes, refunds, contact details ---------- */
+// Minutes before each step. Kept here so every rule reads the same numbers.
+const WATCH = { storeRemind: 5, storeTeam: 10, storeUnpacked: 10, noRiderAsap: 10, noRiderCustomer: 20, slotTeamBefore: 30, riderPing: 5, riderTeam: 10, riderRelease: 15, riderLateToStore: 35, riderLateToCustomer: 50 };
+const SUB_CHOICES = ['backup', 'call', 'refund'];
+const subChoice = (o: Any) => SUB_CHOICES[Number(o?.plan?.sub)] || 'backup';
+async function contactInfo(sb: Any) {
+  const { data } = await sb.from('settings').select('value').eq('key', 'contact').maybeSingle();
+  const v = data?.value || {};
+  return { phone: str(v.phone, 20), whatsapp: str(v.whatsapp, 20), email: str(v.email, 120), hours: str(v.hours, 120) };
+}
+async function adminEmails(sb: Any) {
+  const { data } = await sb.from('admins').select('email').not('email', 'is', null);
+  return (data || []).map((a: Any) => a.email).filter(Boolean);
+}
+// One alert per key, ever. Returns true the first time, so side effects (texts, emails) run once.
+async function teamAlert(sb: Any, key: string, kind: string, level: 'info' | 'warn' | 'urgent', message: string, ids: Any = {}, opts: { quiet?: boolean; email?: boolean } = {}) {
+  const { data } = await sb.from('alerts').upsert({ key, kind, level, message, order_id: ids.order_id || null, store_id: ids.store_id || null, rider_id: ids.rider_id || null, status: opts.quiet ? 'resolved' : 'open', resolved_at: opts.quiet ? new Date().toISOString() : null, resolved_by: opts.quiet ? 'auto' : null }, { onConflict: 'key', ignoreDuplicates: true }).select('id');
+  const fresh = !!(data && data.length);
+  if (fresh && !opts.quiet && opts.email !== false && level !== 'info') {
+    for (const e of await adminEmails(sb)) await sendEmail(e, (level === 'urgent' ? 'URGENT: ' : '') + 'FULLPOT needs attention', mailBox(level === 'urgent' ? 'Urgent' : 'Needs attention', `<p>${message.replace(/</g, '&lt;')}</p><p>Open FULLPOT Admin → Support to see it and mark it done.</p>`)).catch(() => null);
+  }
+  return fresh;
+}
+const resolveAlerts = (sb: Any, ids: number[], by = 'auto') => ids.length ? sb.from('alerts').update({ status: 'resolved', resolved_at: new Date().toISOString(), resolved_by: by }).in('id', ids) : null;
+// "Today, 5 to 7 pm" / "Tomorrow, 8 to 10 am" -> start time (Accra is UTC+0). null for "As soon as possible".
+function slotStart(slot: string, placed: string) {
+  const m = /(Today|Tomorrow),\s*(\d{1,2})\s*to\s*(\d{1,2})\s*(am|pm)/i.exec(slot || '');
+  if (!m) return null;
+  let h = Number(m[2]) % 12; const end = Number(m[3]) % 12, pm = /pm/i.test(m[4]);
+  if (pm && !(h > end)) h += 12; else if (!pm && h > end) h -= 12;
+  const d = new Date(placed); d.setUTCHours(0, 0, 0, 0);
+  if (/tomorrow/i.test(m[1])) d.setUTCDate(d.getUTCDate() + 1);
+  d.setUTCHours(h);
+  return d.getTime();
+}
+// Take lines out of an order: lowers the total (re-checking the small-basket fee) and books a refund if it was paid online.
+async function removeLines(sb: Any, o: Any, pids: string[], reason: string, by: string) {
+  const items = Array.isArray(o.items) ? o.items : [];
+  const out = items.filter((i: Any) => pids.includes(i.pid)), keep = items.filter((i: Any) => !pids.includes(i.pid));
+  if (!out.length) return { removed: 0, refund: 0, total: Number(o.total), items: keep };
+  const rev = await revenueCfg(sb), fees = { ...(o.fees || {}) };
+  const sub = keep.reduce((a: number, i: Any) => a + Number(i.unit) * Number(i.qty), 0);
+  const value = out.reduce((a: number, i: Any) => a + Number(i.unit) * Number(i.qty), 0);
+  const oldSmall = Number(fees.small) || 0, newSmall = sub < Number(rev.small_min) ? Number(rev.small_fee) : 0;
+  const small = Math.min(oldSmall, newSmall); // drop the fee if it no longer applies, never add one the customer wasn't charged
+  const total = Math.max(0, Math.round((Number(o.total) - value - oldSmall + small) * 100) / 100);
+  fees.small = small;
+  const now = new Date().toISOString();
+  const removed = [...(Array.isArray(o.removed) ? o.removed : []), ...out.map((i: Any) => ({ pid: i.pid, qty: i.qty, unit: i.unit, store: i.store, reason, by, at: now }))];
+  await sb.from('orders').update({ items: keep, removed, total, fees, updated_at: now }).eq('id', o.id);
+  const refund = Math.round((Number(o.total) - total) * 100) / 100;
+  if (o.pay_status === 'paid' && refund > 0) await sb.from('refunds').insert({ order_id: o.id, amount: refund, reason: reason === 'customer' ? 'Customer removed items' : reason === 'store_out' ? 'Out of stock at the store' : str(reason, 200), by });
+  return { removed: value, refund: o.pay_status === 'paid' ? refund : 0, total, items: keep };
+}
+async function sweepNow(sb: Any) {
+  const cutoff = new Date(Date.now() - 55000).toISOString();
+  const { data: lock } = await sb.from('settings').upsert({ key: 'sweep_at', value: { t: '1970-01-01T00:00:00.000Z' } }, { onConflict: 'key', ignoreDuplicates: true }).select('key');
+  void lock;
+  const { data: got } = await sb.from('settings').update({ value: { t: new Date().toISOString() } }).eq('key', 'sweep_at').lt('value->>t', cutoff).select('key');
+  if (!got || !got.length) return { skipped: true };
+  return sweep(sb);
+}
+async function sweep(sb: Any) {
+  const now = Date.now(), mins = (t: Any) => (t ? (now - Date.parse(t)) / 60000 : 0);
+  const since = new Date(now - 3 * DAY * 1000).toISOString();
+  const { data: os } = await sb.from('orders').select('*, customers(name,phone), riders(name,phone,lat,lng,loc_at,last_seen)').eq('cancelled', false).lt('stage', 4).in('pay_status', ['paid', 'cash']).gte('created_at', since).limit(300);
+  const orders = os || [], done: string[] = [];
+  const ctx = await riderCtx(sb);
+  const ids = orders.map((o: Any) => o.id);
+  const [{ data: rows }, { data: staff }, { data: open }] = await Promise.all([
+    ids.length ? sb.from('order_stores').select('*').in('order_id', ids) : { data: [] },
+    sb.from('partners').select('store_id,phone,sms,active').eq('active', true),
+    sb.from('alerts').select('*').eq('status', 'open').limit(500)]);
+  const staffOf = (sid: string) => (staff || []).filter((p: Any) => p.store_id === sid);
+  const sname = (sid: string) => (ctx.stores.find((s: Any) => s.id === sid) || {}).name || sid;
+  const stillTrue: Set<string> = new Set();
+  for (const o of orders) {
+    const custName = o.customers?.name || 'the customer', custPhone = o.customers?.phone ? '0' + o.customers.phone : '';
+    const osr = (rows || []).filter((r: Any) => r.order_id === o.id);
+    const confirmed = osr.map((r: Any) => r.alerted_at).filter(Boolean).sort()[0] || o.created_at;
+    // Stores: not opened, and rider waiting at an unpacked store.
+    for (const r of osr) {
+      const v = partnerView(o, r, r.store_id, ctx);
+      if (['picked', 'cancelled'].includes(v.status)) continue;
+      const nm = sname(r.store_id);
+      if (!staffOf(r.store_id).length) {
+        const k = `nostaff:${o.id}:${r.store_id}`; stillTrue.add(k);
+        await teamAlert(sb, k, 'store_no_staff', 'warn', `Order ${o.id} needs packing at ${nm}, but nobody from ${nm} is set up on the partner page. Call the store and read them the list.`, { order_id: o.id, store_id: r.store_id });
+      } else if (!r.seen_at) {
+        if (mins(r.alerted_at) >= WATCH.storeRemind && !r.reminded_at) {
+          await sb.from('order_stores').update({ reminded_at: new Date().toISOString() }).eq('order_id', o.id).eq('store_id', r.store_id);
+          await partnerSms(sb, [r.store_id], () => `Reminder: FULLPOT order ${o.id} is waiting for ${nm}. Open zelvoo.app/fullpot/partner and tap Got it.`);
+        }
+        if (mins(r.alerted_at) >= WATCH.storeTeam) {
+          const k = `unseen:${o.id}:${r.store_id}`; stillTrue.add(k);
+          await teamAlert(sb, k, 'store_unseen', 'warn', `${nm} hasn't opened order ${o.id} after ${WATCH.storeTeam} minutes, even after a reminder text. Call the store.`, { order_id: o.id, store_id: r.store_id });
+        }
+      }
+      const idx = jobOf(o, ctx).stores.findIndex((s: Any) => s.id === r.store_id), arrived = (o.rider_times || {})['a' + idx];
+      if (v.status === 'at_store' && arrived && mins(arrived) >= WATCH.storeUnpacked) {
+        const k = `wait:${o.id}:${r.store_id}`; stillTrue.add(k);
+        if (await teamAlert(sb, k, 'rider_waiting', 'warn', `Rider ${str(o.riders?.name, 40)} has waited ${WATCH.storeUnpacked}+ minutes at ${nm} for order ${o.id}. Call the store to hurry the bags.`, { order_id: o.id, store_id: r.store_id, rider_id: o.rider_id }))
+          await partnerSms(sb, [r.store_id], () => `The FULLPOT rider has been waiting ${WATCH.storeUnpacked} minutes for order ${o.id}. Please hand over the bags now.`);
+      }
+    }
+    // No rider yet.
+    if (!o.rider_id) {
+      const start = slotStart(o.slot, o.created_at), asap = !start;
+      const teamAt = asap ? Date.parse(confirmed) + WATCH.noRiderAsap * 60000 : start - WATCH.slotTeamBefore * 60000;
+      const custAt = asap ? Date.parse(confirmed) + WATCH.noRiderCustomer * 60000 : start;
+      if (now >= teamAt) {
+        const k = `norider:${o.id}`; stillTrue.add(k);
+        await teamAlert(sb, k, 'no_rider', asap ? 'urgent' : 'warn', `No rider has taken order ${o.id} (${o.slot}). Ask an online rider to accept it, or assign one in Admin → Riders.`, { order_id: o.id });
+      }
+      if (now >= custAt && await teamAlert(sb, `norider_cust:${o.id}`, 'no_rider_customer', 'info', `Told ${custName} we're still finding a rider for ${o.id}.`, { order_id: o.id }, { quiet: true }))
+        await orderUpdate(sb, o, 'Still finding your rider', `We're still finding a rider for order ${o.id}. Your order is safe and we're on it. Need us? Open Help in the app.`).catch(() => null);
+      continue;
+    }
+    // Rider has the trip: is the app still talking to us?
+    const r = o.riders || {}, t = o.rider_times || {};
+    const lastSign = [r.loc_at, r.last_seen, o.rider_accepted_at, ...Object.values(t)].filter(Boolean).map((x: Any) => Date.parse(x)).sort((a: number, b: number) => b - a)[0] || now;
+    const idle = (now - lastSign) / 60000, picked = Object.keys(t).some(k => k.startsWith('p')), rn = str(r.name, 40) || 'The rider', rp = r.phone ? '0' + r.phone : '';
+    if (idle >= WATCH.riderPing && await teamAlert(sb, `ping:${o.id}:${o.rider_id}:${Math.floor(lastSign / 60000)}`, 'rider_ping', 'info', `Texted ${rn} to reopen the rider app (${o.id}).`, { order_id: o.id, rider_id: o.rider_id }, { quiet: true }))
+      if (r.phone) await sendSms(r.phone, `FULLPOT: you have trip ${o.id} in progress. Please open the FULLPOT Riders app now so we can see you.`).catch(() => null);
+    if (idle >= WATCH.riderTeam) {
+      const k = `riderquiet:${o.id}:${o.rider_id}`; stillTrue.add(k);
+      await teamAlert(sb, k, 'rider_quiet', picked ? 'urgent' : 'warn', picked
+        ? `${rn} (${rp}) has the bags for order ${o.id} but the rider app has been silent for ${Math.round(idle)} minutes. Call the rider, then ${custName} (${custPhone}).`
+        : `${rn} (${rp}) accepted order ${o.id} but the rider app has been silent for ${Math.round(idle)} minutes. Call the rider. The trip goes back to other riders at ${WATCH.riderRelease} minutes.`, { order_id: o.id, rider_id: o.rider_id });
+    }
+    if (idle >= WATCH.riderRelease && !picked) {
+      const { data: freed } = await sb.from('orders').update({ rider_id: null, rider_status: null, rider_stop: 0, rider_checks: {}, rider_times: {}, rider_parts: null, rider_pay: null, handover_code: null, rider_accepted_at: null, updated_at: new Date().toISOString() }).eq('id', o.id).eq('rider_id', o.rider_id).select('id');
+      if (freed && freed.length) {
+        await logEvent(sb, { type: 'rider_released', customer_id: o.customer_id, data: { order: o.id, rider: o.rider_id, name: r.name, idle: Math.round(idle) } });
+        if (r.phone) await sendSms(r.phone, `FULLPOT: trip ${o.id} was moved to another rider because we couldn't reach you for ${WATCH.riderRelease} minutes.`).catch(() => null);
+        await orderUpdate(sb, o, 'Switching your rider', `We couldn't reach the first rider for order ${o.id}, so we're giving it to another rider. You'll see their name soon.`).catch(() => null);
+        await teamAlert(sb, `released:${o.id}:${o.rider_id}`, 'rider_released', 'warn', `Order ${o.id} was taken back from ${rn} after ${WATCH.riderRelease} silent minutes and offered to other riders.`, { order_id: o.id, rider_id: o.rider_id });
+        done.push(o.id);
+      }
+      continue;
+    }
+    // Rider is moving but very slow.
+    if (!t.a0 && mins(o.rider_accepted_at) >= WATCH.riderLateToStore) {
+      const k = `late_store:${o.id}`; stillTrue.add(k);
+      await teamAlert(sb, k, 'rider_late', 'warn', `${rn} (${rp}) accepted order ${o.id} ${Math.round(mins(o.rider_accepted_at))} minutes ago and still hasn't reached the first store. Check on the rider.`, { order_id: o.id, rider_id: o.rider_id });
+    }
+    const lastPick = Object.entries(t).filter(([k]) => k.startsWith('p')).map(([, v]) => v as string).sort().pop();
+    if (o.stage === 3 && lastPick && mins(lastPick) >= WATCH.riderLateToCustomer) {
+      const k = `late_drop:${o.id}`; stillTrue.add(k);
+      await teamAlert(sb, k, 'rider_late', 'urgent', `${rn} (${rp}) collected order ${o.id} ${Math.round(mins(lastPick))} minutes ago and hasn't delivered it yet. Call the rider and ${custName} (${custPhone}).`, { order_id: o.id, rider_id: o.rider_id });
+    }
+  }
+  // Close alerts that are no longer true (store opened it, rider came back, order finished or cancelled).
+  const auto = ['store_no_staff', 'store_unseen', 'rider_waiting', 'no_rider', 'rider_quiet', 'rider_late'];
+  const stale = (open || []).filter((a: Any) => auto.includes(a.kind) && !stillTrue.has(a.key)).map((a: Any) => a.id);
+  await resolveAlerts(sb, stale);
+  return { orders: orders.length, released: done, resolved: stale.length };
+}
+async function newTicket(sb: Any, row: Any, who: string) {
+  const { data } = await sb.from('support').insert({ ...row, status: 'open', updated_at: new Date().toISOString() }).select('id').single();
+  for (const e of await adminEmails(sb)) await sendEmail(e, `New FULLPOT ${row.source === 'customer' ? 'complaint' : row.source + ' message'}: ${row.category}`, mailBox(`${row.category}${row.order_id ? ' · ' + row.order_id : ''}`, `<p><b>${who.replace(/</g, '')}</b> wrote:</p><p>${String(row.message).replace(/</g, '&lt;')}</p><p>Reply in FULLPOT Admin → Support (#${data?.id}).</p>`)).catch(() => null);
+  return data;
+}
+async function myTickets(sb: Any, by: Any) {
+  let q = sb.from('support').select('id,order_id,category,message,status,reply,replied_at,created_at').order('created_at', { ascending: false }).limit(30);
+  for (const [k, v] of Object.entries(by)) q = q.eq(k, v);
+  const { data } = await q;
+  return data || [];
 }
 /* ---------- In-app calls (WebRTC voice, rider to customer). Signalling goes through these rows; audio goes peer to peer. ---------- */
 const RING_SECS = 45;
@@ -541,7 +713,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   const ip = ipOf(req), ua = str(req.headers.get('user-agent'), 300);
   const origin = `https://${req.headers.get('host') || 'www.zelvoo.app'}`;
 
-  if (method === 'POST' && route !== 'paystack/webhook') {
+  if (method === 'POST' && route !== 'paystack/webhook' && route !== 'sweep') {
     const o = req.headers.get('origin');
     if (o && new URL(o).host !== req.headers.get('host')) fail(403, 'Bad origin');
     if (!(req.headers.get('content-type') || '').includes('application/json')) fail(415, 'JSON only');
@@ -559,6 +731,12 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   const sb = db();
 
   /* ----- Public catalogue ----- */
+  if (route === 'sweep' && method === 'POST') {
+    const want = await key('SWEEP_KEY');
+    const got = req.headers.get('x-fp-sweep') || '';
+    if (!want || got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) fail(403, 'Forbidden');
+    return json(await sweepNow(sb));
+  }
   if (route === 'catalog' && method === 'GET') {
     const [p, m, s, x] = await Promise.all([
       sb.from('products').select('id,name,unit,cat,prices,tiers,staple,pantry,active,pot,market_cost').order('sort'),
@@ -571,7 +749,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const products = (p.data || []).map((x: Any) => { const rest = { ...x }; delete rest.market_cost; return { ...rest, pot: x.pot ? [0, 1, 2].map(t => potPrice(x, t, rev)) : null }; })
       .map((x: Any) => (x.pot && x.pot.some((v: Any) => v == null) ? { ...x, pot: null } : x));
     const deals = (dl || []).filter((d: Any) => !d.ends || d.ends >= today).map((d: Any) => ({ brand: d.brand, kind: d.kind, product: d.product_id, meal: d.meal_id, label: d.label }));
-    return NextResponse.json({ products, meals: m.data || [], stores: s.data || [], prices: x.data || [], deals,
+    const contact = await contactInfo(sb);
+    return NextResponse.json({ products, meals: m.data || [], stores: s.data || [], prices: x.data || [], deals, contact,
       rev: Object.fromEntries(PUBLIC_REV.map(k => [k, rev[k]])) }, { headers: { 'Cache-Control': 'public, max-age=30' } });
   }
 
@@ -723,7 +902,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const { data: fresh } = await sb.from('orders').select('*').eq('id', id).single();
     return json({ order: fresh || saved, ...pay });
   }
-  const om = route.match(/^orders\/(FP-\d+)\/(cancel|rate|verify|pay)$/);
+  const om = route.match(/^orders\/(FP-\d+)\/(cancel|rate|verify|pay|remove)$/);
   if (om && method === 'POST') {
     const c = await customer(req, sb);
     const { data: o } = await sb.from('orders').select('*').eq('id', om[1]).eq('customer_id', c.id).maybeSingle();
@@ -733,12 +912,38 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       if (o.stage > 0 || o.cancelled) fail(400, 'This order is already being picked, so it can no longer be cancelled. Contact support.');
       const pay_status = o.pay_status === 'paid' ? 'refund_due' : o.pay_status;
       await sb.from('orders').update({ cancelled: true, pay_status, updated_at: new Date().toISOString() }).eq('id', o.id);
+      if (o.pay_status === 'paid') await sb.from('refunds').insert({ order_id: o.id, amount: Number(o.total), reason: 'Order cancelled by the customer', by: 'customer' });
       await logEvent(sb, { type: 'order_cancelled', customer_id: c.id, data: { order: o.id }, ip, ua });
       await partnerCancel(sb, o.id).catch(() => null);
     } else if (act === 'rate') {
       if (tooBig(body.rating, 3000)) fail(413, 'Too long');
       await sb.from('orders').update({ rating: body.rating, updated_at: new Date().toISOString() }).eq('id', o.id);
       await logEvent(sb, { type: 'order_rated', customer_id: c.id, data: { order: o.id, stars: body.rating?.stars }, ip, ua });
+    } else if (act === 'remove') {
+      const pids: string[] = (Array.isArray(body.pids) ? body.pids : []).map((x: Any) => str(x, 30)).filter(Boolean).slice(0, 40);
+      if (!pids.length) fail(400, 'Choose what to take out.');
+      if (o.cancelled || o.stage >= 3) fail(400, 'Your rider already has the bags, so this order can no longer be changed. Open Help if something is wrong.');
+      const online = !/Cash on delivery/i.test(o.pay_method || '');
+      if (online && o.pay_status !== 'paid') fail(400, 'Finish paying for this order first, or cancel it and order again.');
+      const ctx = await riderCtx(sb), j = jobOf(o, ctx, true), t = o.rider_times || {};
+      const items = Array.isArray(o.items) ? o.items : [];
+      for (const pid of pids) {
+        const it = items.find((i: Any) => i.pid === pid); if (!it) fail(400, 'That item is no longer in this order.');
+        const idx = j.stores.findIndex((s: Any) => s.id === it.store);
+        if (t['p' + idx] || (o.rider_id && Number(o.rider_stop) > idx)) fail(400, `${(ctx.prods.find((p: Any) => p.id === pid) || {}).name || 'That item'} was already collected from the store, so it can't be taken out now.`);
+      }
+      if (items.filter((i: Any) => !pids.includes(i.pid)).length === 0) fail(400, 'That would leave the order empty. Cancel the order instead.');
+      const r = await removeLines(sb, o, pids, 'customer', 'customer');
+      const names = pids.map(pid => (ctx.prods.find((p: Any) => p.id === pid) || {}).name || pid);
+      const stores = [...new Set(items.filter((i: Any) => pids.includes(i.pid)).map((i: Any) => i.store))] as string[];
+      const { data: told } = await sb.from('order_stores').select('store_id').eq('order_id', o.id).in('store_id', stores).not('alerted_at', 'is', null);
+      for (const row of told || []) {
+        const here = items.filter((i: Any) => pids.includes(i.pid) && i.store === row.store_id).map((i: Any) => (ctx.prods.find((p: Any) => p.id === i.pid) || {}).name || i.pid);
+        await partnerSms(sb, [row.store_id], () => `FULLPOT order ${o.id} changed: the customer took out ${here.join(', ')}. Don't pack ${here.length > 1 ? 'them' : 'it'}.`);
+      }
+      await logEvent(sb, { type: 'order_items_removed', customer_id: c.id, data: { order: o.id, pids, value: r.removed, refund: r.refund }, ip, ua });
+      await orderUpdate(sb, o, 'Order updated', `We took ${names.join(', ')} out of order ${o.id}. New total GH₵${r.total.toFixed(2)}.${r.refund ? ` We'll refund GH₵${r.refund.toFixed(2)} to your ${/MoMo|Money|Cash/i.test(o.pay_method) ? 'wallet' : 'card'}.` : ''}`).catch(() => null);
+      return json({ orders: await myOrders(sb, c.id), notice: `Done. ${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} out of your order. New total GH₵${r.total.toFixed(2)}.${r.refund ? ` GH₵${r.refund.toFixed(2)} will be refunded to you.` : ''}` });
     } else if (act === 'verify') {
       const before = o.pay_status, n = await checkPayment(sb, o);
       if (n.pay_status !== before) await logEvent(sb, { type: 'payment_' + n.pay_status, customer_id: c.id, data: { order: o.id, total: o.total }, ip, ua });
@@ -824,7 +1029,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const since = new Date(Date.now() - 7 * DAY * 1000).toISOString();
       const { data: rows } = await sb.from('order_stores').select('*, orders(*, riders(name,phone,lat,lng,loc_at))').eq('store_id', sid).gte('created_at', since).order('created_at', { ascending: false }).limit(80);
       const orders = (rows || []).filter((r: Any) => r.orders).map((r: Any) => partnerView(r.orders, r, sid, ctx));
-      return json({ partner: { name: p.name, role: p.role, sms: p.sms }, store: p.stores ? { id: p.stores.id, name: p.stores.name, area: p.stores.area } : { id: sid, name: sid }, orders });
+      sweepNow(sb).catch(e => console.error('sweep', e));
+      return json({ partner: { name: p.name, role: p.role, sms: p.sms }, store: p.stores ? { id: p.stores.id, name: p.stores.name, area: p.stores.area } : { id: sid, name: sid }, orders, contact: await contactInfo(sb), tickets: await myTickets(sb, { partner_id: p.id }) });
     }
     const oid = str(body.id, 20);
     if ((sub === 'seen' || sub === 'ready') && method === 'POST') {
@@ -837,6 +1043,46 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       return json({ ok: true });
     }
     if (sub === 'sms' && method === 'POST') { await sb.from('partners').update({ sms: !!body.sms }).eq('id', p.id); return json({ ok: true }); }
+    if (sub === 'missing' && method === 'POST') {
+      const pid = str(body.pid, 30);
+      const [{ data: row }, { data: o }] = await Promise.all([sb.from('order_stores').select('*').eq('order_id', oid).eq('store_id', sid).maybeSingle(), sb.from('orders').select('*').eq('id', oid).maybeSingle()]);
+      if (!row || !o) fail(404, 'Order not found for your store.');
+      if (o.cancelled || o.stage >= 4) fail(400, 'This order is closed.');
+      const it = (o.items || []).find((i: Any) => i.pid === pid && i.store === sid);
+      const missing = { ...(row.missing || {}) };
+      if (body.missing === false) {
+        if (!missing[pid] || missing[pid].choice === 'refund') fail(400, 'This item was already taken out of the order.');
+        delete missing[pid];
+        await sb.from('order_stores').update({ missing }).eq('order_id', oid).eq('store_id', sid);
+        return json({ ok: true });
+      }
+      if (!it) fail(400, 'That item is not in this order.');
+      const ctx = await riderCtx(sb), name = (ctx.prods.find((x: Any) => x.id === pid) || {}).name || pid, store = p.stores?.name || 'the store';
+      const choice = subChoice(o), now = new Date().toISOString();
+      missing[pid] = { choice, at: now, by: p.id };
+      await sb.from('order_stores').update({ missing, seen_at: row.seen_at || now }).eq('order_id', oid).eq('store_id', sid);
+      const { data: cust } = await sb.from('customers').select('name,phone').eq('id', o.customer_id).maybeSingle();
+      if (choice === 'refund') {
+        if ((o.items || []).length <= 1) {
+          await teamAlert(sb, `oos_last:${oid}:${pid}`, 'out_of_stock', 'urgent', `${store} is out of ${name}, the only item in order ${oid}. Call ${cust?.name || 'the customer'} (0${cust?.phone || ''}) and cancel or change the order.`, { order_id: oid, store_id: sid });
+        } else {
+          const r = await removeLines(sb, o, [pid], 'store_out', 'partner:' + p.id);
+          await orderUpdate(sb, o, 'An item is out of stock', `${name} is out of stock at ${store}, so we left it out of order ${oid}, as you asked.${r.refund ? ` We'll refund GH₵${r.refund.toFixed(2)}.` : ` Your new total is GH₵${r.total.toFixed(2)}.`}`).catch(() => null);
+        }
+      } else if (choice === 'call') {
+        await teamAlert(sb, `oos_call:${oid}:${pid}`, 'out_of_stock', 'warn', `${store} is out of ${name} for order ${oid}. The customer asked to be called first: call ${cust?.name || 'them'} on 0${cust?.phone || ''}, then tell the store what to pack.`, { order_id: oid, store_id: sid });
+        await orderUpdate(sb, o, 'An item is out of stock', `${name} is out of stock at ${store}. You asked us to call you first, so FULLPOT will call you in a few minutes about order ${oid}.`).catch(() => null);
+      } else {
+        await orderUpdate(sb, o, 'An item is out of stock', `${name} is out of stock at ${store}, so the store is packing the closest match at the same price or less for order ${oid}. Tell us in Help if you'd rather leave it out.`).catch(() => null);
+      }
+      await logEvent(sb, { type: 'partner_out_of_stock', customer_id: o.customer_id, data: { order: oid, store: sid, pid, choice, partner: p.id }, ip, ua });
+      return json({ ok: true, choice });
+    }
+    if (sub === 'support' && method === 'POST') {
+      const message = str(body.message, 2000).trim(); if (!message) fail(400, 'Write your message first.');
+      await newTicket(sb, { partner_id: p.id, order_id: str(body.order_id, 20) || null, category: str(body.category, 40) || 'Store message', message, source: 'partner' }, `${p.name} at ${p.stores?.name || sid} (0${p.phone})`);
+      return json({ ok: true, tickets: await myTickets(sb, { partner_id: p.id }) });
+    }
     fail(404, 'Not found');
   }
 
@@ -894,8 +1140,14 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const rlog = (type: string, data: Any, cid?: string) => logEvent(sb, { type: 'rider_' + type, customer_id: cid || null, data: { rider: r.id, name: r.name, ...data }, ip, ua });
     await sb.from('riders').update({ last_seen: new Date().toISOString() }).eq('id', r.id);
     if (sub === 'me' && method === 'GET') {
-      const [job, stats] = await Promise.all([riderJob(sb, r, ctx), riderStats(sb, r)]);
-      return json({ rider: pubRider(r), job, stats, rates: ctx.rates });
+      const [job, stats, contact, tickets] = await Promise.all([riderJob(sb, r, ctx), riderStats(sb, r), contactInfo(sb), myTickets(sb, { rider_id: r.id })]);
+      sweepNow(sb).catch(e => console.error('sweep', e));
+      return json({ rider: pubRider(r), job, stats, rates: ctx.rates, contact, tickets });
+    }
+    if (sub === 'support' && method === 'POST') {
+      const message = str(body.message, 2000).trim(); if (!message) fail(400, 'Write your message first.');
+      await newTicket(sb, { rider_id: r.id, order_id: str(body.order_id, 20) || null, category: str(body.category, 40) || 'Rider message', message, source: 'rider' }, `Rider ${r.name} (0${r.phone})`);
+      return json({ ok: true, tickets: await myTickets(sb, { rider_id: r.id }) });
     }
     if (sub === 'online' && method === 'POST') {
       const patch: Any = body.online != null ? { online: !!body.online } : {};
@@ -1111,9 +1363,17 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const c = await customer(req, sb);
     const message = str(body.message, 2000).trim();
     if (!message) fail(400, 'Tell us what went wrong');
-    const { data } = await sb.from('support').insert({ customer_id: c.id, message }).select('id').single();
-    await logEvent(sb, { type: 'support_request', customer_id: c.id, data: { id: data?.id }, ip, ua });
-    return json({ ok: true, ref: data?.id });
+    if (await countSince(sb, 'support', 'customer_id', c.id, 60) >= 10) fail(429, 'You have sent a lot of messages. We will get back to you soon.');
+    let order_id = str(body.order_id, 20) || null;
+    if (order_id) { const { data: mine } = await sb.from('orders').select('id').eq('id', order_id).eq('customer_id', c.id).maybeSingle(); if (!mine) order_id = null; }
+    const row = await newTicket(sb, { customer_id: c.id, order_id, category: str(body.category, 40) || 'Other', message, photo: imgOk(body.photo, 400000) ? body.photo : null, source: 'customer' },
+      `${c.name || 'A customer'} (0${c.phone})`);
+    await logEvent(sb, { type: 'support_request', customer_id: c.id, data: { id: row?.id, category: body.category, order: order_id }, ip, ua });
+    return json({ ok: true, ref: row?.id, tickets: await myTickets(sb, { customer_id: c.id }) });
+  }
+  if (route === 'support' && method === 'GET') {
+    const c = await customer(req, sb);
+    return json({ tickets: await myTickets(sb, { customer_id: c.id }), contact: await contactInfo(sb) });
   }
   if (route === 'events' && method === 'POST') {
     const c = await customer(req, sb, false).catch(() => null);
@@ -1206,10 +1466,10 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     }
     if (sub === 'overview') {
       const cnt = async (t: string, f: (x: Any) => Any) => (await f(sb.from(t).select('id', { count: 'exact', head: true }))).count || 0;
-      const [custTotal, custToday, ordersToday, eventsToday, activeNow, ordersOpen, supportOpen, paidToday, recent, statusRows, anonToday] = await Promise.all([
+      const [custTotal, custToday, ordersToday, eventsToday, activeNow, ordersOpen, supportOpen, alertsOpen, paidToday, recent, statusRows, anonToday] = await Promise.all([
         cnt('customers', x => x), cnt('customers', x => x.gte('created_at', T)), cnt('orders', x => x.gte('created_at', T)),
         cnt('events', x => x.gte('created_at', T)), sb.from('events').select('customer_id,anon_id').gte('created_at', since(0.25)).limit(2000),
-        cnt('orders', x => x.eq('cancelled', false).lt('stage', 4)), cnt('support', x => x.eq('status', 'open')),
+        cnt('orders', x => x.eq('cancelled', false).lt('stage', 4)), cnt('support', x => x.eq('status', 'open')), cnt('alerts', x => x.eq('status', 'open')),
         sb.from('orders').select('total').eq('pay_status', 'paid').gte('created_at', T),
         sb.from('events').select('*').order('created_at', { ascending: false }).limit(60),
         sb.from('orders').select('stage,cancelled,pay_status,total,created_at').gte('created_at', since(24 * 30)).limit(5000),
@@ -1222,7 +1482,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       for (const o of statusRows.data || []) { const d = String(o.created_at).slice(0, 10); days[d] ||= { orders: 0, revenue: 0 }; days[d].orders++; if (o.pay_status === 'paid' || (o.stage === 4 && !o.cancelled)) days[d].revenue += Number(o.total); }
       const ids = Array.from(new Set((recent.data || []).map((e: Any) => e.customer_id).filter(Boolean)));
       const { data: names } = ids.length ? await sb.from('customers').select('id,name,phone').in('id', ids) : { data: [] as Any[] };
-      return json({ stats: { custTotal, custToday, ordersToday, eventsToday, activeNow: act.size, ordersOpen, supportOpen, revenueToday: rev, visitorsToday }, days, recent: recent.data || [], names: names || [] });
+      sweepNow(sb).catch(e => console.error('sweep', e));
+      return json({ stats: { custTotal, custToday, ordersToday, eventsToday, activeNow: act.size, ordersOpen, supportOpen, alertsOpen, revenueToday: rev, visitorsToday }, days, recent: recent.data || [], names: names || [] });
     }
     if (sub === 'orders') {
       let x = sb.from('orders').select('*, customers(name,phone), rider:riders(name,phone)').order('created_at', { ascending: false }).limit(300);
@@ -1230,6 +1491,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       if (st === 'open') x = x.eq('cancelled', false).lt('stage', 4);
       else if (st === 'delivered') x = x.eq('stage', 4);
       else if (st === 'cancelled') x = x.eq('cancelled', true);
+      if (q.get('q')) x = x.eq('id', str(q.get('q'), 20));
       return json({ orders: (await x).data || [] });
     }
     if (sub === 'riders') {
@@ -1389,8 +1651,12 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       return json({ partners: ps || [], stores: st || [], stats });
     }
     if (sub === 'support' && method === 'GET') {
-      const { data } = await sb.from('support').select('*, customers(name,phone)').order('created_at', { ascending: false }).limit(300);
-      return json({ support: data || [] });
+      sweepNow(sb).catch(e => console.error('sweep', e));
+      const [{ data }, { data: refunds }, { data: alerts }, contact] = await Promise.all([
+        sb.from('support').select('*, customers(name,phone), riders(name,phone), partners(name,phone,store_id)').order('created_at', { ascending: false }).limit(300),
+        sb.from('refunds').select('*, orders(pay_method,pay_ref,pay_status,total,customers(name,phone))').order('created_at', { ascending: false }).limit(200),
+        sb.from('alerts').select('*').order('created_at', { ascending: false }).limit(150), contactInfo(sb)]);
+      return json({ support: data || [], refunds: refunds || [], alerts: alerts || [], contact, watch: WATCH });
     }
     const audit = (type: string, data: Any) => logEvent(sb, { type: 'admin_' + type, data: { admin: a.u, ...data }, ip, ua });
     const audienceOf = async (au: Any) => {
@@ -1458,7 +1724,12 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         const [t, b] = STAGE_MSG[patch.stage];
         await orderUpdate(sb, { id, customer_id: o.customer_id }, t, b.replace('{id}', id)).catch(e => console.error('notify', e));
       }
-      if (patch.cancelled === true) await partnerCancel(sb, id).catch(() => null);
+      if (patch.cancelled === true) {
+        await partnerCancel(sb, id).catch(() => null);
+        const { data: pc } = await sb.from('orders').select('id,total,pay_status').eq('id', id).single();
+        const { count: had } = await sb.from('refunds').select('id', { count: 'exact', head: true }).eq('order_id', id);
+        if (pc && ['paid', 'refund_due'].includes(pc.pay_status) && !had) { await sb.from('refunds').insert({ order_id: id, amount: Number(pc.total), reason: 'Order cancelled by FULLPOT', by: a.u }); await sb.from('orders').update({ pay_status: 'refund_due' }).eq('id', id); }
+      }
       if (patch.pay_status && ['paid', 'cash'].includes(patch.pay_status)) { const { data: full } = await sb.from('orders').select('*').eq('id', id).single(); await partnerAlert(sb, full).catch(() => null); }
       if (patch.cancelled === true && o) await orderUpdate(sb, { id, customer_id: o.customer_id }, 'Order cancelled', `Order ${id} was cancelled. Contact FullPot support if you have questions.`).catch(() => null);
       await audit('order', { id, ...patch });
@@ -1571,7 +1842,64 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       await audit('rider_pay', v);
       return json({ ok: true });
     }
-    if (sub === 'support') { await sb.from('support').update({ status: str(body.status, 20) }).eq('id', Number(body.id)); await audit('support', { id: body.id, status: body.status }); return json({ ok: true }); }
+    if (sub === 'support') {
+      const id = Number(body.id), patch: Any = { updated_at: new Date().toISOString() };
+      if (body.status) patch.status = ['open', 'in_progress', 'resolved'].includes(body.status) ? body.status : 'open';
+      const reply = str(body.reply, 1500).trim();
+      if (reply) { patch.reply = reply; patch.replied_at = new Date().toISOString(); if (!body.status) patch.status = 'in_progress'; }
+      const { data: t } = await sb.from('support').update(patch).eq('id', id).select('*, customers(id,phone,state,blocked), riders(phone), partners(phone)').single();
+      if (reply && t) {
+        const msg = `FULLPOT support (#${id}): ${reply}`;
+        if (t.source === 'customer' && t.customers) await notify(sb, [t.customers], { title: 'FULLPOT support replied', body: reply, url: '/fullpot?help=1', kind: 'update', tag: 'support-' + id }, { push: true, inbox: true, sms: !!body.sms });
+        else if (t.source === 'rider' && t.riders?.phone) await sendSms(t.riders.phone, msg);
+        else if (t.source === 'partner' && t.partners?.phone) await sendSms(t.partners.phone, msg);
+      }
+      await audit('support', { id, status: patch.status, replied: !!reply });
+      return json({ ok: true });
+    }
+    if (sub === 'refund') {
+      const order_id = str(body.order_id, 20), amount = Math.round(Number(body.amount) * 100) / 100;
+      const { data: o } = await sb.from('orders').select('id,total,pay_status').eq('id', order_id).maybeSingle();
+      if (!o) fail(404, 'Order not found');
+      if (!(amount > 0) || amount > Number(o.total)) fail(400, `Enter an amount between GH₵0.01 and GH₵${Number(o.total).toFixed(2)}.`);
+      await sb.from('refunds').insert({ order_id, amount, reason: str(body.reason, 200) || 'Refund from support', support_id: Number(body.support_id) || null, by: a.u });
+      await audit('refund_created', { order: order_id, amount });
+      return json({ ok: true });
+    }
+    if (sub === 'refund/send') {
+      const { data: rf } = await sb.from('refunds').select('*, orders(*)').eq('id', Number(body.id)).maybeSingle();
+      if (!rf) fail(404, 'Refund not found');
+      if (rf.status !== 'due' && rf.status !== 'failed') fail(400, 'This refund was already handled.');
+      if (!rf.orders?.pay_ref || rf.orders.pay_status !== 'paid' && rf.orders.pay_status !== 'refund_due') fail(400, 'This order was not paid online, so there is nothing to refund through Paystack. Pay the customer another way and mark it paid.');
+      const r = await paystack('/refund', { method: 'POST', body: JSON.stringify({ transaction: rf.orders.pay_ref, amount: Math.round(Number(rf.amount) * 100), currency: 'GHS', merchant_note: `${rf.reason} (${rf.order_id})`, customer_note: `FULLPOT refund for order ${rf.order_id}` }) });
+      const ok = !!r?.status;
+      await sb.from('refunds').update({ status: ok ? 'sent' : 'failed', paystack_id: ok ? String(r.data?.id || '') : null, message: str(r?.message, 300), sent_at: ok ? new Date().toISOString() : null, by: a.u }).eq('id', rf.id);
+      if (ok) {
+        const { data: left } = await sb.from('refunds').select('amount').eq('order_id', rf.order_id).in('status', ['sent', 'manual']);
+        const all = (left || []).reduce((x: number, y: Any) => x + Number(y.amount), 0);
+        if (rf.orders.cancelled || all >= Number(rf.orders.total) - 0.01) await sb.from('orders').update({ pay_status: 'refunded' }).eq('id', rf.order_id);
+        await orderUpdate(sb, rf.orders, 'Refund on its way', `We sent a refund of GH₵${Number(rf.amount).toFixed(2)} for order ${rf.order_id}. It usually reaches your wallet or card within a few days.`).catch(() => null);
+      }
+      await audit('refund_sent', { id: rf.id, ok, message: r?.message });
+      if (!ok) fail(400, 'Paystack said: ' + (r?.message || 'no answer') + '. You can try again, or pay the customer another way and mark it paid.');
+      return json({ ok: true });
+    }
+    if (sub === 'refund/mark') {
+      const st = body.status === 'cancelled' ? 'cancelled' : 'manual';
+      const { data: rf } = await sb.from('refunds').update({ status: st, sent_at: new Date().toISOString(), by: a.u, message: str(body.note, 300) || null }).eq('id', Number(body.id)).in('status', ['due', 'failed']).select('*, orders(id,customer_id,total,cancelled)').maybeSingle();
+      if (!rf) fail(400, 'This refund was already handled.');
+      if (st === 'manual') await orderUpdate(sb, rf.orders, 'Refund sent', `We refunded GH₵${Number(rf.amount).toFixed(2)} for order ${rf.order_id}.`).catch(() => null);
+      await audit('refund_marked', { id: rf.id, status: st });
+      return json({ ok: true });
+    }
+    if (sub === 'alert') { await resolveAlerts(sb, [Number(body.id)], a.u); await audit('alert_resolved', { id: body.id }); return json({ ok: true }); }
+    if (sub === 'contact') {
+      const clean = (v: Any) => str(v, 20).replace(/[^\d+]/g, '');
+      const value = { phone: clean(body.phone), whatsapp: clean(body.whatsapp), email: str(body.email, 120).trim(), hours: str(body.hours, 120).trim() };
+      await sb.from('settings').upsert({ key: 'contact', value });
+      await audit('contact', value);
+      return json({ ok: true, contact: value });
+    }
     if (sub === 'customer') {
       const id = str(body.id, 60);
       if (body.plus_months != null) {

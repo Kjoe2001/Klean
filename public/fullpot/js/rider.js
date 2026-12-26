@@ -68,7 +68,7 @@ function screenFor(j){
   return j.status==="outside"?"handover":"tocust";
 }
 async function load(){
-  try{const d=await call("rider/me");R.rider=d.rider;R.stats=d.stats;R.job=d.job;R.online=!!d.rider.online;
+  try{const d=await call("rider/me");R.rider=d.rider;R.stats=d.stats;R.job=d.job;R.online=!!d.rider.online;R.contact=d.contact||{};R.tickets=d.tickets||[];
     if(R.job)R.online=true;
     set({screen:screenFor(R.job)});if(R.online)startOnline(false);
   }catch(e){if(e.status===401||e.status===403){set({screen:"login"});if(e.status===403)toast(e.message)}else{set({screen:"login"});toast(e.message)}}
@@ -247,7 +247,7 @@ function sToStore(){
    <div class="ticket" style="margin-top:16px"><div class="eb">Show this at the counter</div><div class="t" style="font-size:34px;margin-top:4px;letter-spacing:.02em">${esc(j.id)}</div>
     <div class="small" style="font-weight:800;margin-top:6px">${its.length} item${its.length>1?"s":""} · ${Math.max(1,Math.ceil(its.length/4))} bag${its.length>4?"s":""}</div></div>
    <div class="row" style="gap:12px;margin-top:18px"><a class="btn ghost sm" style="flex:1" href="${navUrl(s.lat,s.lng,s.name)}" target="_blank" rel="noopener">${icon("Location",22)} Directions</a>${j.stop===0?`<button class="btn ghost sm" style="flex:1" data-act="release">Give back</button>`:""}</div>
-   <button class="btn" style="margin-top:16px" data-act="arrived" ${R.busy?"disabled":""}>I'm at the store</button></div>`;
+   <button class="btn" style="margin-top:16px" data-act="arrived" ${R.busy?"disabled":""}>I'm at the store</button>${callUs()}</div>`;
 }
 function sPick(){
   const j=R.job,s=j.stores[j.stop],its=j.items.filter(x=>x.store===s.id);
@@ -256,10 +256,11 @@ function sPick(){
    <div class="row"><div style="flex:1"><div class="eb">${esc(s.name)}</div><h1 style="font-size:28px;margin-top:4px">Check the bags</h1></div><div class="t" style="font-size:26px">${got}/${its.length}</div></div>
    <p class="small" style="font-weight:700;margin-top:6px">Tick each item as you see it in the bag. Missing or damaged? Tap <b>Problem</b>.</p>
    <div class="card" style="margin-top:14px;padding:4px 14px">
-   ${its.map(x=>{const c=j.checks[x.pid];return `<div class="item"><img src="${img(x.pid)}" alt="" onerror="this.src='img/fp-coin.svg'"><div style="flex:1;min-width:0"><b style="font-size:15px">${x.qty} × ${esc(x.name)}</b><div class="small muted" style="font-weight:700">${c&&c.problem?`<span style="color:var(--red)">${esc(c.problem)}: ${c.action==="swap"?"swapped for "+esc(c.note):"left out, refund"}</span>`:`${esc(x.level)}${x.unit?" · "+esc(x.unit):""}`}${x.cold?" · <b>cold</b>":""}</div>
+   ${its.map(x=>{const c=j.checks[x.pid];return `<div class="item"><img src="${img(x.pid)}" alt="" onerror="this.src='img/fp-coin.svg'"><div style="flex:1;min-width:0"><b style="font-size:15px">${x.qty} × ${esc(x.name)}</b>${(j.swap||{})[x.pid]?`<div class="small" style="font-weight:800;color:#8a5a00;background:#fff3d6;border-radius:8px;padding:3px 7px;margin:3px 0">${esc(SWAP[j.swap[x.pid]]||SWAP.backup)}</div>`:""}<div class="small muted" style="font-weight:700">${c&&c.problem?`<span style="color:var(--red)">${esc(c.problem)}: ${c.action==="swap"?"swapped for "+esc(c.note):"left out, refund"}</span>`:`${esc(x.level)}${x.unit?" · "+esc(x.unit):""}`}${x.cold?" · <b>cold</b>":""}</div>
      ${c?"":`<button class="small" style="font-weight:900;text-decoration:underline;margin-top:2px" data-act="problem" data-pid="${esc(x.pid)}">Problem</button>`}</div>
      <button class="tick ${c?"on":""}" data-act="tick" data-pid="${esc(x.pid)}" aria-label="Tick">${c?`<svg width="20" height="20" viewBox="0 0 20 20"><path d="M3,10 L8,15 L17,5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`:""}</button></div>`}).join("")}</div>
    <div class="row" style="margin-top:14px;font-weight:800">${icon("Bag",30)}<span class="small">Seal each bag with a FULLPOT sticker before you leave.</span></div>
+   ${s.ready?"":`<p class="small muted" style="font-weight:700;margin-top:10px">Store not ready after 10 minutes? We remind them automatically. You can also call FULLPOT.</p>`}${callUs()}
    <button class="btn ${all?"":"ghost"}" style="margin-top:16px;${all?"":"opacity:.6"}" data-act="${all?"leavestore":"needall"}" ${R.busy?"disabled":""}>${all?(j.stop+1<j.stores.length?"Bags sealed · next store":"Bags sealed · go to "+esc(j.cust.name.split(" ")[0])):`Tick all ${its.length} items`}</button></div>`;
 }
 function sArea(){
@@ -346,6 +347,16 @@ function sInbox(){
   return `<div class="scroll"><h1 style="margin-top:4px">Inbox</h1>
    <div style="margin-top:14px">${rows.length?rows.map(x=>`<div class="card row" style="margin-bottom:12px;align-items:flex-start">${icon(x[0],38)}<div style="flex:1"><div class="row"><b>${esc(x[1])}</b><div class="sp"></div><span class="small muted">${x[3]?new Date(x[3]).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):""}</span></div><div class="small" style="font-weight:700;margin-top:3px">${esc(x[2])}</div></div></div>`).join(""):`<p class="small muted">Ratings from customers and payout updates show here.</p>`}</div></div>${nav()}`;
 }
+const SWAP={backup:"Store is out of this: they pack the closest match",call:"Store is out of this: FULLPOT is calling the customer. Wait for the store before you leave"};
+const waNum=v=>String(v||"").replace(/\D/g,"").replace(/^0/,"233");
+function callUs(){const k=R.contact||{};return k.phone||k.whatsapp?`<div class="row" style="gap:10px;margin-top:12px">${k.phone?`<a class="btn ghost sm" style="flex:1" href="tel:${esc(k.phone)}">${icon("Call",22)} Call FULLPOT</a>`:""}${k.whatsapp?`<a class="btn ghost sm" style="flex:1" href="https://wa.me/${waNum(k.whatsapp)}" target="_blank" rel="noopener">WhatsApp us</a>`:""}</div>`:""}
+function helpCard(){const tk=R.tickets||[],k=R.contact||{};
+  return `<h2 style="margin:22px 0 8px">Need FULLPOT?</h2>
+   <div class="card"><p class="small muted" style="font-weight:600">A store isn't ready, a customer isn't answering, a pay problem, or an accident? Call us or send a message.</p>${callUs()}${k.hours?`<div class="small muted" style="font-weight:700;margin-top:6px">${esc(k.hours)}</div>`:""}
+    <select id="rx_c" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;margin-top:12px;font:inherit;background:#fff">${["Store problem","Customer problem","My pay","Accident or safety","App problem","Other"].map(c=>`<option>${c}</option>`).join("")}</select>
+    <textarea id="rx_m" rows="3" maxlength="2000" placeholder="Write your message" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;margin-top:8px;font:inherit"></textarea>
+    <button class="btn sm" style="margin-top:10px" data-act="sendmsg">Send message</button>
+    ${tk.slice(0,5).map(t=>`<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><b style="font-size:14px">${esc(t.category)}${t.order_id?" · "+esc(t.order_id):""}</b><div class="small muted" style="font-weight:600">${esc(t.message)}</div>${t.reply?`<div class="small" style="font-weight:800;color:var(--green,#0F4D33)">FULLPOT: ${esc(t.reply)}</div>`:""}<div class="small muted" style="font-weight:700">${t.status==="resolved"?"Sorted":t.status==="in_progress"?"Working on it":"Received"}</div></div>`).join("")}</div>`}
 function sMe(){
   const r=R.rider,st=R.stats||{},docs=r.docs||{},ini=r.name.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase();
   const D=[["ghana_card","Ghana Card"],["licence","Rider licence (A)"],["insurance","Bike insurance"],["roadworthy","Roadworthy"]];
@@ -357,6 +368,7 @@ function sMe(){
    <h2 style="margin:22px 0 8px">Documents</h2>
    <p class="small muted" style="font-weight:600;margin-bottom:8px">Take a clear photo of each document. FULLPOT checks them and marks them verified.</p>
    <div class="card list" style="padding:2px 14px">${D.map(([k,l])=>{const v=docs[k]||"No photo yet",has=(r.docPhotos||[]).includes(k);return `<div class="li">${icon("Doc",30)}<div style="flex:1"><b>${l}</b><div class="small muted" style="font-weight:700">${esc(v)}</div></div>${/verified/i.test(v)?icon("Done",24):""}<label class="pill ${has?"":"red"}" style="cursor:pointer">${has?"Replace":"Upload"}<input type="file" accept="image/*" data-up="doc" data-doc="${k}" style="display:none"></label></div>`}).join("")}</div>
+   ${helpCard()}
    ${installCard("me")}
    <div class="row" style="gap:12px;margin-top:18px"><a class="btn sm" style="flex:1" href="tel:112">${icon("Shield",22)} Emergency 112</a></div>
    <button class="small" style="display:block;margin:16px auto 0;font-weight:900;text-decoration:underline" data-act="logout">Log out</button></div>${nav()}`;
@@ -445,6 +457,8 @@ const A={
   next(){set({screen:"home",tab:"jobs",done:null});fetchOffers()},
   async break(){try{await call("rider/online",{online:false})}catch(e){}R.online=false;stopOnline();set({screen:"home",tab:"jobs",done:null,offers:[]})},
   async cashout(){if(!confirm(`Cash out ${mtxt(R.stats.balance)} to MoMo ${R.rider.momo||R.rider.phone}?`))return;R.busy=true;render();try{const d=await call("rider/cashout",{});R.stats=d.stats;R.busy=false;render();toast("Payout requested. FULLPOT sends it to your MoMo.")}catch(e){R.busy=false;render();toast(e.message)}},
+  async sendmsg(b){const m=(document.getElementById("rx_m").value||"").trim();if(!m)return toast("Write your message first");b.disabled=true;
+    try{const d=await call("rider/support",{message:m,category:document.getElementById("rx_c").value,order_id:R.job?R.job.id:null});R.tickets=d.tickets||[];document.getElementById("rx_m").value="";toast("Sent. FULLPOT will get back to you.");render()}catch(e){b.disabled=false;toast(e.message)}},
   async logout(){try{await call("rider/logout",{})}catch(e){}stopOnline();set({screen:"login",rider:null,job:null,online:false,offers:[]})},
 };
 document.addEventListener("click",e=>{
@@ -455,10 +469,12 @@ document.addEventListener("click",e=>{
   if(b.disabled)return;
   const f=A[a];if(f)Promise.resolve(f(b,e)).catch(()=>{});
 });
-async function refreshStats(){try{const d=await call("rider/me");R.stats=d.stats;R.rider=d.rider;render()}catch(e){}}
+async function refreshStats(){try{const d=await call("rider/me");R.stats=d.stats;R.rider=d.rider;R.contact=d.contact||R.contact;R.tickets=d.tickets||R.tickets;if(!R.sheet&&!(document.activeElement&&document.activeElement.id==="rx_m"))render()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&R.rider&&!R.busy){call("rider/me").then(d=>{R.stats=d.stats;R.rider=d.rider;const was=R.job;R.job=d.job;if(!d.job&&was&&R.screen!=="done"){set({screen:"home"});toast("Your trip was cancelled or reassigned.")}else render()}).catch(()=>{})}});
 // keep the job in sync (admin can cancel or reassign)
-setInterval(()=>{if(R.job&&!R.busy&&document.visibilityState==="visible")call("rider/me").then(d=>{if(!d.job&&R.job&&R.screen!=="done"){R.job=null;set({screen:"home"});toast("Your trip was cancelled or reassigned.")}}).catch(()=>{})},30000);
+setInterval(()=>{if(R.job&&!R.busy&&document.visibilityState==="visible")call("rider/me").then(d=>{R.contact=d.contact||R.contact;R.tickets=d.tickets||R.tickets;if(!d.job&&R.job&&R.screen!=="done"){R.job=null;set({screen:"home"});toast("Your trip was cancelled or reassigned.")}
+    else if(d.job&&R.job&&d.job.id===R.job.id){const before=JSON.stringify([R.job.swap,R.job.items.length,R.job.stores.map(x=>x.ready)]);R.job.swap=d.job.swap;R.job.items=d.job.items;R.job.stores.forEach((x,i)=>{if(d.job.stores[i])x.ready=d.job.stores[i].ready});
+      if(before!==JSON.stringify([R.job.swap,R.job.items.length,R.job.stores.map(x=>x.ready)])&&!R.sheet){render();toast("The order was updated by the store or customer.")}}}).catch(()=>{})},30000);
 
 function clock(){const c=$("clock");if(c)c.textContent=new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}
 function fit(){const ph=document.querySelector(".phone");if(innerWidth<=800){ph.style.zoom=1;return}ph.style.zoom=Math.min(1,(innerHeight-40)/864).toFixed(3)}

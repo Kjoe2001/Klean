@@ -38,6 +38,7 @@
     stores: o.stores || [], km: Number(o.km) || 5, meals: o.meals, plan: o.plan, cancelled: o.cancelled, rating: o.rating || undefined,
     payStatus: o.pay_status, payRef: o.pay_ref, created: o.created_at,
     code: o.handover_code || null, rider: o.rider ? String(o.rider.name || '').split(' ')[0] : null, riderPhone: o.rider ? o.rider.phone : null, riderStatus: o.rider_status || null,
+    items: Array.isArray(o.items) ? o.items : [], removed: Array.isArray(o.removed) ? o.removed : [],
   });
   function mergeOrders(S, list) {
     const cur = S.orders && S.orders[0] && S.orders[0].id;
@@ -45,7 +46,7 @@
     const next = list.map(mapOrder).map(o => (drafts[o.id] ? { ...o, draft: drafts[o.id] } : o));
     const i = next.findIndex(o => o.id === cur);
     if (i > 0) next.unshift(next.splice(i, 1)[0]);
-    const changed = JSON.stringify(next.map(o => [o.id, o.stage, o.cancelled, o.payStatus, o.code, o.riderStatus])) !== JSON.stringify((S.orders || []).map(o => [o.id, o.stage, o.cancelled, o.payStatus, o.code, o.riderStatus]));
+    const changed = JSON.stringify(next.map(o => [o.id, o.stage, o.cancelled, o.payStatus, o.code, o.riderStatus, o.tot, (o.items || []).length])) !== JSON.stringify((S.orders || []).map(o => [o.id, o.stage, o.cancelled, o.payStatus, o.code, o.riderStatus, o.tot, (o.items || []).length]));
     S.orders = next;
     return changed;
   }
@@ -100,6 +101,7 @@
           if (!SCOL[s.id]) SCOL[s.id] = "#5b4636";
           return { id: s.id, n: s.name, at: s.area, m: { dry: +s.mult.dry || 1, fresh: +s.mult.fresh || 1, meat: +s.mult.meat || 1 }, fee: Number(s.fee), kind: s.kind || "store", eta: 60, miss: [...(s.missing || []), ...inactive] };
         }));
+        FP.contact = cat.contact || {};
         if (cat.rev && window.REV) Object.assign(window.REV, cat.rev);
         if (window.DEALS) window.DEALS.splice(0, window.DEALS.length, ...(cat.deals || []));
         FP.px = {}; (cat.prices || []).forEach(r => { FP.px[r.store_id + ":" + r.product_id + ":" + r.tier] = Number(r.price); });
@@ -206,10 +208,28 @@
       if (r.error) return FP.ctx.toast(r.error);
       if (r.pay_url) { FP.ctx.toast("Opening secure payment…"); location.href = r.pay_url; } else if (r.notice) FP.ctx.toast(r.notice);
     },
-    async support(msg) {
-      const r = await call("support", { message: msg });
-      if (r.error) return FP.ctx.toast(r.error);
-      FP.ctx.note("We got your report", "Support will reply within 2 hours. Ref " + r.ref);
+    async support(x) {
+      const r = await call("support", { message: x.message, order_id: x.order_id || null, category: x.category || "Other", photo: x.photo || null });
+      if (r.error) { FP.ctx.toast(r.error); return false; }
+      if (r.tickets) FP.ctx.S.tickets = r.tickets;
+      FP.ctx.note("We got your message", "Ref " + r.ref + ". The FULLPOT team will reply here and on your phone.");
+      FP.ctx.toast("Sent. We'll get back to you.");
+      return true;
+    },
+    async tickets() {
+      const r = await call("support");
+      if (r.error) return false;
+      if (r.contact) FP.contact = r.contact;
+      FP.ctx.S.tickets = r.tickets || [];
+      return true;
+    },
+    async removeItems(o, pids) {
+      const r = await call("orders/" + o.id + "/remove", { pids });
+      if (r.error) { FP.ctx.toast(r.error); return false; }
+      if (r.orders) mergeOrders(FP.ctx.S, r.orders);
+      FP.ctx.note("Order " + o.id + " updated", r.notice || "Your order was changed.");
+      FP.ctx.toast(r.notice || "Order updated");
+      return true;
     },
     /* Claude, through the server. Tools run here in the app, as before. */
     async ai(msgs, opt) {
