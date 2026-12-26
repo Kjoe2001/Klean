@@ -717,11 +717,12 @@ function home(c){
   <div class="pop">${shown.map(m=>`<div class="pc${S.meals.includes(m.id)?" on":""}" data-k="${esc((m.n+" "+INFO[m.id][1]+" "+Object.keys(m.i).map(k=>P[k].n).join(" ")).toLowerCase())}"><button class="mopen" data-meal="${m.id}"><img src="img/m-${m.id}.webp" alt="" loading="lazy"><b>${esc(m.n)}</b>${mealAvoid(m).length?`<small class="warnf">Contains ${esc(mealAvoid(m).join(", ").toLowerCase())}</small>`:`<small>${INFO[m.id][0]} min</small>`}</button><div class="pf"><span>${gh(mealCost(m.id))}</span><button class="add" data-m="${m.id}" aria-pressed="${S.meals.includes(m.id)}" aria-label="${S.meals.includes(m.id)?"Remove":"Add"} ${esc(m.n)}">${S.meals.includes(m.id)?"✓":"+"}</button></div></div>`).join("")}</div>
   <div class="rew"><span class="ri"><img src="img/fp-coin.svg" alt=""></span><span><b>Pot Coins</b><small>${S.rew?`${S.orders.length*35} coins · free delivery at 500`:"Every cedi you save drops a coin in your pot. Coins pay for delivery."}</small></span><button class="join" data-act="join">${S.rew?"Joined ✓":"Join now"}</button></div>
   <button class="aicard" data-go="assist"><span class="spark">${icon.assist}</span><span><b>Ask FULLPOT AI</b><small>"Feed 6 for GH₵300" or "How do I cook waakye?"</small></span></button>
-  <h3>Already in my kitchen</h3>
-  <div class="hs">${PANTRY.map(p=>`<button class="pill" data-p="${p}" aria-pressed="${S.pantry.includes(p)}">${esc(P[p].n)}</button>`).join("")}</div>
+  <h3>What do you already have at home?</h3>
+  <p class="obp" style="margin:-4px 0 8px;font-size:13px">Tap anything you already have and we'll leave it out of your basket.</p>
+  <div class="hs" style="flex-wrap:wrap">${FP.homeItems(S).map(p=>`<button class="pill" data-p="${p}" aria-pressed="${S.pantry.includes(p)}">${S.pantry.includes(p)?"✓ ":""}${esc(P[p].n)}</button>`).join("")}</div>
   <h3>Partner stores near you <small>by distance</small></h3>
   <div class="stores">${[...STORES].sort((a,b)=>km(a)-km(b)).map(s=>`<div class="st${far(s)?" off":""}"><i style="background:${SCOL[s.id]}">${esc(s.n[0])}</i><b>${esc(s.n)}</b><small>${km(s).toFixed(1)} km · ${far(s)?"out of range":eta(s)+" min"}</small></div>`).join("")}</div>
-  <p class="demo">Sample stores and prices</p>`;
+`;
 }
 function basket(c){
   if(!c)return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Basket</b><span style="width:42px"></span></div><div class="empty">${plate(["#ef4a23","#ffc83d","#0f3b2c"])}<p>Nothing here yet.<small>Tell us the budget and we'll do the hustle.</small></p></div>`;
@@ -790,7 +791,7 @@ function orders(){
 let AI=null,busy=false,abort=null;
 S.chat=S.chat||[];
 try{AI=FP.ai}catch(_){}
-const SUGS=["Feed 6 people with jollof for under GH₵300","What can I cook for 4 with GH₵200?","Make my basket cheaper","How do I cook waakye?"];
+const SUGS=["I want to cook beef lasagne for 4","Feed 6 people with jollof for under GH₵300","What can I cook with GH₵200?","I have rice and eggs at home. What can I make?","How do I cook waakye?"];
 const LVL=["value","standard","premium"];
 function summary(){const c=cur();
   return {customer:S.user?.name,avoids:S.prefs.avoid.map(k=>AVOID.find(a=>a[0]===k)[1]),area:here().label,budget_ghs:S.budget,people:S.servings,meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n),
@@ -818,21 +819,25 @@ function applyPlan(x){
 const TOOLS=[
  {name:"get_basket",description:"Read the customer's current plan and basket: budget, people, meals, every item with price and store, total and whether it fits the budget.",inputSchema:{type:"object",properties:{}},execute:()=>summary()},
  {name:"get_catalog",description:"List the meals the app can shop for (ids and names) and the item ids that can be marked as already at home.",inputSchema:{type:"object",properties:{}},
-  execute:()=>({meals:MEALS.map(m=>({id:m.id,name:m.n,ingredients:Object.keys(m.i).map(k=>P[k].n)})),home_item_ids:PANTRY.map(p=>({id:p,name:P[p].n}))})},
+  execute:()=>({meals:MEALS.map(m=>({id:m.id,name:m.n,ingredients:Object.keys(m.i).map(k=>P[k].n)})),products:Object.entries(P).map(([id,p])=>({id,name:p.n,pack:p.u,category:p.c})),home_item_ids:Object.keys(P)})},
+ {name:"add_dish",description:"Add any dish the customer wants to cook, even if it isn't a catalog meal. Map its ingredients to catalog product ids with pack quantities for 4 people. The app adds it to the basket and returns the new basket.",
+  inputSchema:{type:"object",properties:{name:{type:"string",description:"Dish name, e.g. Beef lasagne"},description:{type:"string",description:"One short line about the dish"},ingredients:{type:"array",items:{type:"object",properties:{id:{type:"string",description:"Catalog product id"},qty:{type:"number",description:"Packs for 4 people, e.g. 1 or 0.5"}},required:["id","qty"]}},not_stocked:{type:"array",items:{type:"string"},description:"Ingredients FULLPOT doesn't sell"},replace_meals:{type:"boolean",description:"true to cook only this dish, false to add it to the other meals"},minutes:{type:"integer",description:"Rough cooking time in minutes"}},required:["name","ingredients"]},
+  execute:x=>FP.addDish(x)},
  {name:"update_plan",description:"Change the plan. The app then rebuilds the cheapest basket that fits the budget, swapping to cheaper brands if needed. Returns the new basket. Only include fields you want to change.",
-  inputSchema:{type:"object",properties:{budget_ghs:{type:"number"},people:{type:"integer"},meals:{type:"array",items:{type:"string"},description:"Replace all meals with these meal ids"},add_meals:{type:"array",items:{type:"string"}},remove_meals:{type:"array",items:{type:"string"}},already_at_home:{type:"array",items:{type:"string"},description:"Full list of item ids the customer already has"},shop_mode:{type:"string",enum:["auto","single","split"]},delivery:{type:"string",enum:["shared","asap"]},upgrade_brands:{type:"boolean"},fill_with_staples:{type:"boolean"},reset_brands:{type:"boolean"}}},
+  inputSchema:{type:"object",properties:{budget_ghs:{type:"number"},people:{type:"integer"},meals:{type:"array",items:{type:"string"},description:"Replace all meals with these meal ids"},add_meals:{type:"array",items:{type:"string"}},remove_meals:{type:"array",items:{type:"string"}},already_at_home:{type:"array",items:{type:"string"},description:"Full list of item ids the customer already has at home (any product id from get_catalog)"},shop_mode:{type:"string",enum:["auto","single","split"]},delivery:{type:"string",enum:["shared","asap"]},upgrade_brands:{type:"boolean"},fill_with_staples:{type:"boolean"},reset_brands:{type:"boolean"}}},
   execute:applyPlan},
  {name:"set_item_level",description:"Set one item's brand level (value, standard or premium). Use item ids from get_basket.",inputSchema:{type:"object",properties:{item_id:{type:"string"},level:{type:"string",enum:LVL}},required:["item_id","level"]},
   execute:x=>{if(!P[x.item_id])throw new Error("unknown item");S.tier[x.item_id]=LVL.indexOf(x.level);changed=true;render();return summary()}}
 ];
-const SYS=`You are FULLPOT AI, the friendly assistant inside FULLPOT, a grocery delivery app in Ghana. Customers set a budget in Ghana cedis (GH₵) and pick meals; the app picks ingredients from partner stores within budget.
+const SYS=`You are FULLPOT AI, the friendly free cooking assistant inside FULLPOT, a grocery delivery app in Ghana. FULLPOT's aim is to help people cook ANY food they want, from Ghanaian classics to dishes from anywhere in the world, within their budget in Ghana cedis (GH₵).
 - Use tools to read and change the basket. Call get_basket or get_catalog before stating facts. Quote prices only from tool results, never invent them.
+- When the customer wants to cook a dish that is not one of the catalog meals, call add_dish with the dish name and its ingredients mapped to catalog product ids (quantities are for 4 people, in packs as listed in the catalog). Put ingredients FULLPOT doesn't sell in not_stocked, and tell the customer to buy those elsewhere.
+- After adding or changing meals, ask the customer which ingredients they already have at home, listing the main ones briefly. When they answer, call update_plan with already_at_home (item ids) so those are removed from the basket. Do not ask again if they already answered for these items.
 - When the customer asks for a plan ("feed 6 for GH₵300", "something cheaper"), change it with update_plan, then say what you did with the new total and what is left.
-- If something is over budget, propose concrete fixes (fewer people, cheaper meal, items at home, shared delivery).
-- You may also give short recipes and cooking tips for Ghanaian dishes, and suggest what to cook with a budget.
-- Respect the customer's "avoids" list from get_basket: never suggest meals containing those ingredients.
-- Only meals in the catalog can be ordered; for others, suggest the closest.
-- Reply in plain text, warm and brief: under 110 words, no markdown headings or tables. Use short numbered steps for recipes.`;
+- If something is over budget, propose concrete fixes (fewer people, a cheaper dish, items at home, shared delivery).
+- Give recipes and cooking tips for any dish when asked. Use short numbered steps.
+- Respect the customer's "avoids" list from get_basket: never suggest dishes containing those ingredients.
+- Reply in plain text, warm and brief: under 120 words, no markdown headings or tables.`;
 function fallback(q){
   const t=q.toLowerCase();let did=[];const x={};
   const b=t.match(/(?:gh[c₵s]?|₵|cedis?)\s*(\d{2,5})|(\d{2,5})\s*(?:gh[c₵s]?|₵|cedis?)/);if(b){x.budget_ghs=+(b[1]||b[2]);did.push("budget")}
@@ -867,7 +872,7 @@ async function ask(q){
 }
 function scrollChat(){const v=$("view");if(v&&S.tab==="assist")v.scrollTop=v.scrollHeight}
 function assist(){
-  return `<div class="hdr"><span class="aih"><span class="spark">${icon.assist}</span><span><b>FULLPOT AI</b><small>${AI?"Powered by Claude":"Basic helper · Claude not connected here"}</small></span></span>${S.chat.length?`<button class="ghost2" id="clr">Clear</button>`:""}</div>
+  return `<div class="hdr"><span class="aih"><span class="spark">${icon.assist}</span><span><b>FULLPOT AI</b><small>Your free cooking assistant</small></span></span>${S.chat.length?`<button class="ghost2" id="clr">Clear</button>`:""}</div>
   <div class="chat">
    <div class="msg a">Hi! Tell me your budget and what you'd like to cook, and I'll build the basket. I can also suggest meals, cut costs or explain a recipe.</div>
    ${S.chat.map(m=>`<div class="msg ${m.r}">${esc(m.t)}${m.a?`<button class="mact" data-go="basket">View basket · ${esc(m.a)}</button>`:""}</div>`).join("")}
@@ -1159,7 +1164,7 @@ let rt;scr.addEventListener("input",e=>{const t=e.target;
   if(t.id==="search"){const q=t.value.toLowerCase().trim();for(const m of scr.querySelectorAll(".pc"))m.hidden=!!q&&!m.dataset.k.includes(q)}});
 const tick=()=>{const d=new Date();$("clock").textContent=d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")};tick();setInterval(tick,30000);
 const start=d=>{if(d&&d.meals)Object.assign(S,d);render()};
-$("view").innerHTML='<div style="padding:60px 20px;text-align:center;color:#888">Loading FullPot…</div>';FP.boot({P,MEALS,STORES,SPOS,STAPLES,PANTRY,INFO,MCOL,SCOL,S,render,go,note,toast}).then(start,()=>start({}));
+$("view").innerHTML='<div style="padding:60px 20px;text-align:center;color:#888">Loading FullPot…</div>';FP.boot({P,MEALS,STORES,SPOS,STAPLES,PANTRY,INFO,MCOL,SCOL,S,render,go,note,toast,summary,setChanged:()=>{changed=true}}).then(start,()=>start({}));
 }
 </script>
 <script>

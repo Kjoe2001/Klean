@@ -67,6 +67,14 @@
       return ({ paid: "Paid with " + o.pay, pending: "Waiting for payment on " + o.pay, failed: "Payment didn't go through. Tap Pay now", awaiting_setup: "FullPot will call you to arrange payment", refund_due: "Refund on its way", unpaid: "Waiting for payment" })[o.payStatus] || o.pay;
     },
     async boot(ctx) {
+      const restoreCustom = d => {
+        (d.custom || []).forEach(m => {
+          const i = {}; Object.entries(m.i || {}).forEach(([k, v]) => { if (ctx.P[k]) i[k] = Number(v); });
+          if (!Object.keys(i).length || ctx.MEALS.some(x => x.id === m.id)) return;
+          ctx.MEALS.push({ id: m.id, n: m.n, c: m.c || ["#e2541f", "#f6b819", "#8a3b12"], i });
+          ctx.INFO[m.id] = [m.min || 45, m.info || "Your own dish"]; if (!ctx.MCOL[m.id]) ctx.MCOL[m.id] = "#f6efe5";
+        });
+      };
       FP.ctx = ctx;
       const { P, MEALS, STORES, SPOS, STAPLES, PANTRY, INFO, MCOL, SCOL } = ctx;
       let d = {};
@@ -90,12 +98,14 @@
           return { id: s.id, n: s.name, at: s.area, m: { dry: +s.mult.dry || 1, fresh: +s.mult.fresh || 1, meat: +s.mult.meat || 1 }, fee: Number(s.fee), eta: 60, miss: [...(s.missing || []), ...inactive] };
         }));
         FP.px = {}; (cat.prices || []).forEach(r => { FP.px[r.store_id + ":" + r.product_id + ":" + r.tier] = Number(r.price); });
+        restoreCustom(d);
         const ids = new Set(MEALS.map(m => m.id));
         if (d.meals) d.meals = d.meals.filter(id => ids.has(id));
         if (!d.meals || !d.meals.length) d.meals = MEALS.length ? [MEALS[0].id] : [];
         if (d.pantry) d.pantry = d.pantry.filter(id => P[id]);
         if (d.cur && !ids.has(d.cur)) delete d.cur;
       }
+      if (!(cat && cat.products)) restoreCustom(d);
       if (me && me.user) {
         d.user = me.user; d.known = me.user;
         const tmp = { orders: d.orders || [] }; applyState(tmp, me); Object.assign(d, tmp);
@@ -192,6 +202,36 @@
     },
   };
 
+
+  /* ---------- Cook any dish: the AI maps it to catalogue products ---------- */
+  FP.addDish = function (x) {
+    const { P, MEALS, INFO, MCOL, S } = FP.ctx;
+    const name = String(x.name || "").trim().slice(0, 60);
+    if (!name) return { error: "name is required" };
+    const i = {}, unknown = [];
+    (Array.isArray(x.ingredients) ? x.ingredients : []).forEach(g => { const id = String(g && g.id || ""); const q = Math.max(0.25, Math.min(10, Number(g && g.qty) || 1)); if (P[id]) i[id] = (i[id] || 0) + q; else unknown.push(id); });
+    if (!Object.keys(i).length) return { error: "None of those ingredient ids are in the catalog. Call get_catalog and use product ids." };
+    const id = "x-" + (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "dish");
+    const meal = { id, n: name, c: ["#e2541f", "#f6b819", "#8a3b12"], i };
+    const k = MEALS.findIndex(m => m.id === id); if (k >= 0) MEALS[k] = meal; else MEALS.push(meal);
+    INFO[id] = [Math.max(5, Math.min(600, Number(x.minutes) || 45)), String(x.description || "Your own dish").slice(0, 120)];
+    if (!MCOL[id]) MCOL[id] = "#f6efe5";
+    S.custom = (S.custom || []).filter(m => m.id !== id).concat([{ ...meal, min: INFO[id][0], info: INFO[id][1], not: (x.not_stocked || []).slice(0, 20) }]).slice(-12);
+    S.meals = x.replace_meals ? [id] : [...new Set([...S.meals, id])];
+    FP.ctx.setChanged(); FP.ctx.render();
+    ev("ai_dish", { name, items: Object.keys(i).length });
+    return { added: name, meal_id: id, ignored_unknown_ids: unknown, not_stocked: x.not_stocked || [], basket: FP.ctx.summary(),
+      next_step: "Ask the customer which of these they already have at home: " + Object.keys(i).map(k => P[k].n).join(", ") };
+  };
+  /* Ingredients of the chosen dishes, for "What do you already have at home?" */
+  FP.homeItems = function (S) {
+    const { P, MEALS, PANTRY } = FP.ctx, set = new Set();
+    S.meals.forEach(id => { const m = MEALS.find(x => x.id === id); if (m) Object.keys(m.i).forEach(k => P[k] && set.add(k)); });
+    S.pantry.forEach(k => P[k] && set.add(k));
+    const list = [...set];
+    if (!list.length) return PANTRY.filter(k => P[k]);
+    return list.sort((a, b) => (PANTRY.includes(b) - PANTRY.includes(a)) || P[a].n.localeCompare(P[b].n));
+  };
 
   /* ---------- Pick the customer's location for an address ---------- */
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), isAndroid = /Android/.test(navigator.userAgent);
