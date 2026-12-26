@@ -100,7 +100,7 @@
     go(tab);
   }
   function navBar(counts) {
-    const T = [["overview", "Overview"], ["money", "Money"], ["revenue", "Revenue"], ["orders", "Orders"], ["riders", "Riders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["support", "Support"], ["settings", "Settings"]];
+    const T = [["overview", "Overview"], ["money", "Money"], ["revenue", "Revenue"], ["orders", "Orders"], ["riders", "Riders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["partners", "Partners"], ["support", "Support"], ["settings", "Settings"]];
     $("#nav").innerHTML = T.map(([k, t]) => `<button data-t="${k}"${tab === k ? " aria-current=page" : ""}>${t}${counts && counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("");
     $("#nav").onclick = e => { const b = e.target.closest("button"); if (b) go(b.dataset.t); };
   }
@@ -108,7 +108,7 @@
   function go(t) {
     tab = t; clearInterval(timer); navBar(counts);
     const main = $("#main"); main.innerHTML = `<p class="muted">Loading…</p>`;
-    const V = { overview, money, revenue, orders, riders, customers, activity, notify, catalog, support, settings }[t];
+    const V = { overview, money, revenue, orders, riders, customers, activity, notify, catalog, partners, support, settings }[t];
     const run = () => V(main).catch(e => { if (e.message !== "signed out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
     run();
     if (["overview", "activity", "orders", "riders"].includes(t)) timer = setInterval(() => { if (!document.querySelector(".modal")) run(); }, 10000);
@@ -485,6 +485,29 @@
     const showCur = () => { const k = $("#xs").value + ":" + $("#xp").value + ":" + $("#xt").value; $("#xv").value = over[k] ?? ""; $("#xcur").textContent = over[k] != null ? "Exact price set." : "Using the formula."; };
     ["#xs", "#xp", "#xt"].forEach(s => $(s).onchange = showCur); showCur();
     $("#xsv").onclick = async () => { try { await call("admin/price", { store_id: $("#xs").value, product_id: $("#xp").value, tier: +$("#xt").value, price: $("#xv").value === "" ? null : +$("#xv").value }); toast("Price saved"); go("catalog"); } catch (e) { toast(e.message); } };
+  }
+  async function partners(main) {
+    const r = await call("admin/partners"), stores = r.stores.filter(s => s.kind !== "market");
+    const sname = id => (r.stores.find(s => s.id === id) || {}).name || id;
+    const ago = t => { if (!t) return "Never"; const m = Math.round((Date.now() - Date.parse(t)) / 60000); return m < 2 ? "Just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+    main.innerHTML = `<div class="card"><h2>Partner store staff <button class="btn s" id="npt">+ Add staff</button></h2>
+      <p class="muted">Staff sign in at <b>zelvoo.app/fullpot/partner</b> with their phone number. They see each paid or cash order for their store, what to pack, and when the rider is coming. They also get a text for each new order, and a text if it's cancelled.</p>
+      <table><tr><th>Name</th><th>Store</th><th>Phone</th><th>Role</th><th>Texts</th><th>Last seen</th><th>Status</th></tr>${r.partners.map((p, i) => `<tr class="click" data-pt="${i}"><td><b>${esc(p.name)}</b></td><td>${esc(sname(p.store_id))}</td><td>0${esc(p.phone)}</td><td>${p.role === "manager" ? "Manager" : "Staff"}</td><td>${p.sms ? "On" : "Off"}</td><td>${ago(p.last_seen)}</td><td>${p.active ? "Active" : "Off"}</td></tr>`).join("") || `<tr><td colspan=7 class="muted">No partner staff yet. Add someone from each store.</td></tr>`}</table></div>
+      <div class="card"><h2>Store response, last 30 days</h2><table><tr><th>Store</th><th>Orders sent</th><th>Seen</th><th>Packed before pickup</th><th>Typical time to see</th><th>Staff</th></tr>${stores.map(s => { const x = r.stats[s.id] || {}; const n = r.partners.filter(p => p.store_id === s.id && p.active).length;
+        return `<tr><td><b>${esc(s.name)}</b></td><td>${x.orders || 0}</td><td>${x.seen || 0}</td><td>${x.ready || 0}</td><td>${x.median_seen_min != null ? x.median_seen_min + " min" : "–"}</td><td>${n || `<span class="err">None</span>`}</td></tr>`; }).join("")}</table></div>`;
+    main.querySelectorAll("[data-pt]").forEach(t => t.onclick = () => partnerModal(r.partners[+t.dataset.pt], stores));
+    $("#npt").onclick = () => partnerModal(null, stores);
+  }
+  function partnerModal(p, stores) {
+    const n = !p; p = p || { name: "", phone: "", store_id: stores[0] ? stores[0].id : "", role: "staff", sms: true, active: true };
+    const m = modal(`<h3>${n ? "Add partner staff" : "Edit " + esc(p.name)}</h3>
+      <div class="row2"><div><label>Name</label><input id="f_n" value="${esc(p.name)}"></div><div><label>Phone</label><input id="f_ph" inputmode="tel" placeholder="024 555 0123" value="${p.phone ? "0" + esc(p.phone) : ""}"></div></div>
+      <div class="row2"><div><label>Store</label><select id="f_s">${stores.map(s => `<option value="${esc(s.id)}"${s.id === p.store_id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div><div><label>Role</label><select id="f_r"><option value="staff">Staff</option><option value="manager"${p.role === "manager" ? " selected" : ""}>Manager</option></select></div></div>
+      ${chk("f_sms", p.sms, "Text them about each new order")}${chk("f_ac", p.active, "Can sign in")}${n ? chk("f_inv", true, "Send them a text with the sign-in link now") : ""}
+      <div class="bar" style="margin-top:12px"><button class="btn g" id="sv">Save</button>${n ? "" : `<button class="btn o" id="rm">Remove</button>`}<button class="btn o" data-close>Close</button></div>`);
+    m.querySelector("#sv").onclick = async () => { const g = id => m.querySelector(id);
+      try { await call("admin/partner", { partner: { id: p.id, name: g("#f_n").value, phone: g("#f_ph").value, store_id: g("#f_s").value, role: g("#f_r").value, sms: g("#f_sms").checked, active: g("#f_ac").checked, invite: n ? g("#f_inv").checked : false } }); m.remove(); toast("Saved"); go("partners"); } catch (e) { toast(e.message); } };
+    if (!n) m.querySelector("#rm").onclick = async () => { if (!confirm("Remove " + p.name + "? They won't be able to sign in.")) return; try { await call("admin/partner", { remove: p.id }); m.remove(); toast("Removed"); go("partners"); } catch (e) { toast(e.message); } };
   }
   const chk = (id, v, t) => `<label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" id="${id}" style="width:auto"${v ? " checked" : ""}>${t}</label>`;
   function productModal(p) {

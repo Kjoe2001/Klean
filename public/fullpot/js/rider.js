@@ -243,6 +243,7 @@ function sToStore(){
    <div class="eb">Stop ${j.stop+1} of ${stopsN()} · pickup</div>
    <div class="row" style="margin-top:6px"><h1 style="font-size:28px;flex:1">${esc(s.name)}</h1>${icon("Store",44)}</div>
    <div class="small" style="font-weight:700;margin-top:4px">${esc(s.area||"")} · FULLPOT counter</div>
+   ${s.ready?`<div class="pill green" style="margin-top:8px">The store says your bags are packed and ready</div>`:""}
    <div class="ticket" style="margin-top:16px"><div class="eb">Show this at the counter</div><div class="t" style="font-size:34px;margin-top:4px;letter-spacing:.02em">${esc(j.id)}</div>
     <div class="small" style="font-weight:800;margin-top:6px">${its.length} item${its.length>1?"s":""} · ${Math.max(1,Math.ceil(its.length/4))} bag${its.length>4?"s":""}</div></div>
    <div class="row" style="gap:12px;margin-top:18px"><a class="btn ghost sm" style="flex:1" href="${navUrl(s.lat,s.lng,s.name)}" target="_blank" rel="noopener">${icon("Location",22)} Directions</a>${j.stop===0?`<button class="btn ghost sm" style="flex:1" data-act="release">Give back</button>`:""}</div>

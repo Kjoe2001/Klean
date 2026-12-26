@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const SUPABASE_URL = 'https://mjjgedhinugcismeenve.supabase.co';
-const CUST = 'fp_c', ADMIN = 'fp_a', RIDER = 'fp_r';
+const CUST = 'fp_c', ADMIN = 'fp_a', RIDER = 'fp_r', PARTNER = 'fp_p';
 const DAY = 86400;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -196,7 +196,65 @@ async function riderJob(sb: Any, r: Any, ctx?: Any) {
   if (!o) return null;
   const j = jobOf(o, ctx || await riderCtx(sb), true);
   j.cust = { name: o.customers?.name || 'Customer', phone: o.customers?.phone || '' };
+  const { data: os } = await sb.from('order_stores').select('store_id,ready_at').eq('order_id', o.id);
+  for (const s of j.stores) s.ready = !!(os || []).find((x: Any) => x.store_id === s.id && x.ready_at);
   return j;
+}
+
+/* ---------- Partner stores (/fullpot/partner): staff see orders for their store and when the rider will collect ---------- */
+async function partner(req: NextRequest, sb: Any) {
+  const s = verify(req.cookies.get(PARTNER)?.value);
+  if (!s || s.t !== 'p') fail(401, 'Please sign in again.');
+  const { data } = await sb.from('partners').select('*, stores(id,name,area,lat,lng,active)').eq('id', s.id).maybeSingle();
+  if (!data || !data.active) fail(401, 'Please sign in again.');
+  return data;
+}
+const storeIdsOf = (o: Any) => [...new Set((Array.isArray(o.items) ? o.items : []).map((i: Any) => str(i.store, 40)).filter(Boolean))] as string[];
+async function partnerSms(sb: Any, storeIds: string[], text: (storeName: string) => string) {
+  if (!storeIds.length) return;
+  const { data: ps } = await sb.from('partners').select('phone,sms,active,stores(name)').in('store_id', storeIds).eq('active', true).eq('sms', true);
+  for (const p of ps || []) await sendSms(p.phone, text(p.stores?.name || 'your store')).catch(() => null);
+}
+// Called whenever an order becomes confirmed (paid online, or cash on delivery). Safe to call twice: each store is told once.
+async function partnerAlert(sb: Any, o: Any) {
+  if (!o || o.cancelled || !['paid', 'cash'].includes(o.pay_status)) return;
+  const ids = storeIdsOf(o);
+  if (!ids.length) return;
+  const now = new Date().toISOString();
+  const { data: fresh } = await sb.from('order_stores').upsert(ids.map(id => ({ order_id: o.id, store_id: id, alerted_at: now })), { onConflict: 'order_id,store_id', ignoreDuplicates: true }).select('store_id');
+  const told = (fresh || []).map((r: Any) => r.store_id);
+  for (const sid of told) {
+    const n = (o.items || []).filter((i: Any) => i.store === sid).reduce((a: number, i: Any) => a + (Number(i.qty) || 1), 0);
+    await partnerSms(sb, [sid], name => `FULLPOT order ${o.id} for ${name}: ${n} item${n === 1 ? '' : 's'} to pack. Delivery ${str(o.slot, 40) || 'today'}. A rider will collect it. See the list: zelvoo.app/fullpot/partner`);
+  }
+}
+async function partnerCancel(sb: Any, orderId: string) {
+  const { data: rows } = await sb.from('order_stores').update({ cancel_alerted_at: new Date().toISOString() }).eq('order_id', orderId).not('alerted_at', 'is', null).is('cancel_alerted_at', null).select('store_id');
+  const ids = (rows || []).map((r: Any) => r.store_id);
+  await partnerSms(sb, ids, () => `FULLPOT order ${orderId} was cancelled. Please don't pack it. Put any packed items back on the shelf.`);
+}
+// What a store needs to know about one order: its own lines, and where the rider is for its stop.
+function partnerView(o: Any, row: Any, sid: string, ctx: Any) {
+  const j = jobOf(o, ctx, true);
+  const idx = j.stores.findIndex((s: Any) => s.id === sid);
+  const t = o.rider_times || {}, stop = Number(o.rider_stop) || 0, rs = o.rider_status;
+  let status = 'waiting';
+  if (o.cancelled) status = 'cancelled';
+  else if (o.stage >= 4 || t['p' + idx] || (o.rider_id && stop > idx) || (o.rider_id && stop === idx && ['to_customer', 'outside', 'delivered'].includes(rs))) status = 'picked';
+  else if (o.rider_id && (t['a' + idx] || (stop === idx && rs === 'at_store'))) status = 'at_store';
+  else if (o.rider_id) status = stop < idx ? 'other_store' : 'on_way';
+  const me = ctx.stores.find((s: Any) => s.id === sid), r = o.riders;
+  let eta = null;
+  if (['on_way', 'other_store'].includes(status) && r?.lat && me && r.loc_at && Date.now() - Date.parse(r.loc_at) < 15 * 60000) {
+    const km = hav([r.lat, r.lng], [me.lat, me.lng]);
+    eta = Math.max(2, Math.round(km / 20 * 60 + (status === 'other_store' ? 10 : 0)));
+  }
+  return {
+    id: o.id, at: o.created_at, slot: o.slot, status, eta, stops: j.stores.length, stop_no: idx + 1,
+    items: j.items.filter((i: Any) => i.store === sid).map((i: Any) => ({ name: i.name, unit: i.unit, level: i.level, qty: i.qty, cold: i.cold })),
+    rider: o.rider_id && r ? { name: str(r.name, 80).split(' ')[0], phone: r.phone } : null,
+    seen: !!row.seen_at, ready: !!row.ready_at, ready_at: row.ready_at, picked_at: t['p' + idx] || null,
+  };
 }
 /* ---------- In-app calls (WebRTC voice, rider to customer). Signalling goes through these rows; audio goes peer to peer. ---------- */
 const RING_SECS = 45;
@@ -356,6 +414,7 @@ async function checkPayment(sb: Any, order: Any) {
   const paid = st === 'success' && Math.round(Number(r.data.amount)) >= Math.round(Number(order.total) * 100);
   const pay_status = paid ? 'paid' : st === 'failed' || st === 'abandoned' ? 'failed' : 'pending';
   const { data } = await sb.from('orders').update({ pay_status, pay_message: str(r.data?.gateway_response, 300), updated_at: new Date().toISOString() }).eq('id', order.id).select('*').single();
+  if (paid && order.pay_status !== 'paid' && data) await partnerAlert(sb, data).catch(e => console.error('partner alert', e));
   if (paid && order.pay_status !== 'paid') await orderUpdate(sb, order, 'Payment received', `We received GH₵${Number(order.total).toFixed(2)} for order ${order.id}. Thank you!`).catch(() => null);
   return data || order;
 }
@@ -659,6 +718,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const { data: saved, error } = await sb.from('orders').insert(row).select('*').single();
     if (error) fail(500, "We couldn't place the order. Please try again.");
     await logEvent(sb, { type: 'order_placed', customer_id: c.id, data: { order: id, total, pay: row.pay_method, items: items.length }, ip, ua });
+    if (saved.pay_status === 'cash') await partnerAlert(sb, saved).catch(e => console.error('partner alert', e));
     const pay = await startPayment(sb, saved, c, origin);
     const { data: fresh } = await sb.from('orders').select('*').eq('id', id).single();
     return json({ order: fresh || saved, ...pay });
@@ -674,6 +734,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const pay_status = o.pay_status === 'paid' ? 'refund_due' : o.pay_status;
       await sb.from('orders').update({ cancelled: true, pay_status, updated_at: new Date().toISOString() }).eq('id', o.id);
       await logEvent(sb, { type: 'order_cancelled', customer_id: c.id, data: { order: o.id }, ip, ua });
+      await partnerCancel(sb, o.id).catch(() => null);
     } else if (act === 'rate') {
       if (tooBig(body.rating, 3000)) fail(413, 'Too long');
       await sb.from('orders').update({ rating: body.rating, updated_at: new Date().toISOString() }).eq('id', o.id);
@@ -724,6 +785,60 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     return json({ ok: true });
   }
 
+
+
+  /* ----- Partner stores (/fullpot/partner) ----- */
+  if (route === 'partner/otp/send' && method === 'POST') {
+    const phone = str(body.phone, 20);
+    if (!phoneOk(phone)) fail(400, 'Enter a Ghana mobile number, like 24 555 0123.');
+    const { data: p } = await sb.from('partners').select('id,active').eq('phone', phone).maybeSingle();
+    if (!p) fail(404, "This number isn't set up for a FULLPOT partner store. Ask FULLPOT to add you.");
+    if (!p.active) fail(403, 'This partner login is switched off. Contact FULLPOT.');
+    if (await countSince(sb, 'partner_otps', 'phone', phone, 0.5)) fail(429, 'Please wait 30 seconds before asking for another code.');
+    if (await countSince(sb, 'partner_otps', 'phone', phone, 60) >= 5) fail(429, 'Too many codes for this number. Try again in an hour.');
+    const code = String(crypto.randomInt(100000, 1000000));
+    await sb.from('partner_otps').insert({ phone, code_hash: hashCode('partner:' + phone, code), expires_at: new Date(Date.now() + 10 * 60000).toISOString(), ip });
+    const s = await sendSms(phone, `Your FULLPOT Partner code is ${code}. It expires in 10 minutes. Don't share it with anyone.`);
+    if ((s as Any).failed) fail(503, "We couldn't send the text right now. Please try again in a minute.");
+    return json(s.test ? { ok: true, test: true, code } : { ok: true });
+  }
+  if (route === 'partner/otp/verify' && method === 'POST') {
+    const phone = str(body.phone, 20), code = str(body.code, 10).replace(/\D/g, '');
+    const { data: otp } = await sb.from('partner_otps').select('*').eq('phone', phone).eq('used', false).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (!otp || new Date(otp.expires_at) < new Date()) fail(400, 'That code has expired. Ask for a new one.');
+    if (otp.attempts >= 5) fail(429, 'Too many wrong codes. Ask for a new one.');
+    if (otp.code_hash !== hashCode('partner:' + phone, code)) { await sb.from('partner_otps').update({ attempts: otp.attempts + 1 }).eq('id', otp.id); fail(400, "That code isn't right. Check the text and try again."); }
+    await sb.from('partner_otps').update({ used: true }).eq('id', otp.id);
+    const { data: p } = await sb.from('partners').select('*').eq('phone', phone).maybeSingle();
+    if (!p || !p.active) fail(403, 'This partner login is switched off.');
+    await sb.from('partners').update({ last_seen: new Date().toISOString() }).eq('id', p.id);
+    await logEvent(sb, { type: 'partner_login', data: { partner: p.id, store: p.store_id, name: p.name }, ip, ua });
+    return setCookie(json({ ok: true }), PARTNER, sign({ t: 'p', id: p.id, exp: Math.floor(Date.now() / 1000) + 30 * DAY }), 30 * DAY);
+  }
+  if (route === 'partner/logout' && method === 'POST') return setCookie(json({ ok: true }), PARTNER, '', 0);
+  if (route.startsWith('partner/')) {
+    const p = await partner(req, sb), sid = p.store_id, sub = route.slice(8);
+    await sb.from('partners').update({ last_seen: new Date().toISOString() }).eq('id', p.id);
+    if (sub === 'me' && method === 'GET') {
+      const ctx = await riderCtx(sb);
+      const since = new Date(Date.now() - 7 * DAY * 1000).toISOString();
+      const { data: rows } = await sb.from('order_stores').select('*, orders(*, riders(name,phone,lat,lng,loc_at))').eq('store_id', sid).gte('created_at', since).order('created_at', { ascending: false }).limit(80);
+      const orders = (rows || []).filter((r: Any) => r.orders).map((r: Any) => partnerView(r.orders, r, sid, ctx));
+      return json({ partner: { name: p.name, role: p.role, sms: p.sms }, store: p.stores ? { id: p.stores.id, name: p.stores.name, area: p.stores.area } : { id: sid, name: sid }, orders });
+    }
+    const oid = str(body.id, 20);
+    if ((sub === 'seen' || sub === 'ready') && method === 'POST') {
+      const { data: row } = await sb.from('order_stores').select('order_id,seen_at').eq('order_id', oid).eq('store_id', sid).maybeSingle();
+      if (!row) fail(404, 'Order not found for your store.');
+      const now = new Date().toISOString();
+      const patch: Any = sub === 'seen' ? { seen_at: row.seen_at || now } : body.ready === false ? { ready_at: null, ready_by: null } : { ready_at: now, ready_by: p.id, seen_at: row.seen_at || now };
+      await sb.from('order_stores').update(patch).eq('order_id', oid).eq('store_id', sid);
+      await logEvent(sb, { type: 'partner_' + (sub === 'seen' ? 'seen' : body.ready === false ? 'unready' : 'ready'), data: { order: oid, store: sid, partner: p.id, name: p.name }, ip, ua });
+      return json({ ok: true });
+    }
+    if (sub === 'sms' && method === 'POST') { await sb.from('partners').update({ sms: !!body.sms }).eq('id', p.id); return json({ ok: true }); }
+    fail(404, 'Not found');
+  }
 
   /* ----- Rider app (/fullpot/rider) ----- */
   if (route === 'rider/apply' && method === 'POST') {
@@ -1263,6 +1378,16 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const [p, m, s, x] = await Promise.all([sb.from('products').select('*').order('sort'), sb.from('meals').select('*').order('sort'), sb.from('stores').select('*').order('sort'), sb.from('store_prices').select('*')]);
       return json({ products: p.data, meals: m.data, stores: s.data, prices: x.data, rev: await revenueCfg(sb) });
     }
+    if (sub === 'partners' && method === 'GET') {
+      const since = new Date(Date.now() - 30 * DAY * 1000).toISOString();
+      const [{ data: ps }, { data: st }, { data: os }] = await Promise.all([
+        sb.from('partners').select('*').order('created_at'), sb.from('stores').select('id,name,kind,active').order('sort'),
+        sb.from('order_stores').select('store_id,alerted_at,seen_at,ready_at').gte('created_at', since).limit(5000)]);
+      const stats: Any = {};
+      for (const r of os || []) { const x = stats[r.store_id] = stats[r.store_id] || { orders: 0, seen: 0, ready: 0, mins: [] as number[] }; x.orders++; if (r.seen_at) { x.seen++; x.mins.push((Date.parse(r.seen_at) - Date.parse(r.alerted_at)) / 60000); } if (r.ready_at) x.ready++; }
+      for (const k of Object.keys(stats)) { const m = stats[k].mins.sort((a: number, b: number) => a - b); stats[k].median_seen_min = m.length ? Math.round(m[m.length >> 1]) : null; delete stats[k].mins; }
+      return json({ partners: ps || [], stores: st || [], stats });
+    }
     if (sub === 'support' && method === 'GET') {
       const { data } = await sb.from('support').select('*, customers(name,phone)').order('created_at', { ascending: false }).limit(300);
       return json({ support: data || [] });
@@ -1333,6 +1458,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         const [t, b] = STAGE_MSG[patch.stage];
         await orderUpdate(sb, { id, customer_id: o.customer_id }, t, b.replace('{id}', id)).catch(e => console.error('notify', e));
       }
+      if (patch.cancelled === true) await partnerCancel(sb, id).catch(() => null);
+      if (patch.pay_status && ['paid', 'cash'].includes(patch.pay_status)) { const { data: full } = await sb.from('orders').select('*').eq('id', id).single(); await partnerAlert(sb, full).catch(() => null); }
       if (patch.cancelled === true && o) await orderUpdate(sb, { id, customer_id: o.customer_id }, 'Order cancelled', `Order ${id} was cancelled. Contact FullPot support if you have questions.`).catch(() => null);
       await audit('order', { id, ...patch });
       return json({ ok: true });
@@ -1349,6 +1476,23 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const { error } = await sb.from('products').upsert(row);
       if (error) fail(400, error.message);
       await audit('product', { id: p.id });
+      return json({ ok: true });
+    }
+    if (sub === 'partner') {
+      if (body.remove) { await sb.from('partners').delete().eq('id', str(body.remove, 60)); await audit('partner_removed', { id: str(body.remove, 60) }); return json({ ok: true }); }
+      const x = body.partner || {}, phone = str(x.phone, 20).replace(/\D/g, '').replace(/^233/, '').replace(/^0/, '');
+      if (!phoneOk(phone)) fail(400, 'Enter a Ghana mobile number, like 24 555 0123.');
+      const name = str(x.name, 80).trim();
+      if (name.length < 2) fail(400, 'Enter the staff member\'s name.');
+      const { data: st } = await sb.from('stores').select('id').eq('id', str(x.store_id, 40)).maybeSingle();
+      if (!st) fail(400, 'Choose a store.');
+      const row: Any = { store_id: st.id, name, phone, role: x.role === 'manager' ? 'manager' : 'staff', sms: x.sms !== false, active: x.active !== false };
+      const { data: taken } = await sb.from('partners').select('id').eq('phone', phone).maybeSingle();
+      if (taken && taken.id !== x.id) fail(400, 'That number is already set up as a partner.');
+      const { error } = x.id ? await sb.from('partners').update(row).eq('id', str(x.id, 60)) : await sb.from('partners').insert(row);
+      if (error) fail(400, error.message);
+      await audit('partner', { store: st.id, name });
+      if (!x.id && x.invite !== false) await sendSms(phone, `Hi ${name.split(' ')[0]}, you can now see FULLPOT orders for your store. Open zelvoo.app/fullpot/partner and sign in with this number.`).catch(() => null);
       return json({ ok: true });
     }
     if (sub === 'store') {

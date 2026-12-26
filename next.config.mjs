@@ -21,6 +21,7 @@ const nextConfig = {
       { source: '/fullpot', destination: '/fullpot/index.html' },
       { source: '/fullpot/admin', destination: '/fullpot/admin/index.html' },
       { source: '/fullpot/rider', destination: '/fullpot/rider/index.html' },
+      { source: '/fullpot/partner', destination: '/fullpot/partner/index.html' },
     ];
   },
   async headers() {
