@@ -222,6 +222,16 @@ input[type=range]{width:100%;accent-color:var(--yel);height:28px}
 .search input{border:0;background:none;padding:13px 0;font-size:16px;width:100%;outline:none}
 .meal[hidden]{display:none}
 .save{color:var(--ok);font-weight:700}
+.askp{display:flex;align-items:center;gap:12px;justify-content:space-between;background:#fff3cc;border-radius:18px;padding:12px 14px;margin:12px 0 10px}
+.askp b{font-size:15px}.askp small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.stp.dk{background:#fff;border:1px solid var(--line);border-radius:12px}.stp.dk button{color:var(--ink);background:transparent!important}.stp.dk output{color:var(--ink);font-size:17px}
+.pc.over{opacity:.72}
+.inb{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;margin:12px 0 4px}.inb>b{font-size:13px;flex:none}
+.inbm{display:flex;gap:8px;align-items:center;flex:none;background:#fff;border:1px solid #F3B3A6;border-radius:14px;padding:5px 10px 5px 5px;text-align:left;font-weight:700;font-size:13px}
+.inbm img{width:34px;height:34px;border-radius:10px;object-fit:cover}.inbm small{display:block;color:var(--mut);font-weight:600;font-size:11px}
+.bm{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px;margin-bottom:8px}
+.bmi{display:flex;gap:10px;align-items:center;flex:1;text-align:left;min-width:0}.bmi img{width:46px;height:46px;border-radius:12px;object-fit:cover}.bmi small{display:block;color:var(--mut);font-size:12px}
+.bmx{width:34px;height:34px;border-radius:10px;font-size:20px;color:var(--mut)}
 .it small.pot{color:#0b6b3a;font-weight:700}.spon{display:inline-block;margin-top:2px;font-size:11px;font-weight:800;color:#8a5a00;background:#fff3cc;border-radius:6px;padding:1px 6px}
 .aih{display:flex;gap:10px;align-items:center}.aih b{display:block;font-size:18px}.aih small{color:var(--mut);font-size:12px}
 .ghost2{border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;background:var(--card);min-height:40px}
@@ -611,11 +621,13 @@ const gh=x=>"GH₵"+(Math.round(x*100)/100).toLocaleString("en-GH",{minimumFract
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
 
-var S={budget:500,servings:4,area:0,meals:["jollof"],pantry:["spice"],src:"auto",slot:"shared",upgrade:false,topup:false,tier:{},adj:{},order:null};
+var S={budget:500,servings:4,mserv:{},area:0,meals:[],pantry:["spice"],src:"auto",slot:"shared",upgrade:false,topup:false,tier:{},adj:{},order:null};
 
+// People eating, per meal: chosen on the meal page after picking the food. S.servings is the last number used.
+const ppl=id=>Math.min(20,Math.max(1,(S.mserv&&S.mserv[id])||S.servings||4));
 function need(){
   const q={};
-  for(const mid of S.meals){const m=MEALS.find(x=>x.id===mid);for(const [k,v] of Object.entries(m.i))q[k]=(q[k]||0)+v*S.servings/4}
+  for(const mid of S.meals){const m=MEALS.find(x=>x.id===mid);if(!m)continue;for(const [k,v] of Object.entries(m.i))q[k]=(q[k]||0)+v*ppl(mid)/4}
   const out={};
   for(const [k,v] of Object.entries(q)){if(S.pantry.includes(k))continue;const n=Math.max(0,Math.ceil(v-1e-9)+(S.adj[k]||0));if(n>0)out[k]=n}
   return out;
@@ -695,27 +707,41 @@ S.tab="home";S.orders=[];
 function plate(c){return `<svg viewBox="0 0 160 110" aria-hidden="true"><rect width="160" height="110" fill="${c[0]}" opacity=".16"/><ellipse cx="80" cy="64" rx="64" ry="34" fill="rgba(0,0,0,.08)"/><ellipse cx="80" cy="58" rx="64" ry="34" fill="#fff"/><ellipse cx="80" cy="58" rx="50" ry="25" fill="#f6efe5"/><path d="M40 60c4-20 38-24 50-9s-2 24-23 22-29-4-27-13z" fill="${c[0]}"/><path d="M90 44c13-7 33-2 33 11s-18 18-31 13-11-18-2-24z" fill="${c[1]}"/><circle cx="104" cy="54" r="7" fill="${c[2]}"/><circle cx="60" cy="55" r="4" fill="${c[2]}" opacity=".75"/><circle cx="70" cy="62" r="3" fill="#fff" opacity=".6"/></svg>`}
 const icon={cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.8L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>',star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>',account:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>',bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',assist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.4l-1.8-4.9L5 9.7l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>',home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',basket:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h18l-2 11H5z"/><path d="M8 9l4-6 4 6"/></svg>',orders:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>'};
 
-function mealCost(id){const keep={meals:S.meals,tier:S.tier,adj:S.adj,topup:S.topup,upgrade:S.upgrade,budget:S.budget};
-  Object.assign(S,{meals:[id],tier:{},adj:{},topup:false,upgrade:false,budget:1e6});const {r}=build();Object.assign(S,keep);return r?r.sub:0}
+// Cost of one meal's ingredients for n people (pantry items left out), using the same store picks as the basket.
+function mealPlan(id,n){const keep={meals:S.meals,mserv:S.mserv,tier:S.tier,adj:S.adj,topup:S.topup,upgrade:S.upgrade,budget:S.budget};
+  Object.assign(S,{meals:[id],mserv:{[id]:n||ppl(id)},adj:{},topup:false,upgrade:false,budget:1e6});const {r}=build();Object.assign(S,keep);return r}
+function mealCost(id,n){const r=mealPlan(id,n);return r?r.sub:0}
+// The basket as it would be (items + delivery + fees, brands fitted to the budget) with this meal in it for n people.
+function withMeal(id,n){const keep={meals:S.meals,mserv:S.mserv};S.meals=S.meals.includes(id)?S.meals:[...S.meals,id];S.mserv={...S.mserv,[id]:n};const c=cur();Object.assign(S,keep);return c}
+function without(id){const keep={meals:S.meals,mserv:S.mserv};S.meals=S.meals.filter(x=>x!==id);const c=cur();Object.assign(S,keep);return c?c.tot:0}
+function totalWith(id,n){const c=withMeal(id,n);return c?c.tot:0}
+// What this meal adds to the basket, delivery and fees included: the one price the customer sees everywhere.
+function mealAdds(id,n){return Math.max(0,totalWith(id,n)-without(id))}
 function cur(){const b=build();if(!b.r)return null;const sf=smallFee(b.r.sub),sv=serviceFee(),dl=b.r.tot-b.r.sub,po=plusOff(b.r.stores),tot=b.r.tot+sv+sf;return {...b,sf,sv,dl,po,tot,hold:Math.min(Math.max(S.budget,tot),Math.ceil(tot*1.05)),count:b.r.assign.reduce((x,a)=>x+a.q,0)}}
 
 const MCOL={jollof:"#fbd9b4",waakye:"#f6cfc8",banku:"#d6ecc6",fried:"#fbe6a8",redred:"#f9c9ae",light:"#f1dcc3",konto:"#dcebc4",gnut:"#f2d1b0"};
 const pimg=k=>`<img src="img/p-${k}.webp" alt="" loading="lazy">`;
 function mealView(){
   const m=MEALS.find(x=>x.id===S.cur)||MEALS[0],inB=S.meals.includes(m.id),av=mealAvoid(m);
-  const ing=Object.entries(m.i).map(([k,q])=>{const n=Math.ceil(q*S.servings/4-1e-9);const ps=STORES.map(s=>price(s,k,1)).filter(p=>p!==null);const p=ps.length?Math.min(...ps):P[k].p[1];return {k,n,p}});
-  const tot=ing.reduce((x,i)=>x+i.p*i.n,0);
+  const n=inB?ppl(m.id):(S.pick||S.servings||4),c=withMeal(m.id,n),all=c?c.tot:0,left=S.budget-all,add=Math.max(0,all-without(m.id));
+  const mine=new Set(Object.keys(m.i)),lines=c?c.r.assign.filter(a=>mine.has(a.pid)):[],swapped=c&&c.notes.some(x=>/cheaper brands/.test(x[1]));
+  const have=Object.keys(m.i).filter(k=>S.pantry.includes(k));
   const words=m.n.split(/[ ,]+/).filter(w=>!/^(and|with)$/i.test(w)).slice(0,2).join(" ").toUpperCase();
   return `<div class="mhero" style="background:${MCOL[m.id]}"><button class="back dk" data-go="home" aria-label="Back">←</button>
    <div class="ghost" aria-hidden="true">${esc(words)}<br>${esc(words)}</div><img src="img/m-${m.id}.webp" alt="${esc(m.n)}"></div>
   <div class="msheet"><div class="brandln">${icon.assist}FULLPOT recipe</div>
-   <div class="mtitle"><h1>${esc(m.n)}</h1><div class="mprice"><b>${gh(tot)}</b><small>for ${S.servings} ${S.servings===1?"person":"people"}</small></div></div>
-   <div class="stat2"><div><b>${INFO[m.id][0]} min</b><small>Cooking time</small></div><div><b>${ing.length} items</b><small>Picked from nearby stores</small></div></div>
+   <div class="mtitle"><h1>${esc(m.n)}</h1><div class="mprice"><b>${gh(add)}</b><small>for ${n} ${n===1?"person":"people"}, delivered</small></div></div>
+   <div class="askp"><div><b>How many people are eating?</b><small>${inB?"Change it and your basket updates.":"Ingredients and price change with the number."}</small></div>
+    <div class="stp dk"><button data-mp="-1" aria-label="Fewer people">−</button><output>${n}</output><button data-mp="1" aria-label="More people">+</button></div></div>
+   <div class="note ${left<0?"warn":"good"}">${left<0?`With this meal your basket is ${gh(all)}, which is ${gh(-left)} over your ${gh(S.budget)}. Try fewer people or raise your budget.`:`${inB?"Your basket":"With this meal your basket"} is ${gh(all)} including delivery. ${gh(left)} left of your ${gh(S.budget)}.`}${swapped?" Some items use cheaper brands so it fits your budget.":""}</div>
+   <div class="stat2"><div><b>${INFO[m.id][0]} min</b><small>Cooking time</small></div><div><b>${lines.length} items</b><small>Picked from nearby stores</small></div></div>
    ${av.length?`<div class="note warn">Contains ${esc(av.join(", ").toLowerCase())}, which you avoid.</div>`:""}
-   <p class="mdesc">${esc(INFO[m.id][1])}. Every ingredient is sized for ${S.servings} and priced at the cheapest partner store near you.</p>
-   <h3>What's inside</h3>
-   <div class="ings">${ing.map(i=>`<div class="ingr">${pimg(i.k)}<span><b>${esc(P[i.k].n)}</b><small>${i.n} × ${esc(P[i.k].u)}${S.pantry.includes(i.k)?" · you have this":""}</small></span><span class="ip">${gh(i.p*i.n)}</span></div>`).join("")}</div>
-   <button class="btn2 ai" data-ask="${esc("Give me simple steps to cook "+m.n+" for "+S.servings+" people")}">${icon.assist} How do I cook this?</button>
+   <p class="mdesc">${esc(INFO[m.id][1])}. Every ingredient is sized for ${n} ${n===1?"person":"people"} and priced at the partner store we'll shop at.</p>
+   <h3>What's inside for ${n}</h3>
+   <div class="ings">${lines.map(a=>`<div class="ingr">${pimg(a.pid)}<span><b>${esc(P[a.pid].n)}</b><small>${a.q} × ${esc(P[a.pid].u)} · ${esc(P[a.pid].t[a.t])}</small></span><span class="ip">${gh(a.pr*a.q)}</span></div>`).join("")}
+    ${have.map(k=>`<div class="ingr" style="opacity:.6">${pimg(k)}<span><b>${esc(P[k].n)}</b><small>You have this at home · not charged</small></span><span class="ip">GH₵0.00</span></div>`).join("")}</div>
+   <button class="btn2 ai" data-ask="${esc("Give me simple steps to cook "+m.n+" for "+n+" people")}">${icon.assist} How do I cook this?</button>
+   ${inB?`<button class="btn2 out" data-rmm="${m.id}" style="margin-top:10px">Remove from basket</button>`:""}
   </div>`;
 }
 const CATS=[["all","All","m-jollof",null],["rice","Rice","p-rice",["jollof","waakye","fried"]],["soup","Soups","m-light",["light","gnut"]],["stew","Stews","p-tomato",["konto","jollof","redred"]],["beans","Beans","p-beans",["redred","waakye"]],["swallow","Swallow","p-fufu",["banku","light","konto"]]];
@@ -725,16 +751,21 @@ function home(c){
   return `<div class="hdr"><div class="wm"><img src="img/fp-logo.svg" alt="FULLPOT"></div><div class="hbtn"><button class="bell" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button></div></div>
   ${window.FPInstall?FPInstall.card("top",{bg:"var(--red)",icon:"img/icon-192.png",btn:"#ffc52e",margin:"0 0 14px"}):""}
   <button class="dto" data-go="where"><span class="dl">${pin}Deliver to</span><span class="da">${esc(addrLine())} <i class="car"></i></span></button>
-  <section class="bud"><div class="bl"><label for="brange">What's the budget?</label><div class="bamt"><span>GH₵</span><b id="bv">${S.budget}</b></div></div>
+  <section class="bud"><div class="bl"><label for="brange">How much do you have to spend?</label><div class="bamt"><span>GH₵</span><b id="bv">${S.budget}</b></div></div>
     <div class="br"><button class="rb" data-bd="-50" aria-label="Lower budget">−</button><button class="rb" data-bd="50" aria-label="Raise budget">+</button></div>
     <input type="range" id="brange" min="100" max="2000" step="10" value="${S.budget}">
-    <div class="ppl"><span>People eating</span><div class="stp"><button data-pp="-1" aria-label="Fewer people">−</button><output>${S.servings}</output><button data-pp="1" aria-label="More people">+</button></div></div>
+    <div class="ppl"><span>${c?`In your basket: ${gh(c.tot)} · ${c.tot>S.budget?`<b>${gh(c.tot-S.budget)} over</b>`:`<b>${gh(S.budget-c.tot)} left</b>`}`:"Step 1: set the money you have. Step 2: pick a meal."}</span></div>
   </section>
   <label class="search"><input id="search" type="search" placeholder="Search meals or ingredients" aria-label="Search meals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></label>
-  <div class="banner"><div class="bt"><small>Cook more. Spend less.</small><h2>Jollof night for ${gh(mealCost("jollof"))}</h2><p>Every ingredient for jollof with chicken stew, for ${S.servings} ${S.servings===1?"person":"people"}.</p><button class="ordn" data-meal="jollof">Cook this →</button></div><img src="img/m-jollof.webp" alt="Jollof rice with chicken stew"></div>
+  ${S.meals.length?`<div class="inb"><b>In your basket</b>${S.meals.map(id=>{const m=MEALS.find(x=>x.id===id);return m?`<button class="inbm" data-meal="${id}"><img src="img/m-${id}.webp" alt=""><span>${esc(m.n)}<small>${ppl(id)} ${ppl(id)===1?"person":"people"}</small></span></button>`:""}).join("")}</div>`:""}
   <div class="cats">${CATS.map(([k,t,im])=>`<button class="cat" data-cat="${k}" aria-pressed="${cat===k}"><img src="img/${im}.webp" alt="">${t}</button>`).join("")}</div>
-  <h3>${cat==="all"?"Popular now":esc(CATS.find(x=>x[0]===cat)[1])} <button class="va" data-cat="all">${cat==="all"?`${MEALS.length} meals`:"View all →"}</button></h3>
-  <div class="pop">${shown.map(m=>`<div class="pc${S.meals.includes(m.id)?" on":""}" data-k="${esc((m.n+" "+INFO[m.id][1]+" "+Object.keys(m.i).map(k=>P[k].n).join(" ")).toLowerCase())}"><button class="mopen" data-meal="${m.id}"><img src="img/m-${m.id}.webp" alt="" loading="lazy"><b>${esc(m.n)}</b>${deal("meal",m.id)?`<small class="spon">Sponsored · ${esc(deal("meal",m.id).label||deal("meal",m.id).brand)}</small>`:""}${mealAvoid(m).length?`<small class="warnf">Contains ${esc(mealAvoid(m).join(", ").toLowerCase())}</small>`:`<small>${INFO[m.id][0]} min</small>`}</button><div class="pf"><span>${gh(mealCost(m.id))}</span><button class="add" data-m="${m.id}" aria-pressed="${S.meals.includes(m.id)}" aria-label="${S.meals.includes(m.id)?"Remove":"Add"} ${esc(m.n)}">${S.meals.includes(m.id)?"✓":"+"}</button></div></div>`).join("")}</div>
+  ${(()=>{const pick=m=>{const n=S.meals.includes(m.id)?ppl(m.id):S.servings,t=totalWith(m.id,n);return {m,n,cost:Math.max(0,t-without(m.id)),t,fit:t<=S.budget}};
+    const L=shown.map(pick),fit=L.filter(x=>x.fit),over=L.filter(x=>!x.fit).sort((a,b)=>a.t-b.t);
+    const card=x=>{const m=x.m,on=S.meals.includes(m.id);return `<div class="pc${on?" on":""}${x.fit?"":" over"}" data-k="${esc((m.n+" "+INFO[m.id][1]+" "+Object.keys(m.i).map(k=>P[k].n).join(" ")).toLowerCase())}"><button class="mopen" data-meal="${m.id}"><img src="img/m-${m.id}.webp" alt="" loading="lazy"><b>${esc(m.n)}</b>${deal("meal",m.id)?`<small class="spon">Sponsored · ${esc(deal("meal",m.id).label||deal("meal",m.id).brand)}</small>`:""}${mealAvoid(m).length?`<small class="warnf">Contains ${esc(mealAvoid(m).join(", ").toLowerCase())}</small>`:`<small>${on?`In basket · ${x.n} ${x.n===1?"person":"people"}`:x.fit?`${INFO[m.id][0]} min · for ${x.n}`:`${gh(x.t-S.budget)} over for ${x.n}`}</small>`}</button><div class="pf"><span>${gh(x.cost)}</span><button class="add" data-meal="${m.id}" aria-pressed="${on}" aria-label="${on?"Change":"Choose"} ${esc(m.n)}">${on?"✓":"+"}</button></div></div>`};
+    return `<h3>${S.meals.length?`Add another meal with ${gh(Math.max(0,S.budget-(c?c.tot:0)))} left`:`Meals you can cook with ${gh(S.budget)}`} <button class="va" data-cat="all">${cat==="all"?`${fit.length} of ${MEALS.length}`:"View all →"}</button></h3>
+    ${fit.length?`<div class="pop">${fit.map(card).join("")}</div>`:`<div class="note warn">Nothing fits ${gh(S.budget)} yet${S.meals.length?" with what's already in your basket":""}. Raise your budget, or pick a meal below and choose fewer people.</div>`}
+    <p class="obp" style="margin:6px 0 0;font-size:13px">Each price is what the meal adds to your basket for ${S.servings} ${S.servings===1?"person":"people"}, delivery included. Tap a meal to choose how many people are eating.</p>
+    ${over.length?`<h3>Just over your budget</h3><div class="pop">${over.map(card).join("")}</div>`:""}`})()}
   <div class="rew"><span class="ri"><img src="img/fp-coin.svg" alt=""></span><span><b>FullPot Plus</b><small>${isPlus()?"You save on every order: "+(REV.plus_service_free?"no service fee":"")+(REV.plus_slot_off?`, ${gh0(REV.plus_slot_off)} off slots`:""):`${gh0(REV.plus_price)} a month · ${REV.plus_service_free?"no service fee, ":""}${gh0(REV.plus_slot_off)} off every slot delivery`}</small></span><button class="join" data-go="plus">${isPlus()?"Member ✓":"See Plus"}</button></div>
   <button class="aicard" data-go="assist"><span class="spark">${icon.assist}</span><span><b>Ask FULLPOT AI</b><small>"Feed 6 for GH₵300" or "How do I cook waakye?"</small></span></button>
   <h3>What do you already have at home?</h3>
@@ -752,6 +783,10 @@ function basket(c){
   <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${R}" fill="none" stroke="#f1ece4" stroke-width="12"/><circle cx="50" cy="50" r="${R}" fill="none" stroke="${over?"var(--red)":"var(--grn)"}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L*p} ${L}" transform="rotate(-90 50 50)"/><text x="50" y="55" text-anchor="middle" font-size="18" font-weight="800" fill="var(--ink)">${Math.round(c.tot/S.budget*100)}%</text></svg>
    <div><small>Total of ${gh(S.budget)}</small><b>${gh(c.tot)}</b><span class="left${over?" over":""}">${over?"Over by "+gh(c.tot-S.budget):gh(S.budget-c.tot)+" left"}</span></div></div>
   ${notes.map(n=>`<div class="note ${n[0]}">${esc(n[1])}</div>`).join("")}
+  <h3>Your meals</h3>
+  <div class="bmeals">${S.meals.map(id=>{const m=MEALS.find(x=>x.id===id);if(!m)return "";const n=ppl(id);return `<div class="bm"><button class="bmi" data-meal="${id}"><img src="img/m-${id}.webp" alt=""><span><b>${esc(m.n)}</b><small>For ${n} ${n===1?"person":"people"} · tap to see ingredients</small></span></button>
+    <div class="stp dk"><button data-bp="${id}" data-d="-1" aria-label="Fewer people for ${esc(m.n)}">−</button><output title="People eating">${n}</output><button data-bp="${id}" data-d="1" aria-label="More people for ${esc(m.n)}">+</button></div><button class="bmx" data-rmm="${id}" aria-label="Remove ${esc(m.n)}">×</button></div>`}).join("")}
+    <button class="btn2 out" data-go="home" style="margin-top:8px">+ Add another meal</button></div>
   <h3>How should we shop?</h3>
   <div class="seg">${[["auto","Cheapest"],["single","One store"],["split","Per item"]].map(([v,t])=>`<button data-src="${v}" aria-pressed="${S.src===v}">${t}</button>`).join("")}</div>
   <h3>Delivery</h3>
@@ -815,7 +850,7 @@ try{AI=FP.ai}catch(_){}
 const SUGS=["I want to cook beef lasagne for 4","Feed 6 people with jollof for under GH₵300","What can I cook with GH₵200?","I have rice and eggs at home. What can I make?","How do I cook waakye?"];
 const LVL=["value","standard","premium"];
 function summary(){const c=cur();
-  return {customer:S.user?.name,avoids:S.prefs.avoid.map(k=>AVOID.find(a=>a[0]===k)[1]),area:here().label,budget_ghs:S.budget,people:S.servings,meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n),
+  return {customer:S.user?.name,avoids:S.prefs.avoid.map(k=>AVOID.find(a=>a[0]===k)[1]),area:here().label,budget_ghs:S.budget,people:S.servings,meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n+" (for "+ppl(id)+")"),
     already_at_home:S.pantry.map(p=>P[p].n),shop_mode:S.src,delivery:S.slot,
     total_ghs:c?+c.tot.toFixed(2):0,within_budget:c?c.tot<=S.budget:true,left_ghs:c?+(S.budget-c.tot).toFixed(2):S.budget,
     stores:c?c.r.stores.map(s=>`${s.n} (${km(s).toFixed(1)} km)`):[],
@@ -824,7 +859,7 @@ function summary(){const c=cur();
 let changed=false;
 function applyPlan(x){
   if(x.budget_ghs>0)S.budget=Math.round(x.budget_ghs);
-  if(x.people>0)S.servings=Math.min(20,Math.round(x.people));
+  if(x.people>0){S.servings=Math.min(20,Math.round(x.people));S.mserv={}}
   const ok=id=>MEALS.some(m=>m.id===id);
   if(Array.isArray(x.meals))S.meals=x.meals.filter(ok);
   if(Array.isArray(x.add_meals))S.meals=[...new Set([...S.meals,...x.add_meals.filter(ok)])];
@@ -1107,7 +1142,7 @@ function flowClick(e){
   if(d.pdel!==undefined){S.pays.splice(+d.pdel,1);if(S.pays.length&&!S.pays.some(p=>p.def))S.pays[0].def=true;render();return true}
   if(d.cat){S.cat=d.cat;render();return true}
   if(a==="join"){S.rew=!S.rew;if(S.rew)toast("Welcome to FULLPOT Rewards");render();return true}
-  if(d.meal){S.cur=d.meal;go("meal");return true}
+  if(d.meal){S.cur=d.meal;S.pick=null;go("meal");return true}
   if(d.av){S.prefs.avoid=S.prefs.avoid.includes(d.av)?S.prefs.avoid.filter(x=>x!==d.av):[...S.prefs.avoid,d.av];render();return true}
   if(d.star){const o=S.orders[0];o.draft={stars:0,tags:[],tip:0,...o.draft,stars:+d.star};render();return true}
   if(d.rtag){const o=S.orders[0],r=o.draft={stars:0,tags:[],tip:0,...o.draft};r.tags=r.tags.includes(d.rtag)?r.tags.filter(x=>x!==d.rtag):[...r.tags,d.rtag];render();return true}
@@ -1126,7 +1161,7 @@ function render(){
   const over=c&&c.tot>S.budget;
   f.innerHTML=tab==="home"&&c?`<button class="fab" data-go="basket"><span>View basket<small>${c.count} items · ${S.meals.length} meal${S.meals.length>1?"s":""}</small></span><span>${gh(c.tot)}</span></button>`
    :tab==="basket"&&c?`<button class="fab" data-go="checkout"${over?" disabled":""}><span>Checkout<small>${over?"Over budget. Swap something smaller?":"Inside your budget"}</small></span><span>${gh(c.tot)}</span></button>`
-   :tab==="meal"?`<button class="fab pillbtn" data-m="${S.cur}" data-stay="1">${S.meals.includes(S.cur)?"In basket ✓ · Remove":"Add to basket"}</button>`
+   :tab==="meal"?(S.meals.includes(S.cur)?`<button class="fab" data-go="basket"><span>In your basket ✓<small>For ${ppl(S.cur)} ${ppl(S.cur)===1?"person":"people"} · tap to view</small></span><span>${c?gh(c.tot):""}</span></button>`:`<button class="fab" data-addm="${S.cur}"><span>Add to basket<small>For ${S.pick||S.servings} ${(S.pick||S.servings)===1?"person":"people"}</small></span><span>+${gh(mealAdds(S.cur,S.pick||S.servings))}</span></button>`)
    :tab==="assist"?`<form class="askf" id="askf"><input id="q" autocomplete="off" placeholder="Ask about meals, budget or recipes" aria-label="Message FULLPOT AI">${busy?`<button type="button" id="stop" aria-label="Stop">■</button>`:`<button aria-label="Send">↑</button>`}</form>`
    :tab==="checkout"&&c?`<button class="fab" id="place"><span>Pay ${gh(c.tot)}<small>Paystack MoMo or card, or cash at the door</small></span><span></span></button>`:"";
   const act=tab==="meal"?"home":tab==="checkout"?"basket":tab==="track"?"orders":tab==="where"||tab==="notif"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus"].includes(tab)?"account":tab;
@@ -1150,10 +1185,12 @@ function place(){
   const c=cur(),q=n=>document.querySelector(`input[name=${n}]:checked`).value;
   const ai=document.querySelector("input[name=ad]:checked");if(!ai){toast("Add a delivery address first");return}
   const A=S.addresses[+ai.value],addr=A.label+", "+FP.where(A)+(FP.where(A).includes(AREAS[A.area][0])?"":", "+AREAS[A.area][0]);S.lm=A.lm;if(A.lat)S.loc={lat:A.lat,lng:A.lng,acc:A.acc,src:"addr",label:A.street||A.label};else if(!S.loc)S.area=A.area;
-  const o={geo:A.lat?{lat:A.lat,lng:A.lng,acc:A.acc}:null,fees:{delivery:c.dl,service:c.sv,small:c.sf,plus_off:c.po,kind:S.slot,km:Math.max(0,...c.r.stores.filter(s=>s.kind!=="market").map(km))},tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n).join(", "),plan:{meals:S.meals,servings:S.servings,budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj}};
+  const o={geo:A.lat?{lat:A.lat,lng:A.lng,acc:A.acc}:null,fees:{delivery:c.dl,service:c.sv,small:c.sf,plus_off:c.po,kind:S.slot,km:Math.max(0,...c.r.stores.filter(s=>s.kind!=="market").map(km))},tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n+" for "+ppl(id)).join(", "),plan:{meals:S.meals,servings:S.servings,mserv:Object.fromEntries(S.meals.map(id=>[id,ppl(id)])),budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj}};
   const b=$("place");if(b){if(b.disabled)return;b.disabled=true}toast("Placing your order…");
   FP.place(o,c).then(r=>{if(b)b.disabled=false;if(r.error)return toast(r.error);
-    S.orders.unshift(r.order);S.tier={};S.adj={};
+    S.orders.unshift(r.order);
+    // The order is placed: empty the basket so the next shop starts fresh (the order keeps its own copy of the plan).
+    S.meals=[];S.mserv={};S.tier={};S.adj={};S.topup=false;S.upgrade=false;S.pick=null;
     if(r.pay_url){toast("Opening secure payment…");location.href=r.pay_url;return}
     note("Pot's on. Order "+r.order.id+" placed",r.notice||"A shopper starts picking within 20 min.");go("track")});
 }
@@ -1175,6 +1212,10 @@ scr.addEventListener("click",e=>{
   if(d.ar){S.area=+d.ar;S.loc=null;S.locMsg="";return go("home")}
   if(d.bd)S.budget=Math.max(100,S.budget+(+d.bd));
   else if(d.pp)S.servings=Math.min(20,Math.max(1,S.servings+(+d.pp)));
+  else if(d.mp){const id=S.cur,n=Math.min(20,Math.max(1,(S.meals.includes(id)?ppl(id):(S.pick||S.servings))+(+d.mp)));if(S.meals.includes(id))S.mserv={...S.mserv,[id]:n};else S.pick=n}
+  else if(d.bp){const n=Math.min(20,Math.max(1,ppl(d.bp)+(+d.d)));S.mserv={...S.mserv,[d.bp]:n};S.servings=n}
+  else if(d.addm){const id=d.addm,n=S.pick||S.servings;if(!S.meals.includes(id)){S.meals=[...S.meals,id];S.mserv={...S.mserv,[id]:n};S.servings=n;S.pick=null;toast(`${MEALS.find(x=>x.id===id).n} for ${n} added`)}return go("basket")}
+  else if(d.rmm){S.meals=S.meals.filter(x=>x!==d.rmm);const ms={...S.mserv};delete ms[d.rmm];S.mserv=ms;toast("Removed from your basket");if(S.tab==="meal")return go(S.meals.length?"basket":"home")}
   else if(d.m)S.meals=S.meals.includes(d.m)?S.meals.filter(x=>x!==d.m):[...S.meals,d.m];
   else if(d.p)S.pantry=S.pantry.includes(d.p)?S.pantry.filter(x=>x!==d.p):[...S.pantry,d.p];
   else if(d.src)S.src=d.src;

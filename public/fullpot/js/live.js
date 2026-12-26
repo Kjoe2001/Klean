@@ -106,7 +106,6 @@
         restoreCustom(d);
         const ids = new Set(MEALS.map(m => m.id));
         if (d.meals) d.meals = d.meals.filter(id => ids.has(id));
-        if (!d.meals || !d.meals.length) d.meals = MEALS.length ? [MEALS[0].id] : [];
         if (d.pantry) d.pantry = d.pantry.filter(id => P[id]);
         if (d.cur && !ids.has(d.cur)) delete d.cur;
       }
@@ -115,7 +114,7 @@
         d.user = me.user; d.known = me.user;
         const tmp = { orders: d.orders || [] }; applyState(tmp, me); Object.assign(d, tmp);
       } else { d.user = null; d.orders = []; d.addresses = []; d.pays = []; }
-      if (!d.meals || !d.meals.length) d.meals = MEALS.length ? [MEALS[0].id] : ["jollof"];
+      if (!Array.isArray(d.meals)) d.meals = [];
       // Back from the Paystack payment page
       const ref = new URLSearchParams(location.search).get("pay");
       if (ref && d.user) {
