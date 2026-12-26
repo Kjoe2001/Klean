@@ -501,6 +501,28 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
 .intro .i-tag{position:absolute;left:0;right:0;top:calc(50% + 120px);text-align:center;font:800 24px/1.1 CediFix,"Plus Jakarta Sans",sans-serif;letter-spacing:-.02em;color:#fff}
 .intro .i-sub{position:absolute;left:0;right:0;top:calc(50% + 160px);text-align:center;font:700 12px "Plus Jakarta Sans",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#FFC52E}
 .intro .i-skip{position:absolute;left:0;right:0;bottom:40px;text-align:center;font:700 11px "Plus Jakarta Sans",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,244,224,.75)}
+/* Kid-simple home */
+.ks{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:900;margin:22px 0 10px;line-height:1.2}
+.ks .num{width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;font-size:16px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.kbud{display:flex;align-items:center;justify-content:space-between;background:var(--grn);color:#fff;border-radius:24px;padding:14px}
+.kb{width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:32px;font-weight:800;border:0;line-height:1}
+.kv{text-align:center}.kv small{display:block;font-size:14px;font-weight:800;opacity:.8}.kv b{font-size:46px;font-weight:900;line-height:1}
+.kchips{display:flex;gap:8px;margin-top:10px}
+.kchips button{flex:1;padding:10px 0;border-radius:14px;background:#fff;border:2px solid var(--line);font-weight:900;font-size:15px}
+.kchips button[aria-pressed=true]{border-color:var(--grn);background:var(--grnl)}
+.khint{margin:-2px 0 10px;font-size:14px;color:var(--mut);font-weight:600}.khint b{color:var(--ink)}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kc{position:relative;display:flex;flex-direction:column;text-align:left;background:#fff;border:2px solid var(--line);border-radius:20px;padding:8px 8px 10px}
+.kc img{width:100%;aspect-ratio:1.2;object-fit:contain;background:#f8efe3;border-radius:14px}
+.kc b{font-size:15px;font-weight:900;margin:8px 4px 0;line-height:1.2}
+.kc small{font-size:12.5px;color:var(--mut);font-weight:600;margin:2px 4px 8px}
+.kc .kp{margin:auto 4px 0;background:var(--red);color:#fff;font-weight:900;font-size:15px;text-align:center;padding:8px;border-radius:12px}
+.kc.on{border-color:var(--ok)}.kc.on .kp{background:var(--ok)}
+.kc.over .kp{background:#b9aea5}
+.kc .kt{position:absolute;top:14px;left:14px;background:var(--ok);color:#fff;font-size:12px;font-weight:900;padding:4px 8px;border-radius:999px}
+.kgo{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:var(--ok);color:#fff;border:0;border-radius:20px;padding:16px 18px}
+.kgo small{display:block;font-size:13px;opacity:.9;font-weight:600}.kgo b{font-size:16px;font-weight:900}
+.fold .kgrid{margin-top:4px}
 /* Simple order page */
 .otot{background:#fff;border-radius:22px;padding:18px;text-align:center;box-shadow:0 1px 0 var(--line);margin-top:4px}
 .otot small{display:block;color:var(--mut);font-weight:700;font-size:13px}
@@ -780,37 +802,29 @@ function mealView(){
 }
 const CATS=[["all","All","m-jollof",null],["rice","Rice","p-rice",["jollof","waakye","fried"]],["soup","Soups","m-light",["light","gnut"]],["stew","Stews","p-tomato",["konto","jollof","redred"]],["beans","Beans","p-beans",["redred","waakye"]],["swallow","Swallow","p-fufu",["banku","light","konto"]]];
 function addrLine(){const a=S.addresses.find(x=>x.def);return a&&(!S.loc||S.loc.src==="addr")?`${a.label} · ${FP.where(a)}, ${AREAS[a.area][0]}`:here().label}
+// Home: three big steps. 1 money, 2 meal, 3 see the order. Nothing else competes for attention.
+const BUDS=[100,200,300,500,1000],OPEN={};
 function home(c){
-  const cat=S.cat||"all",shown=MEALS.filter(m=>cat==="all"||CATS.find(x=>x[0]===cat)[3].includes(m.id));
+  const L=MEALS.map(m=>{const on=S.meals.includes(m.id),n=on?ppl(m.id):S.servings,t=totalWith(m.id,n);return {m,on,n,cost:Math.max(0,t-without(m.id)),fit:t<=S.budget}});
+  const fit=L.filter(x=>x.fit||x.on),over=L.filter(x=>!x.fit&&!x.on),left=S.budget-(c?c.tot:0);
+  const card=x=>{const m=x.m,av=mealAvoid(m);return `<button class="kc${x.on?" on":""}${x.fit||x.on?"":" over"}" data-meal="${m.id}" aria-label="${esc(m.n)}, ${gh(x.cost)}">
+    <img src="img/m-${m.id}.webp" alt="" loading="lazy">${x.on?`<span class="kt">✓ Chosen</span>`:""}
+    <b>${esc(m.n)}</b><small>${av.length?`Has ${esc(av.join(", ").toLowerCase())}`:x.on?`For ${x.n} ${x.n===1?"person":"people"}`:`For ${x.n} people`}</small><span class="kp">${x.on?"Change":gh(x.cost)}</span></button>`};
   return `<div class="hdr"><div class="wm"><img src="img/fp-logo.svg" alt="FULLPOT"></div><div class="hbtn"><button class="bell" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button></div></div>
   ${window.FPInstall?FPInstall.card("top",{bg:"var(--red)",icon:"img/icon-192.png",btn:"#ffc52e",margin:"0 0 14px"}):""}
-  <button class="dto" data-go="where"><span class="dl">${pin}Deliver to</span><span class="da">${esc(addrLine())} <i class="car"></i></span></button>
-  <section class="bud"><div class="bl"><label for="brange">How much do you have to spend?</label><div class="bamt"><span>GH₵</span><b id="bv">${S.budget}</b></div></div>
-    <div class="br"><button class="rb" data-bd="-50" aria-label="Lower budget">−</button><button class="rb" data-bd="50" aria-label="Raise budget">+</button></div>
-    <input type="range" id="brange" min="100" max="2000" step="10" value="${S.budget}">
-    <div class="ppl"><span>${c?`In your basket: ${gh(c.tot)} · ${c.tot>S.budget?`<b>${gh(c.tot-S.budget)} over</b>`:`<b>${gh(S.budget-c.tot)} left</b>`}`:"Step 1: set the money you have. Step 2: pick a meal."}</span></div>
-  </section>
-  <label class="search"><input id="search" type="search" placeholder="Search meals or ingredients" aria-label="Search meals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></label>
-  ${S.meals.length?`<div class="inb"><b>In your basket</b>${S.meals.map(id=>{const m=MEALS.find(x=>x.id===id);return m?`<button class="inbm" data-meal="${id}"><img src="img/m-${id}.webp" alt=""><span>${esc(m.n)}<small>${ppl(id)} ${ppl(id)===1?"person":"people"}</small></span></button>`:""}).join("")}</div>`:""}
-  <div class="cats">${CATS.map(([k,t,im])=>`<button class="cat" data-cat="${k}" aria-pressed="${cat===k}"><img src="img/${im}.webp" alt="">${t}</button>`).join("")}</div>
-  ${(()=>{const pick=m=>{const n=S.meals.includes(m.id)?ppl(m.id):S.servings,t=totalWith(m.id,n);return {m,n,cost:Math.max(0,t-without(m.id)),t,fit:t<=S.budget}};
-    const L=shown.map(pick),fit=L.filter(x=>x.fit),over=L.filter(x=>!x.fit).sort((a,b)=>a.t-b.t);
-    const card=x=>{const m=x.m,on=S.meals.includes(m.id);return `<div class="pc${on?" on":""}${x.fit?"":" over"}" data-k="${esc((m.n+" "+INFO[m.id][1]+" "+Object.keys(m.i).map(k=>P[k].n).join(" ")).toLowerCase())}"><button class="mopen" data-meal="${m.id}"><img src="img/m-${m.id}.webp" alt="" loading="lazy"><b>${esc(m.n)}</b>${deal("meal",m.id)?`<small class="spon">Sponsored · ${esc(deal("meal",m.id).label||deal("meal",m.id).brand)}</small>`:""}${mealAvoid(m).length?`<small class="warnf">Contains ${esc(mealAvoid(m).join(", ").toLowerCase())}</small>`:`<small>${on?`In basket · ${x.n} ${x.n===1?"person":"people"}`:x.fit?`${INFO[m.id][0]} min · for ${x.n}`:`${gh(x.t-S.budget)} over for ${x.n}`}</small>`}</button><div class="pf"><span>${gh(x.cost)}</span><button class="add" data-meal="${m.id}" aria-pressed="${on}" aria-label="${on?"Change":"Choose"} ${esc(m.n)}">${on?"✓":"+"}</button></div></div>`};
-    return `<h3>${S.meals.length?`Add another meal with ${gh(Math.max(0,S.budget-(c?c.tot:0)))} left`:`Meals you can cook with ${gh(S.budget)}`} <button class="va" data-cat="all">${cat==="all"?`${fit.length} of ${MEALS.length}`:"View all →"}</button></h3>
-    ${fit.length?`<div class="pop">${fit.map(card).join("")}</div>`:`<div class="note warn">Nothing fits ${gh(S.budget)} yet${S.meals.length?" with what's already in your basket":""}. Raise your budget, or pick a meal below and choose fewer people.</div>`}
-    <p class="obp" style="margin:6px 0 0;font-size:13px">Each price is what the meal adds to your basket for ${S.servings} ${S.servings===1?"person":"people"}, delivery included. Tap a meal to choose how many people are eating.</p>
-    ${over.length?`<h3>Just over your budget</h3><div class="pop">${over.map(card).join("")}</div>`:""}`})()}
-  <div class="rew"><span class="ri"><img src="img/fp-coin.svg" alt=""></span><span><b>FullPot Plus</b><small>${isPlus()?"You save on every order: "+(REV.plus_service_free?"no service fee":"")+(REV.plus_slot_off?`, ${gh0(REV.plus_slot_off)} off slots`:""):`${gh0(REV.plus_price)} a month · ${REV.plus_service_free?"no service fee, ":""}${gh0(REV.plus_slot_off)} off every slot delivery`}</small></span><button class="join" data-go="plus">${isPlus()?"Member ✓":"See Plus"}</button></div>
-  <button class="aicard" data-go="assist"><span class="spark">${icon.assist}</span><span><b>Ask FULLPOT AI</b><small>"Feed 6 for GH₵300" or "How do I cook waakye?"</small></span></button>
-  <h3>What do you already have at home?</h3>
-  <p class="obp" style="margin:-4px 0 8px;font-size:13px">Tap anything you already have and we'll leave it out of your basket.</p>
-  <div class="hs" style="flex-wrap:wrap">${FP.homeItems(S).map(p=>`<button class="pill" data-p="${p}" aria-pressed="${S.pantry.includes(p)}">${S.pantry.includes(p)?"✓ ":""}${esc(P[p].n)}</button>`).join("")}</div>
-  <h3>Partner stores near you <small>by distance</small></h3>
-  <div class="stores">${[...STORES].sort((a,b)=>km(a)-km(b)).map(s=>`<div class="st${far(s)?" off":""}"><i style="background:${SCOL[s.id]}">${esc(s.n[0])}</i><b>${esc(s.n)}</b><small>${km(s).toFixed(1)} km · ${far(s)?"out of range":eta(s)+" min"}</small></div>`).join("")}</div>
-`;
+  <button class="dto" data-go="where"><span class="dl">${pin}We deliver to</span><span class="da">${esc(addrLine())} <i class="car"></i></span></button>
+  <h2 class="ks"><span class="num">1</span>How much money do you have?</h2>
+  <section class="kbud"><button class="kb" data-bd="-10" aria-label="Less money">−</button><div class="kv"><small>GH₵</small><b id="bv">${S.budget}</b></div><button class="kb" data-bd="10" aria-label="More money">+</button></section>
+  <div class="kchips">${BUDS.map(v=>`<button data-bset="${v}" aria-pressed="${S.budget===v}">${v}</button>`).join("")}</div>
+  <h2 class="ks"><span class="num">2</span>${S.meals.length?"Add another meal?":"Pick a meal to cook"}</h2>
+  <p class="khint">${S.meals.length?(left>=0?`You still have <b>${gh(left)}</b> left.`:`You are <b>${gh(-left)}</b> over. Open your order to fix it.`):fit.length?(fit.length>1?`These ${fit.length} meals fit your <b>${gh(S.budget)}</b>. Tap one.`:`This meal fits your <b>${gh(S.budget)}</b>. Tap it.`):`No meal fits ${gh(S.budget)} yet. Add more money above.`} Price includes delivery.</p>
+  ${fit.length?`<div class="kgrid">${fit.map(card).join("")}</div>`:""}
+  ${over.length?fold("over",(over.length>1?`${over.length} more meals need more money`:"1 more meal needs more money"),"Tap to see them",`<div class="kgrid">${over.map(card).join("")}</div>`):""}
+  ${fold("home","Already have some food at home?","Tick it and we won't buy it",`<div class="hs" style="flex-wrap:wrap">${FP.homeItems(S).map(p=>`<button class="pill" data-p="${p}" aria-pressed="${S.pantry.includes(p)}">${S.pantry.includes(p)?"✓ ":""}${esc(P[p].n)}</button>`).join("")}</div>`)}
+  <button class="aicard" data-go="assist" style="margin-top:12px"><span class="spark">${icon.assist}</span><span><b>Need help? Ask FULLPOT AI</b><small>"How do I cook waakye?"</small></span></button>
+  <div style="height:16px"></div>`;
 }
 // Order page: total first, then meals, delivery time and the price. Items and shopping settings fold away.
-const OPEN={};
 function fold(k,title,sub,body){return `<details class="fold" data-fold="${k}"${OPEN[k]?" open":""}><summary><span><b>${title}</b>${sub?`<small>${sub}</small>`:""}</span><i class="car"></i></summary><div class="fb">${body}</div></details>`}
 function basket(c){
   if(!c)return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div><div class="empty">${plate(["#ef4a23","#ffc83d","#0f3b2c"])}<p>Your basket is empty.<small>Set your budget on Home and pick a meal to cook.</small></p></div><button class="btn2" data-go="home" style="margin-top:14px">Choose a meal</button>`;
@@ -1197,7 +1211,7 @@ function render(){
   const tab=S.tab;
   v.innerHTML=FLOW[tab]?FLOW[tab]():tab==="assist"?assist():tab==="where"?where():tab==="home"?home(c):tab==="basket"?basket(c):tab==="checkout"?checkout(c):tab==="track"?track():orders();
   const over=c&&c.tot>S.budget;
-  f.innerHTML=tab==="home"&&c?`<button class="fab" data-go="basket"><span>View basket<small>${c.count} items · ${S.meals.length} meal${S.meals.length>1?"s":""}</small></span><span>${gh(c.tot)}</span></button>`
+  f.innerHTML=tab==="home"&&c?`<button class="fab" data-go="basket"><span>Step 3: See my order<small>${S.meals.length} meal${S.meals.length>1?"s":""} · ${c.count} items</small></span><span>${gh(c.tot)} →</span></button>`
    :tab==="basket"&&c?`<button class="fab" data-go="checkout"${over?" disabled":""}><span>${over?"Over your budget":"Continue to checkout"}<small>${over?"Tap “Make it fit” above":"Next: address, time and payment"}</small></span><span>${gh(c.tot)}</span></button>`
    :tab==="meal"?(S.meals.includes(S.cur)?`<button class="fab" data-go="basket"><span>In your basket ✓<small>For ${ppl(S.cur)} ${ppl(S.cur)===1?"person":"people"} · tap to view</small></span><span>${c?gh(c.tot):""}</span></button>`:`<button class="fab" data-addm="${S.cur}"><span>Add to basket<small>For ${S.pick||S.servings} ${(S.pick||S.servings)===1?"person":"people"}</small></span><span>+${gh(mealAdds(S.cur,S.pick||S.servings))}</span></button>`)
    :tab==="assist"?`<form class="askf" id="askf"><input id="q" autocomplete="off" placeholder="Ask about meals, budget or recipes" aria-label="Message FULLPOT AI">${busy?`<button type="button" id="stop" aria-label="Stop">■</button>`:`<button aria-label="Send">↑</button>`}</form>`
@@ -1248,7 +1262,8 @@ scr.addEventListener("click",e=>{
   if(d.ord){const o=S.orders.splice(+d.ord,1)[0];S.orders.unshift(o);return go("track")}
   if(t.id==="gps")return locate();
   if(d.ar){S.area=+d.ar;S.loc=null;S.locMsg="";return go("home")}
-  if(d.bd)S.budget=Math.max(100,S.budget+(+d.bd));
+  if(d.bd)S.budget=Math.max(50,S.budget+(+d.bd));
+  else if(d.bset)S.budget=+d.bset;
   else if(d.pp)S.servings=Math.min(20,Math.max(1,S.servings+(+d.pp)));
   else if(d.mp){const id=S.cur,n=Math.min(20,Math.max(1,(S.meals.includes(id)?ppl(id):(S.pick||S.servings))+(+d.mp)));if(S.meals.includes(id))S.mserv={...S.mserv,[id]:n};else S.pick=n}
   else if("fit" in d){let g=0;S.upgrade=false;S.topup=false;S.adj={};
