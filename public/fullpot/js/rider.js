@@ -135,6 +135,21 @@ const nav=()=>`<div class="nav">${[["jobs","Delivery","Jobs"],["earn","Budget","
 const field=(lab,html)=>`<div class="small muted" style="font-weight:600;margin-top:12px">${lab}</div><div style="margin-top:6px">${html}</div>`;
 const inp=(id,val,ph,type="text",extra="")=>`<input id="${id}" type="${type}" value="${esc(val)}" placeholder="${esc(ph)}" ${extra} style="width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;font:600 16px var(--f);background:#fff">`;
 
+/* ---------- Install as an app (Android: install prompt; iPhone: Add to Home Screen) ---------- */
+let bip=null;const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();bip=e;render()});
+addEventListener("appinstalled",()=>{bip=null;localStorage.setItem("fpr_inst","1");toast("FullPot Riders is on your home screen")});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/fullpot/rider-sw.js",{scope:"/fullpot/rider"}).catch(()=>{});
+function installCard(where){
+  if(standalone()||localStorage.getItem("fpr_inst"))return "";
+  if(where!=="me"&&localStorage.getItem("fpr_hide"))return "";
+  if(!bip&&!isIOS)return where==="me"?`<div class="card" style="margin-top:16px"><b>Install the app</b><div class="small muted" style="font-weight:700;margin-top:3px">Open this page in Chrome, tap ⋮ and choose <b>Install app</b> or <b>Add to Home screen</b>.</div></div>`:"";
+  const close=where==="me"?"":`<button data-act="installhide" aria-label="Not now" style="position:absolute;right:10px;top:8px;font-size:20px;font-weight:900;color:inherit;opacity:.7">×</button>`;
+  return `<div class="card" style="position:relative;margin-top:${where==="login"?20:14}px;background:var(--grn);color:#fff;border:0">${close}
+    <div class="row"><img src="img/rider-icon-192.png" alt="" style="width:52px;height:52px;border-radius:12px"><div style="flex:1;padding-right:18px"><b>Install FullPot Riders</b><div class="small" style="font-weight:700;margin-top:3px;opacity:.9">${bip?"Open it from your home screen like any app, full screen, quicker to start.":`Tap the Share button <b>⬆︎</b> in Safari, then <b>Add to Home Screen</b>.`}</div></div></div>
+    ${bip?`<button class="btn light sm" style="margin-top:12px" data-act="install">Install app</button>`:""}</div>`;
+}
 function sLogin(){
   return `<div style="flex:1;background:var(--red);display:flex;flex-direction:column;padding:34px 22px 26px;color:#fff;overflow-y:auto">
    <div class="row"><img src="${LOGO}" alt="FULLPOT" style="width:120px"><div class="sp"></div><span class="pill" style="background:rgba(255,255,255,.18);color:#fff">Riders</span></div>
@@ -149,6 +164,7 @@ function sLogin(){
    <button class="btn light" style="margin-top:16px" data-act="${R.otpSent?"verify":"sendotp"}" ${R.busy?"disabled":""}>${R.busy?"Please wait…":R.otpSent?"Start riding":"Send me a code"}</button>
    ${R.otpSent?`<button class="small" style="margin-top:12px;font-weight:800;color:#fff;text-decoration:underline" data-act="sendotp">Resend code</button>`:""}
    <p class="small" style="text-align:center;margin-top:14px;font-weight:600">New rider? <button style="color:#fff;font-weight:800;text-decoration:underline" data-act="toapply">Apply to ride with FULLPOT</button></p>
+   ${installCard("login")}
   </div>`;
 }
 function sApply(){
@@ -191,6 +207,7 @@ function sJobs(){
      <div class="stat"><div class="eb">Rating</div><b>${st.rating||"New"}</b></div></div>
    ${peakNow(st)?`<div class="card row" style="margin-top:14px;background:var(--yell);border-color:#F3E2B3">${icon("Time",34)}<b class="small">Peak hours now: +${money(st.rates.peak_add,false)} on every trip you accept.</b></div>`:""}
    ${goalCard(st)}
+   ${installCard("jobs")}
    ${on?`<div class="row" style="margin:22px 0 10px"><h2 style="flex:1">Live orders</h2><button class="pill ink" data-act="area">${icon("Location",16)} ${esc(areaName())}${R.rider.area!=="all"?" · "+(R.rider.radius||8)+" km":""} ▾</button></div>
    ${R.rider.area==="near"&&R.meta&&R.meta.located===false?`<div class="card" style="margin-bottom:12px;background:var(--yell)"><b class="small">Allow location to see orders near you, or pick an area.</b></div>`:""}
    ${R.offers.length?R.offers.map(offerCard).join("")+`<p class="small muted" style="text-align:center">Tap a trip to take it. Once you accept, no other rider can.</p>`:`<div class="card" style="text-align:center;padding:26px 16px">${icon("Time",44)}<h3 style="margin-top:10px">No orders in ${esc(areaName())} right now</h3><p class="small muted" style="margin-top:4px;font-weight:600">${R.meta&&R.meta.total?`${R.meta.total} open order${R.meta.total>1?"s":""} elsewhere. Widen your area to see them.`:"Stay online. We check for new orders every 10 seconds."}</p>${R.meta&&R.meta.total?`<button class="btn ghost sm" style="margin-top:12px" data-act="setarea" data-a="all">Show all of Accra</button>`:""}</div>`}`:
@@ -342,6 +359,7 @@ function sMe(){
    <h2 style="margin:22px 0 8px">Documents</h2>
    <p class="small muted" style="font-weight:600;margin-bottom:8px">Take a clear photo of each document. FullPot checks them and marks them verified.</p>
    <div class="card list" style="padding:2px 14px">${D.map(([k,l])=>{const v=docs[k]||"No photo yet",has=(r.docPhotos||[]).includes(k);return `<div class="li">${icon("Doc",30)}<div style="flex:1"><b>${l}</b><div class="small muted" style="font-weight:700">${esc(v)}</div></div>${/verified/i.test(v)?icon("Done",24):""}<label class="pill ${has?"":"red"}" style="cursor:pointer">${has?"Replace":"Upload"}<input type="file" accept="image/*" data-up="doc" data-doc="${k}" style="display:none"></label></div>`}).join("")}</div>
+   ${installCard("me")}
    <div class="row" style="gap:12px;margin-top:18px"><a class="btn sm" style="flex:1" href="tel:112">${icon("Shield",22)} Emergency 112</a></div>
    <button class="small" style="display:block;margin:16px auto 0;font-weight:900;text-decoration:underline" data-act="logout">Log out</button></div>${nav()}`;
 }
@@ -385,6 +403,8 @@ const cleanPhone=p=>String(p||"").replace(/\D/g,"").replace(/^233/,"").replace(/
 /* ---------- actions ---------- */
 async function job(act,body){R.busy=true;render();try{const d=await call("rider/job/"+act,body||{});R.busy=false;if(d.job!==undefined)R.job=d.job;return d}catch(e){R.busy=false;fail(e);if(e.status===404){R.job=null;set({screen:"home"})}throw e}}
 const A={
+  async install(){if(!bip)return;bip.prompt();const c=await bip.userChoice.catch(()=>null);bip=null;if(c&&c.outcome==="accepted")localStorage.setItem("fpr_inst","1");render()},
+  installhide(){localStorage.setItem("fpr_hide","1");render()},
   async sendotp(){const ph=cleanPhone(R.phone);if(!/^[235]\d{8}$/.test(ph))return toast("Enter your Ghana mobile number, like 24 555 0123.");
     R.busy=true;render();try{const d=await call("rider/otp/send",{phone:ph});R.busy=false;R.otpSent=true;if(d.test){R.code=d.code;toast("Test mode: your code is filled in.")}else toast("Code sent by SMS.");render()}catch(e){R.busy=false;render();toast(e.message)}},
   async verify(){const ph=cleanPhone(R.phone),c=String(R.code).replace(/\D/g,"");if(c.length!==6)return toast("Enter the 6-digit code from the text.");

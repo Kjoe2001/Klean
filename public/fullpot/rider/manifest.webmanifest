@@ -1,0 +1,18 @@
+{
+  "id": "/fullpot/rider",
+  "name": "FullPot Riders",
+  "short_name": "FP Riders",
+  "description": "Deliver FullPot grocery hauls in Accra: live trips, maps, earnings and daily goals.",
+  "start_url": "/fullpot/rider",
+  "scope": "/fullpot/rider",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F4D33",
+  "theme_color": "#0F4D33",
+  "categories": ["business", "navigation"],
+  "icons": [
+    { "src": "/fullpot/img/rider-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/fullpot/img/rider-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/fullpot/img/rider-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

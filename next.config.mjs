@@ -47,6 +47,10 @@ const nextConfig = {
       { key: 'Cache-Control', value: 'no-cache' },
     ] }, { source: '/fullpot/manifest.webmanifest', headers: [
       { key: 'Content-Type', value: 'application/manifest+json' },
+    ] }, { source: '/fullpot/rider/manifest.webmanifest', headers: [
+      { key: 'Content-Type', value: 'application/manifest+json' },
+    ] }, { source: '/fullpot/rider-sw.js', headers: [
+      { key: 'Cache-Control', value: 'no-cache' },
     ] }, { source: '/fullpot/:dir(img|fonts)/:file*', headers: [
       { key: 'Cache-Control', value: 'public, max-age=604800' },
     ] }, { source: '/tracker/:path*', headers: [
