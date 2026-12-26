@@ -591,9 +591,9 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
 .orec{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:#fff;border:0;border-radius:18px;padding:14px 16px;box-shadow:0 1px 0 var(--line)}
 .orec small{display:block;color:var(--mut);font-size:12.5px;font-weight:600}.orec>b{font-size:18px}
 </style>
-<link rel="stylesheet" href="css/brand.css">
+<link rel="stylesheet" href="css/icons.css">
 </head>
-<body class="fp-app">
+<body>
 <div class="stage">
   <div class="pitch">
     <h1>Fill the pot for less.</h1>
@@ -863,20 +863,20 @@ function home(c){
   const hr=new Date().getHours(),hi=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   const card=x=>{const m=x.m,av=mealAvoid(m),dl=deal("meal",m.id);return `<div class="kc${x.on?" on":""}${x.fit||x.on?"":" over"}">
     <button class="kci" data-meal="${m.id}" aria-label="${esc(m.n)}, ${gh(x.cost)}"><span class="kim"><img src="img/m-${m.id}.webp" alt="" loading="lazy">
-     <span class="kbg ${x.on?"g":x.fit?"y":"n"}">${x.on?"In basket":x.fit?"Fits":"Needs more"}</span>${dl?`<span class="kbg s">Sponsored</span>`:""}<span class="kpl" aria-hidden="true">${BI(x.on?"done":"add")}</span></span>
-     <b>${esc(m.n)}</b><small>${av.length?`Has ${esc(av.join(", ").toLowerCase())}`:`${INFO[m.id][0]} min · ${x.n} people`}</small><span class="kp">${x.on?"Change":gh(x.cost)}</span></button></div>`};
+     <span class="kbg ${x.on?"g":x.fit?"y":"n"}">${x.on?"✓ In basket":x.fit?"Fits ✓":"Needs more"}</span>${dl?`<span class="kbg s">Sponsored</span>`:""}<span class="kpl" aria-hidden="true">${BI(x.on?"done":"add")}</span></span>
+     <b>${esc(m.n)}</b><small>${av.length?`Has ${esc(av.join(", ").toLowerCase())}`:`${BI("time","tmi")}${INFO[m.id][0]} min · ${x.n} people`}</small><span class="kp">${x.on?"Change":gh(x.cost)}</span></button></div>`};
   return `<section class="khero"><div class="khr"><img class="klogo" src="img/fp-logo.svg" alt="FULLPOT"><span class="khb">
     <button class="kib" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button><button class="kib" data-go="account" aria-label="Account">${icon.account}</button></span></div>
    <button class="kloc" data-go="where">${pinB}<span>${esc(addrLine())}</span><i class="car"></i></button>
-   <p class="klab">${hi}${first?", "+esc(first):""}</p><h1 class="khi">What are we cooking today?</h1></section>
+   <h1 class="khi">${hi}${first?", "+esc(first):""}<small>What are we cooking today?</small></h1></section>
   <div class="ksheet">
   ${window.FPInstall?FPInstall.card("top",{bg:"var(--red)",icon:"img/icon-192.png",btn:"#ffc52e",margin:"0 0 14px"}):""}
   ${banners()}
-  <div class="ktiles">${last>=0?`<button data-again="${last}"><span class="kti">${BI("bag")}</span><span><b>Order again</b><small>${esc(String(S.orders[last].meals||"Last order").slice(0,22))}</small></span></button>`:""}
-   <button data-go="orders"><span class="kti">${BI("delivery")}</span><span><b>My orders</b><small>${S.orders.filter(o=>o.stage<4&&!o.cancelled).length?"Track it live":"See past orders"}</small></span></button>
-   <button data-go="assist"><span class="kti">${BI("askai")}</span><span><b>Ask AI</b><small>Free cook helper</small></span></button>
-   <button data-go="plus"><span class="kti">${BI("rating")}</span><span><b>Plus</b><small>${isMember()?"Member ✓":"Save on fees"}</small></span></button></div>
-  <h2 class="ks"><span class="num">1</span>What's the budget?</h2>
+  <div class="ktiles">${last>=0?`<button data-again="${last}"><span class="kti" style="background:#fde7df">${BI("bag")}</span><span><b>Order again</b><small>${esc(String(S.orders[last].meals||"Last order").slice(0,22))}</small></span></button>`:""}
+   <button data-go="orders"><span class="kti" style="background:#e3f1ea">${BI("delivery")}</span><span><b>My orders</b><small>${S.orders.filter(o=>o.stage<4&&!o.cancelled).length?"Track it live":"See past orders"}</small></span></button>
+   <button data-go="assist"><span class="kti" style="background:#fff3cf">${BI("askai")}</span><span><b>Ask AI</b><small>Free cook helper</small></span></button>
+   <button data-go="plus"><span class="kti" style="background:#efe9ff">${BI("rating")}</span><span><b>Plus</b><small>${isMember()?"Member ✓":"Save on fees"}</small></span></button></div>
+  <h2 class="ks"><span class="num">1</span>How much money do you have?</h2>
   <section class="kbud"><button class="kb" data-bd="-10" aria-label="Less money">−</button><div class="kv"><small>GH₵</small><b id="bv">${S.budget}</b></div><button class="kb" data-bd="10" aria-label="More money">+</button></section>
   <div class="kchips">${BUDS.map(v=>`<button data-bset="${v}" aria-pressed="${S.budget===v}">${v}</button>`).join("")}</div>
   <h2 class="ks" id="kstep2"><span class="num">2</span>${S.meals.length?"Add another meal?":"Pick a meal to cook"}</h2>
@@ -895,11 +895,11 @@ document.addEventListener("scroll",e=>{const k=e.target;if(!k||k.id!=="kban")ret
 // Order page: total first, then meals, delivery time and the price. Items and shopping settings fold away.
 function fold(k,title,sub,body){return `<details class="fold" data-fold="${k}"${OPEN[k]?" open":""}><summary><span><b>${title}</b>${sub?`<small>${sub}</small>`:""}</span><i class="car"></i></summary><div class="fb">${body}</div></details>`}
 function basket(c){
-  if(!c)return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div><div class="empty">${plate(["#ef4a23","#ffc83d","#0f3b2c"])}<p>Nothing here yet.<small>Tell us the budget and we'll do the hustle.</small></p></div><button class="btn2" data-go="home" style="margin-top:14px">Choose a meal</button>`;
+  if(!c)return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div><div class="empty">${plate(["#ef4a23","#ffc83d","#0f3b2c"])}<p>Your basket is empty.<small>Set your budget on Home and pick a meal to cook.</small></p></div><button class="btn2" data-go="home" style="margin-top:14px">Choose a meal</button>`;
   const over=c.tot>S.budget,left=S.budget-c.tot,swapped=c.notes.find(n=>/cheaper brands/.test(n[1])),other=c.notes.filter(n=>n!==swapped&&n[0]==="warn");
   const shops=c.r.stores.filter(s=>s.kind!=="market").length;
   return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div>
-  <section class="otot${over?" over":""}"><small>Total, delivered</small><b>${ghh(c.tot)}</b>
+  <section class="otot${over?" over":""}"><small>Total, delivered</small><b>${gh(c.tot)}</b>
    <span>${over?`${gh(-left)} more than your ${gh(S.budget)}`:`${gh(left)} left of your ${gh(S.budget)}`}</span>
    ${over?`<button class="btn2 fitb" data-fit>Make it fit ${gh(S.budget)}</button><button class="lnk" data-bd="${Math.ceil(-left/10)*10}">or raise my budget to ${gh(Math.ceil(c.tot/10)*10)}</button>`:""}</section>
   ${other.map(n=>`<div class="note warn">${esc(n[1])}</div>`).join("")}
@@ -944,7 +944,6 @@ function track(){
   <div class="trk trkm"><div class="map"><svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#E8DFD2" stroke-width="10" fill="none" stroke-linecap="round"><path d="M-10 128H330"/><path d="M-10 74H330"/><path d="M60 -10V160"/><path d="M190 -10V160"/><path d="M262 -10V160"/><path d="M-10 20L330 150" stroke-width="7"/></g><path d="M34 112C80 112 96 96 120 80S160 56 190 52 250 42 288 32" fill="none" stroke="#E5341D" stroke-width="4" stroke-linecap="round" stroke-dasharray="${o.stage>=4?"0":"1 0"}"/><circle cx="34" cy="112" r="8" fill="#0F4D33" stroke="#fff" stroke-width="3"/><path d="M288 14c-7 0-12 5-12 11 0 8 12 19 12 19s12-11 12-19c0-6-5-11-12-11z" fill="#E5341D"/><circle cx="288" cy="25" r="4" fill="#fff"/>${(()=>{const P=[[34,112],[96,96],[152,62],[222,46],[288,32]][Math.min(o.stage,4)];return o.stage>0&&o.stage<4?`<circle cx="${P[0]}" cy="${P[1]}" r="13" fill="#E5341D" opacity=".18"/><circle cx="${P[0]}" cy="${P[1]}" r="8" fill="#fff" stroke="#E5341D" stroke-width="4"/>`:""})()}</svg></div>
   <div class="trkb"><span class="lab">${o.stage>=4?"Delivered":"Arriving"} · ${esc(o.slot)}</span><b>${eta}</b><small>To ${esc(o.addr)}${o.lm?" · "+esc(o.lm):""}</small><div class="seg5">${[0,1,2,3,4].map(k=>`<i class="${k<=o.stage?"on":""}"></i>`).join("")}</div></div></div>
   ${o.code&&o.stage<4&&!o.cancelled?`<div class="note good" style="font-size:15px"><b style="font-size:22px;letter-spacing:.12em">Pot code ${esc(o.code)}</b><br>${o.riderStatus==="outside"?`${esc(o.rider||"Your rider")} is outside.`:`${esc(o.rider||"Your rider")} is ${o.stage>=3?"on the way":"collecting your bags"}.`} Give this code to the rider at the door.${o.riderPhone?` <a href="tel:+233${esc(o.riderPhone)}" style="font-weight:800">Call rider</a>`:""}</div>`:""}
-  ${o.stage>=4&&!o.cancelled?`<section class="potfull">${BI("coin","pfc")}<b>Pot's full!</b><span>Ayekoo. Your haul is home.</span></section>`:""}
   <div class="tl">${steps.map((s,i)=>`<div class="ts ${i<o.stage||o.stage===4?"done":i===o.stage?"now":""}"><div class="dot">${i<o.stage||o.stage===4?"✓":i+1}</div><div><b>${esc(s[0])}</b><small>${esc(s[1])}</small></div></div>`).join("")}</div>
   ${o.cancelled?`<div class="note warn">This order was cancelled. ${o.payStatus==="refund_due"?"Your refund is on its way.":"Nothing was charged."}</div>`:o.stage<4?`${/pending|failed|unpaid/.test(o.payStatus||"")&&!/Cash on delivery/.test(o.pay)?`<button class="btn2" data-paynow>Pay now</button>`:""}${o.stage===0?`<button class="btn2 out" data-act="cancel">Cancel order</button>`:""}`:rateCard(o)}
   <button class="btn2 ai" data-ask="${esc("Give me simple steps to cook "+o.meals+" for "+(o.plan?o.plan.servings:4)+" people")}">${icon.assist} How do I cook this?</button>`;

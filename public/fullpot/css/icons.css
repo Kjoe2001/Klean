@@ -1,0 +1,14 @@
+/* Brand icons (js/brand-icons.js) inside the original FULLPOT UI. Only sizing and contrast: the UI itself is unchanged. */
+.bi{display:block;flex:none}
+.bi.dp{filter:drop-shadow(1.5px 1.5px 0 #121212)}
+.tabs button svg.bi{width:26px;height:26px}
+.tabs button[aria-current=page]:not(.cart) svg.bi{background:#fff;border-radius:50%;padding:3px;width:30px;height:30px}
+.tabs .cart svg.bi{width:56px;height:56px;padding:12px}
+.kib svg.bi,.bell svg.bi{width:24px;height:24px}
+.kti .bi{width:28px;height:28px}
+.kpl .bi{width:30px;height:30px}
+.kloc .bi.pin{width:18px;height:18px}.kloc .bi.pin path{fill:#FFF4E0!important}.kloc .bi.pin circle{fill:#E5341D!important}
+.tmi{display:inline-block;width:15px;height:15px;vertical-align:-3px;margin-right:3px}
+.spark svg.bi{width:24px;height:24px}
+.btn2 svg.bi,.brandln svg.bi{width:22px;height:22px;display:inline-block;vertical-align:-5px}
+.nav button.on svg.bi{background:#fff;border-radius:50%;padding:2px}

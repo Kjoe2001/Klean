@@ -293,9 +293,9 @@
         denied: ["Notifications are blocked", /Android/.test(navigator.userAgent) ? "Tap the lock icon next to zelvoo.app, then Permissions → Notifications → Allow." : "Allow notifications for FULLPOT in your phone's Settings → Notifications.", ""],
         on: ["Phone notifications are on", "You'll get order updates on this phone.", `<button class="ghost2" data-push="off">Turn off</button>`] }[st];
       if (!t) return "";
-      return `<div class="pushbox" style="margin:${compact ? "10px 0" : "4px 0 14px"}">
-        ${st === "off" || st === "ios-install" ? `<button data-push="hide" aria-label="Not now" class="pbx">×</button>` : ""}
-        <b>${t[0]}</b><small>${t[1]}</small>${t[2]}</div>`;
+      return `<div class="pushbox" style="background:#fff6ef;border:1px solid #f3c9b8;border-radius:16px;padding:12px 14px;margin:${compact ? "10px 0" : "4px 0 14px"};position:relative">
+        ${st === "off" || st === "ios-install" ? `<button data-push="hide" aria-label="Not now" style="position:absolute;right:8px;top:6px;border:0;background:none;font-size:18px;color:#9a8b7e">×</button>` : ""}
+        <b style="display:block;margin-right:22px">${t[0]}</b><small style="display:block;margin-top:4px;color:#5b4f46;line-height:1.4">${t[1]}</small>${t[2]}</div>`;
     },
     decorate(tab) {
       const v = document.getElementById("view"); if (!v) return;
