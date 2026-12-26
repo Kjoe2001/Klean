@@ -128,10 +128,42 @@ const RIDER_AREAS: Record<string, number[]> = { 'Osu': [5.556, -0.182], 'East Le
 const imgOk = (v: Any, max = 400000) => typeof v === 'string' && v.length <= max && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
 const DOC_KEYS = ['ghana_card', 'licence', 'insurance', 'roadworthy'];
 const hav = (a: number[], b: number[]) => { const R = 6371, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dg = (b[1] - a[1]) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dg / 2) ** 2; return 1.3 * 2 * R * Math.asin(Math.sqrt(x)); };
+/* ---------- Rider pay module ----------
+   Per trip:  base (pickup + drop-off) + km × route km + stop × extra stores + cold box + peak boost, never below min_trip.
+   At delivery: + wait pay for minutes waited at a store beyond wait_free (capped at wait_cap).
+   Daily goals: cumulative ladder, e.g. 6 trips → GH₵10, 12 → GH₵25, 18 → GH₵50. Paid into the balance the moment a step is reached.
+   Bonuses are funded from the delivery-fee surplus FullPot keeps per trip, never from the rider's trip pay, so missing a goal costs the rider nothing.
+   Tips always go 100% to the rider. Accra is on GMT, so the server's UTC clock is local time. */
+const RIDER_PAY_DEF = { base: 6, km: 0.7, stop: 2, cold: 1, min_trip: 10, wait_free: 10, wait_rate: 0.3, wait_cap: 6, peak_add: 2, peak_hours: '11-14,17-20', goals: [[6, 10], [12, 25], [18, 50]] as number[][] };
+const isPeak = (rates: Any, at = new Date()) => {
+  const h = at.getUTCHours() + at.getUTCMinutes() / 60;
+  return String(rates.peak_hours || '').split(',').some(r => { const [a, b] = r.split('-').map(Number); return Number.isFinite(a) && Number.isFinite(b) && h >= a && h < b; });
+};
+const goalsOf = (rates: Any) => (Array.isArray(rates.goals) ? rates.goals : []).map((g: Any) => [Number(g[0]), Number(g[1])]).filter((g: number[]) => g[0] > 0 && g[1] >= 0).sort((a: number[], b: number[]) => a[0] - b[0]);
+function goalState(rates: Any, trips: number) {
+  const L = goalsOf(rates), hit = L.filter((g: number[]) => trips >= g[0]), next = L.find((g: number[]) => trips < g[0]);
+  const earned = hit.length ? hit[hit.length - 1][1] : 0;
+  return { trips, ladder: L, earned, next: next ? { trips: next[0], total: next[1], add: next[1] - earned, left: next[0] - trips } : null, top: L.length ? L[L.length - 1] : null };
+}
+// Pay the goal steps reached today. The unique key (rider, day, level) means a step can only ever be paid once.
+async function payGoals(sb: Any, riderId: string, rates: Any) {
+  const day = new Date().toISOString().slice(0, 10);
+  const { count } = await sb.from('orders').select('id', { count: 'exact', head: true }).eq('rider_id', riderId).eq('stage', 4).eq('cancelled', false).gte('delivered_at', day + 'T00:00:00Z');
+  const trips = count || 0, L = goalsOf(rates), paid: Any[] = [];
+  let prev = 0;
+  for (const [n, total] of L) {
+    if (trips >= n) {
+      const { data } = await sb.from('rider_bonuses').insert({ rider_id: riderId, day, level: n, trips, amount: Math.max(0, total - prev) }).select('amount,level');
+      if (data && data.length) paid.push({ level: n, amount: Number(data[0].amount), total });
+    }
+    prev = total;
+  }
+  return { paid, goal: goalState(rates, trips) };
+}
 async function riderCtx(sb: Any) {
   const [{ data: stores }, { data: prods }, { data: set }] = await Promise.all([
     sb.from('stores').select('id,name,area,lat,lng'), sb.from('products').select('id,name,unit,cat,tiers'), sb.from('settings').select('value').eq('key', 'rider_pay').maybeSingle()]);
-  return { stores: stores || [], prods: prods || [], rates: { base: 6, km: 0.7, stop: 2, cold: 1, ...(set?.value || {}) } };
+  return { stores: stores || [], prods: prods || [], rates: { ...RIDER_PAY_DEF, ...(set?.value || {}) } };
 }
 // Route, distance and pay for an order: farthest store first, then the customer.
 function jobOf(o: Any, ctx: Any, full = false) {
@@ -147,8 +179,11 @@ function jobOf(o: Any, ctx: Any, full = false) {
   for (let i = 1; i < st.length; i++) dist += hav([st[i - 1].lat, st[i - 1].lng], [st[i].lat, st[i].lng]);
   dist += cust && st.length ? hav([st[st.length - 1].lat, st[st.length - 1].lng], cust) : Number(o.km) || 4;
   const cold = items.some((i: Any) => i.cold), R = ctx.rates;
-  const pay = { base: R.base, dist: Math.round(dist * R.km * 2) / 2, stops: R.stop * Math.max(0, st.length - 1), cold: cold ? R.cold : 0, total: 0 };
-  pay.total = o.rider_pay != null ? Number(o.rider_pay) : pay.base + pay.dist + pay.stops + pay.cold;
+  const pay: Any = { base: Number(R.base), dist: Math.round(dist * R.km * 2) / 2, stops: R.stop * Math.max(0, st.length - 1), cold: cold ? Number(R.cold) : 0, peak: isPeak(R) ? Number(R.peak_add) || 0 : 0, floor: 0, wait: 0, total: 0 };
+  const sum = pay.base + pay.dist + pay.stops + pay.cold + pay.peak;
+  pay.floor = Math.max(0, Math.round((Number(R.min_trip) - sum) * 2) / 2);
+  pay.total = sum + pay.floor;
+  if (o.rider_pay != null) { Object.assign(pay, o.rider_parts || {}); pay.total = Number(o.rider_pay); }
   const area = str(o.address, 200).split(',').map(x => x.trim()).filter(Boolean).slice(-1)[0] || 'Accra';
   const j: Any = { id: o.id, stores: st.map((s: Any) => ({ id: s.id, name: s.name, area: s.area, lat: s.lat, lng: s.lng })), n: items.length, cold, dist: Math.round(dist * 10) / 10,
     mins: Math.round(12 + dist * 3.2), pay, area, stage: o.stage, payable: ['paid', 'cash'].includes(o.pay_status), custAt: o.lat ? [Number(o.lat), Number(o.lng)] : null, bags: Math.max(1, Math.ceil(items.length / 4)), meal: o.meals || 'Groceries', serv: o.plan?.servings || null };
@@ -170,28 +205,32 @@ async function offerable(sb: Any) {
 async function assignRider(sb: Any, orderId: string, riderId: string, ctx: Any, onlyIfFree = true) {
   const { data: o } = await sb.from('orders').select('*').eq('id', orderId).maybeSingle();
   if (!o || o.cancelled || o.stage >= 4) fail(404, 'That order is no longer available.');
-  const pay = jobOf(o, ctx).pay.total, code = String(crypto.randomInt(1000, 10000));
-  let x = sb.from('orders').update({ rider_id: riderId, rider_status: 'accepted', rider_stop: 0, rider_checks: {}, handover_code: code, rider_pay: pay, rider_accepted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', orderId);
+  const parts = jobOf(o, ctx).pay, pay = parts.total, code = String(crypto.randomInt(1000, 10000));
+  let x = sb.from('orders').update({ rider_id: riderId, rider_status: 'accepted', rider_stop: 0, rider_checks: {}, rider_times: {}, rider_parts: parts, handover_code: code, rider_pay: pay, rider_accepted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', orderId);
   if (onlyIfFree) x = x.is('rider_id', null);
   const { data: upd } = await x.select('id');
   if (!upd || !upd.length) fail(409, 'Another rider took this trip.');
   return o;
 }
-async function riderStats(sb: Any, r: Any) {
+async function riderStats(sb: Any, r: Any, rates?: Any) {
   const wk = new Date(Date.now() - 6 * DAY * 1000); wk.setHours(0, 0, 0, 0);
-  const [{ data: done }, { data: pays }] = await Promise.all([
+  const R = rates || (await riderCtx(sb)).rates;
+  const [{ data: done }, { data: pays }, { data: bon }] = await Promise.all([
     sb.from('orders').select('id,rider_pay,delivered_at,stores,address,rating').eq('rider_id', r.id).eq('stage', 4).order('delivered_at', { ascending: false }).limit(1000),
-    sb.from('rider_payouts').select('id,amount,status,created_at,paid_at').eq('rider_id', r.id).order('created_at', { ascending: false }).limit(50)]);
-  const all = done || [], earned = all.reduce((a: number, o: Any) => a + Number(o.rider_pay || 0) + Number(o.rating?.tip || 0), 0);
+    sb.from('rider_payouts').select('id,amount,status,created_at,paid_at').eq('rider_id', r.id).order('created_at', { ascending: false }).limit(50),
+    sb.from('rider_bonuses').select('day,level,trips,amount,created_at').eq('rider_id', r.id).order('created_at', { ascending: false }).limit(500)]);
+  const bonuses = bon || [], bonusAll = bonuses.reduce((a: number, b: Any) => a + Number(b.amount), 0);
+  const all = done || [], earned = all.reduce((a: number, o: Any) => a + Number(o.rider_pay || 0) + Number(o.rating?.tip || 0), 0) + bonusAll;
   const out = (pays || []).filter((p: Any) => p.status !== 'rejected').reduce((a: number, p: Any) => a + Number(p.amount), 0);
   const day = (d: Date) => d.toISOString().slice(0, 10), todayK = day(new Date());
   const days: Any[] = [];
   for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * DAY * 1000); days.push({ d: day(d), label: d.toLocaleDateString('en-GB', { weekday: 'short' }), v: 0, n: 0 }); }
   let tips = 0;
   for (const o of all) { const k = String(o.delivered_at || '').slice(0, 10), g = days.find(x => x.d === k); if (g) { g.v += Number(o.rider_pay || 0) + Number(o.rating?.tip || 0); g.n++; tips += Number(o.rating?.tip || 0); } }
+  for (const b of bonuses) { const g = days.find(x => x.d === String(b.day)); if (g) { g.v += Number(b.amount); g.b = (g.b || 0) + Number(b.amount); } }
   const stars = all.map((o: Any) => Number(o.rating?.stars)).filter((n: number) => n > 0);
   const t = days.find(x => x.d === todayK)!;
-  return { today: t.v, tripsToday: t.n, week: days.reduce((a, d) => a + d.v, 0), weekTrips: days.reduce((a, d) => a + d.n, 0), tips, days, trips: all.length,
+  return { today: t.v, tripsToday: t.n, goal: goalState(R, t.n), bonusToday: t.b || 0, bonusWeek: days.reduce((a, d) => a + (d.b || 0), 0), bonuses: bonuses.slice(0, 20), rates: R, week: days.reduce((a, d) => a + d.v, 0), weekTrips: days.reduce((a, d) => a + d.n, 0), tips, days, trips: all.length,
     rating: stars.length ? Math.round(stars.reduce((a: number, b: number) => a + b, 0) / stars.length * 100) / 100 : null, balance: Math.max(0, Math.round((earned - out) * 100) / 100),
     recent: all.slice(0, 10).map((o: Any) => ({ id: o.id, pay: Number(o.rider_pay || 0) + Number(o.rating?.tip || 0), at: o.delivered_at, to: str(o.address, 80), stores: o.stores })), payouts: pays || [],
     notes: all.filter((o: Any) => o.rating?.stars).slice(0, 8).map((o: Any) => ({ id: o.id, stars: o.rating.stars, text: o.rating.text || (o.rating.tags || []).join(', '), tip: o.rating.tip || 0, at: o.delivered_at })) };
@@ -740,7 +779,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       if (!o) fail(404, 'You have no active trip. It may have been cancelled or reassigned.');
       const j = jobOf(o, ctx, true), act = sub.slice(4), now = new Date().toISOString();
       const up = (p: Any) => sb.from('orders').update({ ...p, updated_at: now }).eq('id', o.id);
-      if (act === 'arrived') { await up({ rider_status: 'at_store' }); await rlog('at_store', { order: o.id, store: j.stores[o.rider_stop]?.id }, o.customer_id); }
+      if (act === 'arrived') { await up({ rider_status: 'at_store', rider_times: { ...(o.rider_times || {}), ['a' + o.rider_stop]: (o.rider_times || {})['a' + o.rider_stop] || now } }); await rlog('at_store', { order: o.id, store: j.stores[o.rider_stop]?.id }, o.customer_id); }
       else if (act === 'check') {
         const pid = str(body.pid, 30); if (!j.items.some((i: Any) => i.pid === pid)) fail(400, 'Unknown item');
         const checks = { ...(o.rider_checks || {}) };
@@ -761,7 +800,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         const missing = j.items.filter((i: Any) => i.store === st.id && !(o.rider_checks || {})[i.pid]);
         if (missing.length) fail(400, `Tick every item first (${missing.length} left).`);
         const next = o.rider_stop + 1, last = next >= j.stores.length;
-        await up({ rider_stop: next, rider_status: last ? 'to_customer' : 'accepted', ...(last ? { stage: 3 } : {}) });
+        await up({ rider_stop: next, rider_status: last ? 'to_customer' : 'accepted', rider_times: { ...(o.rider_times || {}), ['p' + o.rider_stop]: now }, ...(last ? { stage: 3 } : {}) });
         await rlog('picked', { order: o.id, store: st.id }, o.customer_id);
         if (last) await orderUpdate(sb, o, STAGE_MSG[3][0], `Your rider ${r.name.split(' ')[0]} has your haul (${o.id}). Your pot code is ${o.handover_code}: give it to the rider at the door.`).catch(() => null);
       } else if (act === 'outside') {
@@ -774,11 +813,18 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         const codeOk = code && code === o.handover_code;
         if (code && !codeOk) { await rlog('wrong_code', { order: o.id }, o.customer_id); fail(400, "That code doesn't match. Ask the customer to check the code in their FullPot app."); }
         if (!codeOk && !/^data:image\/(jpeg|png|webp);base64,/.test(photo)) fail(400, 'Enter the 4-digit code, or add a doorstep photo if no one answers.');
-        await up({ stage: 4, rider_status: codeOk ? 'delivered' : 'left_at_door', delivered_at: now, ...(codeOk ? {} : { rider_photo: photo }) });
+        // Wait pay: minutes at each store past the free wait, from the rider's "arrived" tap to "picked".
+        const R = ctx.rates, tm = o.rider_times || {};
+        let waitMin = 0;
+        for (let i = 0; i < j.stores.length; i++) { const a = Date.parse(tm['a' + i]), b = Date.parse(tm['p' + i]); if (a && b && b > a) waitMin += Math.max(0, (b - a) / 60000 - Number(R.wait_free)); }
+        const wait = Math.min(Number(R.wait_cap) || 0, Math.round(waitMin * Number(R.wait_rate) * 2) / 2);
+        const parts = { ...j.pay, wait, waitMin: Math.round(waitMin) }; parts.total = Math.round((Number(j.pay.total) + wait) * 100) / 100;
+        await up({ stage: 4, rider_status: codeOk ? 'delivered' : 'left_at_door', delivered_at: now, rider_pay: parts.total, rider_parts: parts, ...(codeOk ? {} : { rider_photo: photo }) });
         await logEvent(sb, { type: 'order_stage', customer_id: o.customer_id, data: { order: o.id, stage: 4, by: 'rider:' + r.name } });
         await orderUpdate(sb, o, STAGE_MSG[4][0], codeOk ? STAGE_MSG[4][1].replace('{id}', o.id) : `Order ${o.id} was left at your door (no one answered). Your rider took a photo. Contact support if anything is wrong.`).catch(() => null);
-        await rlog('delivered', { order: o.id, pay: j.pay.total, by: codeOk ? 'code' : 'photo' }, o.customer_id);
-        return json({ done: { ...j, pay: j.pay, tip: 0 }, stats: await riderStats(sb, r) });
+        const g = await payGoals(sb, r.id, R);
+        await rlog('delivered', { order: o.id, pay: parts.total, by: codeOk ? 'code' : 'photo', bonus: g.paid.reduce((x: number, b: Any) => x + b.amount, 0) }, o.customer_id);
+        return json({ done: { ...j, pay: parts, tip: 0, bonus: g.paid, goal: g.goal }, stats: await riderStats(sb, r, R) });
       } else if (act === 'release') {
         if (o.rider_stop > 0) fail(400, "You've already collected bags. Contact support to hand this trip over.");
         await up({ rider_id: null, rider_status: null, handover_code: null, rider_pay: null, rider_checks: {} });
@@ -1011,12 +1057,16 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         sb.from('riders').select('id,name,phone,zone,bike,plate,momo,status,docs,online,lat,lng,loc_at,last_seen,created_at,area,radius').order('created_at', { ascending: false }),
         sb.from('orders').select('rider_id,rider_pay,stage,cancelled,delivered_at,rating').not('rider_id', 'is', null).limit(20000),
         sb.from('rider_payouts').select('*, riders(name,phone)').order('created_at', { ascending: false }).limit(200)]);
+      const { data: bons } = await sb.from('rider_bonuses').select('rider_id,amount,day').limit(20000);
+      const today = new Date().toISOString().slice(0, 10);
       const riders = (rs || []).map((r: Any) => {
         const mine = (os || []).filter((o: Any) => o.rider_id === r.id), done = mine.filter((o: Any) => o.stage === 4);
-        const earned = done.reduce((a: number, o: Any) => a + Number(o.rider_pay || 0) + Number(o.rating?.tip || 0), 0);
+        const myB = (bons || []).filter((b: Any) => b.rider_id === r.id), bonus = myB.reduce((a: number, b: Any) => a + Number(b.amount), 0);
+        const tripsToday = done.filter((o: Any) => String(o.delivered_at || '').startsWith(today)).length;
+        const earned = done.reduce((a: number, o: Any) => a + Number(o.rider_pay || 0) + Number(o.rating?.tip || 0), 0) + bonus;
         const out = (pays || []).filter((p: Any) => p.rider_id === r.id && p.status !== 'rejected').reduce((a: number, p: Any) => a + Number(p.amount), 0);
         const stars = done.map((o: Any) => Number(o.rating?.stars)).filter((n: number) => n > 0);
-        return { ...r, trips: done.length, active: mine.some((o: Any) => !o.cancelled && o.stage < 4), earned, balance: Math.round((earned - out) * 100) / 100, rating: stars.length ? (stars.reduce((a: number, b: number) => a + b, 0) / stars.length).toFixed(2) : null };
+        return { ...r, trips: done.length, tripsToday, bonus, active: mine.some((o: Any) => !o.cancelled && o.stage < 4), earned, balance: Math.round((earned - out) * 100) / 100, rating: stars.length ? (stars.reduce((a: number, b: number) => a + b, 0) / stars.length).toFixed(2) : null };
       });
       return json({ riders, payouts: pays || [], rates: (await riderCtx(sb)).rates });
     }
@@ -1034,6 +1084,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         sb.from('orders').select('total,stage,pay_status').eq('cancelled', false).lt('stage', 4).limit(5000),
         sb.from('plus_payments').select('amount,status,paid_at,customer_id').eq('status', 'paid').gte('paid_at', from.toISOString()).lte('paid_at', to.toISOString()),
         sb.from('deals').select('*')]);
+      const { data: bons } = await sb.from('rider_bonuses').select('rider_id,amount,day').gte('day', from.toISOString().slice(0, 10)).lte('day', to.toISOString().slice(0, 10));
       const cfg = { card_pct: 1.5, ...(fs?.value || {}) };
       const sRow = (id: string) => (st || []).find((x: Any) => x.id === id);
       const sName = (id: string) => sRow(id)?.name || id;
@@ -1090,6 +1141,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         T.deals += earned;
       }
       T.revenue += T.plus + T.deals; T.profit += T.plus + T.deals;
+      T.bonuses = (bons || []).reduce((x: number, b: Any) => x + Number(b.amount), 0); T.costs += T.bonuses; T.profit -= T.bonuses;
+      for (const b of bons || []) { const g = byRider[b.rider_id] ||= { id: b.rider_id, name: (rs || []).find((x: Any) => x.id === b.rider_id)?.name || 'Rider', trips: 0, pay: 0, tips: 0, delivery: 0 }; g.bonus = (g.bonus || 0) + Number(b.amount); }
       for (const g of Object.values(byRider)) { const ps = (pays || []).filter((p: Any) => p.rider_id === g.id && p.status === 'paid'); g.paidOut = ps.reduce((a: number, p: Any) => a + Number(p.amount), 0); }
       const r2c = (n: number) => Math.round(n * 100) / 100;
       Object.keys(T).forEach(k => { if (!['orders', 'plusCount'].includes(k)) T[k] = r2c(T[k]); });
@@ -1098,10 +1151,10 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         ['service', 'Service fee', T.service, `${gh2(rev.service)} per order`], ['delivery', 'Delivery fees', T.delivery + T.legacyFees, 'Slot and right-now fees (should cover riders)'],
         ['small', 'Small basket fee', T.small, `Under ${gh2(rev.small_min)}`], ['plus', 'FullPot Plus', T.plus, `${T.plusCount} membership payment${T.plusCount === 1 ? '' : 's'}`], ['deals', 'FullPot Deals (brands)', r2c(T.deals), `${dealRows.length} deal${dealRows.length === 1 ? '' : 's'} running`],
       ].map(([k, l, v, n]) => ({ k, l, v, n }));
-      const costs = [['riders', 'Rider pay', T.riders], ['tips', 'Rider tips', T.tips], ['packing', 'Pot pack packing', T.packing], ['fees', `Payment fees (${cfg.card_pct}%)`, T.fees]].map(([k, l, v]) => ({ k, l, v }));
+      const costs = [['riders', 'Rider pay', T.riders], ['bonuses', 'Rider goal bonuses', T.bonuses], ['tips', 'Rider tips', T.tips], ['packing', 'Pot pack packing', T.packing], ['fees', `Payment fees (${cfg.card_pct}%)`, T.fees]].map(([k, l, v]) => ({ k, l, v }));
       return json({ from: from.toISOString(), to: to.toISOString(), cfg, rev, totals: T, streams, costs, deals: dealRows,
         stores: Object.values(byStore).map((g: Any) => ({ ...g, gross: r2c(g.gross), commission: r2c(g.commission), amount: r2c(g.amount) })).sort((a: Any, b: Any) => b.gross - a.gross),
-        riders: Object.values(byRider).map((g: Any) => ({ ...g, pay: r2c(g.pay), tips: r2c(g.tips), delivery: r2c(g.delivery) })).sort((a: Any, b: Any) => b.pay - a.pay),
+        riders: Object.values(byRider).map((g: Any) => ({ ...g, pay: r2c(g.pay), tips: r2c(g.tips), delivery: r2c(g.delivery), bonus: r2c(g.bonus || 0) })).sort((a: Any, b: Any) => b.pay - a.pay),
         days: Object.values(byDay).sort((a: Any, b: Any) => a.d.localeCompare(b.d)).map((g: Any) => ({ ...g, sales: r2c(g.sales), profit: r2c(g.profit) })),
         orders: rows.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? r2c(v) : v]))),
         open: { count: (open || []).length, value: r2c((open || []).reduce((a: number, o: Any) => a + Number(o.total), 0)), unpaid: (open || []).filter((o: Any) => !['paid', 'cash'].includes(o.pay_status)).length } });
@@ -1299,7 +1352,12 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       return json({ ok: true });
     }
     if (sub === 'rider-pay') {
-      const v = { base: Number(body.base) || 0, km: Number(body.km) || 0, stop: Number(body.stop) || 0, cold: Number(body.cold) || 0 };
+      const n = (k: string, lo: number, hi: number) => { const x = Number(body[k]); if (!(x >= lo && x <= hi)) fail(400, `${k.replace(/_/g, ' ')} must be between ${lo} and ${hi}`); return Math.round(x * 100) / 100; };
+      const goals = (Array.isArray(body.goals) ? body.goals : []).map((g: Any) => [Math.round(Number(g[0])), Math.round(Number(g[1]) * 100) / 100]).filter((g: number[]) => g[0] > 0 && g[1] > 0).sort((a: number[], b: number[]) => a[0] - b[0]).slice(0, 6);
+      for (let i = 1; i < goals.length; i++) if (goals[i][1] <= goals[i - 1][1] || goals[i][0] === goals[i - 1][0]) fail(400, 'Each goal needs more trips and a bigger total bonus than the one before.');
+      const ph = str(body.peak_hours, 60).replace(/\s/g, '');
+      if (ph && !/^(\d{1,2}-\d{1,2})(,\d{1,2}-\d{1,2})*$/.test(ph)) fail(400, 'Peak hours look like 11-14,17-20');
+      const v = { base: n('base', 0, 100), km: n('km', 0, 20), stop: n('stop', 0, 50), cold: n('cold', 0, 50), min_trip: n('min_trip', 0, 200), wait_free: n('wait_free', 0, 120), wait_rate: n('wait_rate', 0, 10), wait_cap: n('wait_cap', 0, 100), peak_add: n('peak_add', 0, 100), peak_hours: ph, goals };
       await sb.from('settings').upsert({ key: 'rider_pay', value: v, updated_at: new Date().toISOString() });
       await audit('rider_pay', v);
       return json({ ok: true });

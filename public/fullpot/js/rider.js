@@ -167,10 +167,15 @@ function sApply(){
 }
 function offerCard(j){
   return `<button class="card" style="width:100%;text-align:left;margin-bottom:14px;display:block;${j.payable?"":"opacity:.65"}" data-act="${j.payable?"offer":"unpaid"}" data-id="${esc(j.id)}">
-    <div class="row" style="flex-wrap:wrap;row-gap:6px"><span class="pill ${j.stage===2?"green":"red"}">${STAGE_L[j.stage]||"Open"}</span><span class="pill">${j.stores.length} store${j.stores.length>1?"s":""} · ${j.n} item${j.n>1?"s":""}</span>${j.cold?`<span class="pill gold">Cold box</span>`:""}${j.payable?"":`<span class="pill">Waiting for payment</span>`}<b class="t" style="font-size:22px;margin-left:auto">${money(j.pay.total)}</b></div>
+    <div class="row" style="flex-wrap:wrap;row-gap:6px"><span class="pill ${j.stage===2?"green":"red"}">${STAGE_L[j.stage]||"Open"}</span><span class="pill">${j.stores.length} store${j.stores.length>1?"s":""} · ${j.n} item${j.n>1?"s":""}</span>${j.cold?`<span class="pill gold">Cold box</span>`:""}${j.pay.peak?`<span class="pill green">Peak +${money(j.pay.peak,false)}</span>`:""}${j.payable?"":`<span class="pill">Waiting for payment</span>`}<b class="t" style="font-size:22px;margin-left:auto">${money(j.pay.total)}</b></div>
     <div style="font-weight:800;margin-top:10px">${esc(j.stores.map(s=>s.name).join(" + "))}</div>
     <div class="small muted" style="font-weight:700;margin-top:2px">to ${esc(j.area)} · ${j.dist} km · about ${j.mins} min${j.near!=null&&R.rider.area!=="near"?` · ${j.near} km from ${esc(R.rider.area)}`:j.away!=null?` · ${j.away} km from you`:""}</div></button>`;
 }
+function goalCard(st){const g=st.goal;if(!g||!g.ladder||!g.ladder.length)return "";const top=g.top[0],pct=Math.min(100,g.trips/top*100);
+  return `<div class="card" style="margin-top:14px"><div class="row"><div style="flex:1"><div class="eb">Today's goal</div><h3 style="margin-top:3px">${g.trips} of ${top} trips</h3></div><b class="t" style="font-size:22px;color:var(--grn)">${money(g.earned,false)}</b></div>
+   <div style="position:relative;height:12px;border-radius:8px;background:var(--line2);margin:12px 0 28px">${`<i style="position:absolute;left:0;top:0;bottom:0;width:${pct}%;background:var(--grn);border-radius:8px"></i>`}${g.ladder.map(([n,v])=>`<span style="position:absolute;left:${Math.min(100,n/top*100)}%;top:-4px;transform:translateX(-100%);text-align:right"><i style="display:block;width:4px;height:20px;margin-left:auto;background:${g.trips>=n?"var(--grn)":"var(--ink)"};border-radius:2px"></i><b style="font-size:11px;white-space:nowrap">${n} · ${money(v,false)}</b></span>`).join("")}</div>
+   <div class="small" style="font-weight:700;margin-top:6px">${g.next?`${g.next.left} more trip${g.next.left>1?"s":""} for <b style="color:var(--grn)">+${money(g.next.add,false)}</b>.`:`Top goal reached. Brilliant day!`} Bonuses land in your balance straight away. Missing a goal never takes anything off your trip pay.</div></div>`}
+const peakNow=st=>{const r=st&&st.rates;if(!r||!r.peak_add)return false;const h=new Date().getUTCHours()+new Date().getUTCMinutes()/60;return String(r.peak_hours||"").split(",").some(x=>{const[a,b]=x.split("-").map(Number);return h>=a&&h<b})};
 const areaName=()=>{const a=R.rider&&R.rider.area||"near";return a==="near"?"Near me":a==="all"?"All of Accra":a};
 function sJobs(){
   const on=R.online,st=R.stats||{},first=(R.rider&&R.rider.name||"").split(" ")[0];
@@ -184,6 +189,8 @@ function sJobs(){
      <div class="stat"><div class="eb">Today</div><b>${money(st.today||0,false)}</b></div>
      <div class="stat"><div class="eb">Trips</div><b>${st.tripsToday||0}</b></div>
      <div class="stat"><div class="eb">Rating</div><b>${st.rating||"New"}</b></div></div>
+   ${peakNow(st)?`<div class="card row" style="margin-top:14px;background:var(--yell);border-color:#F3E2B3">${icon("Time",34)}<b class="small">Peak hours now: +${money(st.rates.peak_add,false)} on every trip you accept.</b></div>`:""}
+   ${goalCard(st)}
    ${on?`<div class="row" style="margin:22px 0 10px"><h2 style="flex:1">Live orders</h2><button class="pill ink" data-act="area">${icon("Location",16)} ${esc(areaName())}${R.rider.area!=="all"?" · "+(R.rider.radius||8)+" km":""} ▾</button></div>
    ${R.rider.area==="near"&&R.meta&&R.meta.located===false?`<div class="card" style="margin-bottom:12px;background:var(--yell)"><b class="small">Allow location to see orders near you, or pick an area.</b></div>`:""}
    ${R.offers.length?R.offers.map(offerCard).join("")+`<p class="small muted" style="text-align:center">Tap a trip to take it. Once you accept, no other rider can.</p>`:`<div class="card" style="text-align:center;padding:26px 16px">${icon("Time",44)}<h3 style="margin-top:10px">No orders in ${esc(areaName())} right now</h3><p class="small muted" style="margin-top:4px;font-weight:600">${R.meta&&R.meta.total?`${R.meta.total} open order${R.meta.total>1?"s":""} elsewhere. Widen your area to see them.`:"Stay online. We check for new orders every 10 seconds."}</p>${R.meta&&R.meta.total?`<button class="btn ghost sm" style="margin-top:12px" data-act="setarea" data-a="all">Show all of Accra</button>`:""}</div>`}`:
@@ -196,7 +203,8 @@ function sOffer(){
    <div class="row"><span class="pill red">New offer</span><span class="pill">${esc(j.id)}</span><div class="sp"></div>
      <div style="width:52px;height:52px;border-radius:50%;background:conic-gradient(var(--red) 0 ${R.left/30*360}deg,var(--line2) 0);display:flex;align-items:center;justify-content:center"><b style="width:36px;height:36px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">${R.left}s</b></div></div>
    <div style="margin-top:12px"><div class="eb">You earn</div><div class="t" style="font-size:40px;margin-top:4px;color:var(--grn)">${money(j.pay.total)}</div>
-   <div class="small" style="font-weight:800;margin-top:4px">${j.dist} km · about ${j.mins} min · ${j.bags} bag${j.bags>1?"s":""}</div></div>
+   <div class="small" style="font-weight:800;margin-top:4px">${j.dist} km · about ${j.mins} min · ${j.bags} bag${j.bags>1?"s":""}${j.pay.peak?` · includes +${money(j.pay.peak,false)} peak boost`:""}</div>
+   ${(()=>{const g=(R.stats||{}).goal;return g&&g.next?`<div class="small" style="font-weight:700;margin-top:4px;color:var(--grn)">Trip ${g.trips+1} today${g.next.left===1?` · this one unlocks +${money(g.next.add,false)}`:` · ${g.next.left} to your next +${money(g.next.add,false)}`}</div>`:""})()}</div>
    <div class="card" style="margin-top:16px">
    ${j.stores.map((s,i)=>`<div class="stopline"><div class="rail"><div class="dot ${i?"g":"r"}"></div><div class="bar"></div></div><div style="padding-bottom:12px;flex:1"><div class="eb">Pickup ${i+1}</div><b>${esc(s.name)}</b><div class="small muted">${esc(s.area||"")}</div></div></div>`).join("")}
    <div class="stopline"><div class="rail"><div class="dot k"></div></div><div style="flex:1"><div class="eb">Drop-off</div><b>${esc(j.area)}</b><div class="small muted">${esc(j.meal)}${j.serv?`, for ${j.serv}`:""}</div></div></div></div>
@@ -296,8 +304,10 @@ function sDone(){
      <p class="muted" style="margin-top:6px">${esc((j.cust&&j.cust.name||"The").split(" ")[0])}'s ${esc(String(j.meal).toLowerCase())} is home.</p></div>
     <div class="card" style="margin-top:22px;box-shadow:var(--sh-2)">
      <div class="row"><span class="small muted" style="font-weight:600">You earned</span><div class="sp"></div><b class="t" style="font-size:28px;color:var(--grn)">${money(p.total)}</b></div>
-     <div style="margin-top:10px;font-size:14px">${[["Trip base",p.base],[`Distance · ${j.dist} km`,p.dist],["Extra store stop",p.stops],["Cold box",p.cold]].filter(r=>r[1]).map(([a,b])=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line2)"><span class="muted">${a}</span><div class="sp"></div><b>${mtxt(b)}</b></div>`).join("")}</div>
-     <p class="small muted" style="margin-top:8px">Tips from the customer's rating are added to your balance.</p></div>
+     <div style="margin-top:10px;font-size:14px">${[["Pickup + drop-off",p.base],[`Distance · ${j.dist} km`,p.dist],["Extra store stop",p.stops],["Cold box",p.cold],["Peak boost",p.peak],["Minimum trip top-up",p.floor],[`Waiting${p.waitMin?" · "+p.waitMin+" min extra":""}`,p.wait]].filter(r=>r[1]).map(([a,b])=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line2)"><span class="muted">${a}</span><div class="sp"></div><b>${mtxt(b)}</b></div>`).join("")}</div>
+     <p class="small muted" style="margin-top:8px">Tips from the customer's rating go 100% to you and are added to your balance.</p></div>
+    ${(j.bonus||[]).length?`<div class="card" style="margin-top:14px;background:var(--grn);color:#fff;border:0;text-align:center"><div class="eb" style="color:rgba(255,255,255,.8)">Goal reached · ${j.bonus[j.bonus.length-1].level} trips</div><div class="t" style="font-size:34px;margin-top:4px">+${money(j.bonus.reduce((a,b)=>a+b.amount,0))}</div><div class="small" style="font-weight:700;margin-top:4px">Bonus added to your balance.</div></div>`:""}
+    ${j.goal?goalCard({goal:j.goal}):""}
     <button class="btn" style="margin-top:22px" data-act="next">Next offer</button>
     <button class="btn ghost sm" style="margin-top:12px" data-act="break">Take a break</button></div>`;
 }
@@ -306,14 +316,14 @@ function sEarn(){
   return `<div class="scroll"><div class="eb" style="margin-top:4px">Last 7 days</div>
    <h1 style="font-size:40px;margin-top:4px">${money(st.week||0)}</h1>
    <div class="card" style="margin-top:14px"><div class="bars">${st.days.map((d,i)=>`<div class="${i===6?"today":""}"><b style="font-size:11px">${Math.round(d.v)}</b><i style="height:${Math.max(3,d.v/max*100)}px"></i><span>${esc(d.label)}</span></div>`).join("")}</div></div>
-   <div class="row" style="margin-top:14px;gap:12px;align-items:stretch"><div class="stat"><div class="eb">Trips</div><b>${st.weekTrips||0}</b></div><div class="stat"><div class="eb">Tips</div><b>${money(st.tips||0,false)}</b></div><div class="stat"><div class="eb">All time</div><b>${st.trips||0}</b></div></div>
+   <div class="row" style="margin-top:14px;gap:12px;align-items:stretch"><div class="stat"><div class="eb">Trips</div><b>${st.weekTrips||0}</b></div><div class="stat"><div class="eb">Tips</div><b>${money(st.tips||0,false)}</b></div><div class="stat"><div class="eb">Bonuses</div><b>${money(st.bonusWeek||0,false)}</b></div><div class="stat"><div class="eb">All time</div><b>${st.trips||0}</b></div></div>
    <div class="card" style="margin-top:16px;background:var(--grn);color:#fff;border:0">
     <div class="row">${icon("MoMo",42)}<div style="flex:1"><div class="eb" style="color:rgba(255,255,255,.75)">${pend?"Payout being processed":"Ready to cash out"}</div><div class="t" style="font-size:28px;margin-top:3px">${money(pend?pend.amount:st.balance||0)}</div></div></div>
     <div class="small" style="font-weight:700;margin-top:6px;opacity:.9">MoMo · ${esc(R.rider.momo||R.rider.phone)}. FullPot sends payouts to your MoMo after checking them.</div>
     ${pend?"":`<button class="btn light sm" style="margin-top:12px" data-act="cashout" ${R.busy?"disabled":""}>Cash out ${money(st.balance||0)}</button>`}</div>
    <h2 style="margin:22px 0 8px">Recent trips</h2>
    ${st.recent&&st.recent.length?`<div class="card list" style="padding:2px 14px">${st.recent.map(t=>`<div class="li">${icon("Receipt",30)}<div style="flex:1"><b>${esc((t.stores||[]).join(" + ")||t.id)}</b><div class="small muted" style="font-weight:700">${esc(t.id)} · ${new Date(t.at).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"})}</div></div><b>${mtxt(t.pay)}</b></div>`).join("")}</div>`:`<p class="small muted">Your delivered trips show here.</p>`}
-   <p class="small muted" style="text-align:center;margin-top:14px">Pay: ${mtxt((R.rates||{}).base||10)} a trip + per km + extra store stops + cold box</p></div>${nav()}`;
+   ${(()=>{const r=st.rates;if(!r)return "";return `<h2 style="margin:22px 0 8px">How your pay works</h2><div class="card list" style="padding:2px 14px">${[["Every trip",`${mtxt(r.base)} pickup + drop-off`],["Distance",`${mtxt(r.km)} per km`],["Extra store",`${mtxt(r.stop)} each`],["Cold box",mtxt(r.cold)],["Peak hours",r.peak_add?`+${mtxt(r.peak_add)} (${esc(String(r.peak_hours).replace(/,/g,", "))})`:"—"],["Waiting",`${mtxt(r.wait_rate)}/min after ${r.wait_free} min`],["Never less than",`${mtxt(r.min_trip)} a trip`],["Daily goals",(r.goals||[]).map(g=>`${g[0]} trips ${mtxt(g[1])}`).join(" · ")],["Tips","100% yours"]].map(([a,b])=>`<div class="li"><div style="flex:1"><b>${a}</b></div><span class="small" style="font-weight:700">${b}</span></div>`).join("")}</div>`})()}</div>${nav()}`;
 }
 function sInbox(){
   const st=R.stats||{},rows=[...(st.notes||[]).map(n=>["Rating",`${n.stars} star${n.stars>1?"s":""} on ${n.id}`,(n.text?`“${n.text}”`:"No comment")+(n.tip?` · ${mtxt(n.tip)} tip`:""),n.at]),

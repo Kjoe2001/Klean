@@ -192,7 +192,7 @@
     const pt = (v, cls = "") => `<td class="${cls}" style="text-align:right">${gh(v)}</td>`;
     const COL = { pot: "#0e9f8e", commission: "#2563eb", service: "#e5341d", delivery: "#ffc52e", small: "#c47f00", plus: "#7c3aed", deals: "#db2777" };
     const maxS = Math.max(1, ...r.streams.map(s => s.v)), maxD = Math.max(1, ...r.days.map(d => d.sales));
-    const dvr = t.delivery + t.legacyFees - t.riders;
+    const dvr = t.delivery + t.legacyFees - t.riders - (t.bonuses || 0);
     main.innerHTML = `<div class="card"><h2>Money</h2>
       <div class="bar">${[["today", "Today"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["month", "This month"], ["last", "Last month"], ["all", "All time"], ["custom", "Custom"]].map(([k, l]) => `<button class="btn ${k === P ? "g" : "o"} s" data-p="${k}">${l}</button>`).join("")}
       ${P === "custom" ? `<input type="date" id="mf" value="${esc(money.from || "")}" style="width:auto"> to <input type="date" id="mt" value="${esc(money.to || "")}" style="width:auto"><button class="btn g s" id="mgo">Show</button>` : ""}</div>
@@ -211,7 +211,7 @@
         <tr><td><b>Profit</b></td><td></td><td style="text-align:right;font-weight:800;color:${t.profit < 0 ? "#a3200f" : "#0b6b3a"}">${gh(t.profit)}</td><td class="muted" style="text-align:right">${per(t.profit)}</td></tr></table>
         ${t.legacyFees ? `<p class="muted">${gh(t.legacyFees)} of delivery fees comes from older orders placed before the fee breakdown was recorded (delivery and service together).</p>` : ""}</div>
       <div><div class="card"><h2>Health checks</h2><table>
-        <tr><td>Delivery fees vs rider pay</td><td style="text-align:right">${gh(t.delivery + t.legacyFees)} vs ${gh(t.riders)}</td><td class="${dvr >= 0 ? "ok" : "no"}">${dvr >= 0 ? "Covered" : "Short " + gh(-dvr)}</td></tr>
+        <tr><td>Delivery fees vs rider pay + goal bonuses</td><td style="text-align:right">${gh(t.delivery + t.legacyFees)} vs ${gh(t.riders + (t.bonuses || 0))}</td><td class="${dvr >= 0 ? "ok" : "no"}">${dvr >= 0 ? "Covered" : "Short " + gh(-dvr)}</td></tr>
         <tr><td>Pot packs: sold / market cost</td><td style="text-align:right">${gh(t.potSales)} / ${gh(t.potCost)}</td><td class="${t.potSales ? "ok" : "muted"}">${t.potSales ? Math.round(t.potMargin / t.potSales * 100) + "% margin" : "None yet"}</td></tr>
         <tr><td>Packing cost on pot packs</td><td style="text-align:right">${gh(t.packing)}</td><td class="${t.potMargin >= t.packing ? "ok" : "no"}">${t.potMargin >= t.packing ? "Covered by margin" : "More than the margin"}</td></tr>
         <tr><td>Refunds for items left out</td><td style="text-align:right">${gh(t.refunds)}</td><td class="muted">Not charged; stores not paid</td></tr></table>
@@ -221,8 +221,8 @@
       <div class="two"><div class="card"><h2>Stores</h2><table><tr><th>Store</th><th>Orders</th><th>Items</th><th style="text-align:right">Sales</th><th style="text-align:right">Commission</th><th style="text-align:right">Pay store</th></tr>
         ${r.stores.map(x => `<tr><td><b>${esc(x.name)}</b>${x.pct ? `<br><span class="muted">${x.pct}% commission</span>` : `<br><span class="muted">no commission yet</span>`}</td><td>${x.orders}</td><td>${x.items}</td>${pt(x.gross)}${pt(x.commission)}${pt(x.amount, "b")}</tr>`).join("") || `<tr><td colspan=6 class="muted">No delivered orders in this period.</td></tr>`}
         ${r.stores.length ? `<tr><td colspan=3><b>Total</b></td>${pt(t.storeGross, "b")}${pt(t.commission, "b")}${pt(t.stores, "b")}</tr>` : ""}</table><p class="muted">Set each store's commission (4–7% once they sign) in Catalogue → Stores. Pot packs are FullPot's own and are not in this list.</p></div>
-      <div class="card"><h2>Riders</h2><table><tr><th>Rider</th><th>Trips</th><th style="text-align:right">Delivery fees</th><th style="text-align:right">Pay</th><th style="text-align:right">Tips</th><th style="text-align:right">Paid out (all time)</th></tr>
-        ${r.riders.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.trips}</td>${pt(x.delivery)}${pt(x.pay)}${pt(x.tips)}${pt(x.paidOut)}</tr>`).join("") || `<tr><td colspan=6 class="muted">No rider trips in this period.</td></tr>`}</table><p class="muted">Balances and payout requests are in the Riders tab.</p></div></div>
+      <div class="card"><h2>Riders</h2><table><tr><th>Rider</th><th>Trips</th><th style="text-align:right">Delivery fees</th><th style="text-align:right">Pay</th><th style="text-align:right">Bonus</th><th style="text-align:right">Tips</th><th style="text-align:right">Paid out (all time)</th></tr>
+        ${r.riders.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.trips}</td>${pt(x.delivery)}${pt(x.pay)}${pt(x.bonus || 0)}${pt(x.tips)}${pt(x.paidOut || 0)}</tr>`).join("") || `<tr><td colspan=7 class="muted">No rider trips in this period.</td></tr>`}</table><p class="muted">Balances and payout requests are in the Riders tab.</p></div></div>
       <div class="card"><h2>Each order <button class="btn o s" id="csv" style="float:right">Download spreadsheet (CSV)</button></h2>
         <table><tr><th>Order</th><th>Delivered</th><th>Customer</th><th>From</th><th style="text-align:right">Paid</th><th style="text-align:right">Pot margin</th><th style="text-align:right">Commission</th><th style="text-align:right">Service</th><th style="text-align:right">Delivery</th><th style="text-align:right">Rider</th><th style="text-align:right">Packing + fees</th><th style="text-align:right">Profit</th></tr>
         ${r.orders.slice(0, 300).map(o => `<tr><td><b>${esc(o.id)}</b>${o.plus ? ` <span class="tag">Plus</span>` : ""}${o.kind === "asap" ? ` <span class="tag">Right now</span>` : ""}</td><td>${when(o.at)}</td><td>${esc(o.customer)}</td><td>${esc(o.storeIds)}</td>${pt(o.total)}${pt(o.potMargin)}${pt(o.commission)}${pt(o.service + o.small)}${pt(o.delivery)}${pt(o.rider + o.tip)}${pt(o.packing + o.fee)}<td style="text-align:right;font-weight:800;color:${o.profit < 0 ? "#a3200f" : "#0b6b3a"}">${gh(o.profit)}</td></tr>`).join("") || `<tr><td colspan=12 class="muted">No delivered orders in this period.</td></tr>`}</table>
@@ -248,7 +248,7 @@
     const inp = (k, l, step = 1, hint = "") => `<div><label>${l}</label><input id="rv_${k}" type="number" step="${step}" min="0" value="${esc(R[k])}">${hint ? `<small class="muted">${hint}</small>` : ""}</div>`;
     // A worked example from the PDF: a GH₵350 basket, 5 km, slot delivery, with today's settings.
     const ex = () => { const g = k => Number($("#rv_" + k).value) || 0, items = 350, potShare = 80, potM = potShare - potShare / (1 + g("pot_margin") / 100);
-      const del = Math.round(g("slot_min") + (g("slot_max") - g("slot_min")) * Math.min(1, 5 / (g("max_km") || 18))), rider = rp.base + rp.km * 5 + rp.stop * 1;
+      const del = Math.round(g("slot_min") + (g("slot_max") - g("slot_min")) * Math.min(1, 5 / (g("max_km") || 18))), rider = Math.max(rp.min_trip || 0, rp.base + rp.km * 5 + rp.stop * 1);
       const comm = (items - potShare) * 0.05, fee = (items + del + g("service")) * card / 100, prof = potM + comm + g("service") + del - rider - g("packing") - fee;
       $("#rvex").innerHTML = `<table>${[["Pot pack margin (GH₵80 of fresh produce)", potM], ["Store commission at 5% (once signed)", comm], ["Service fee", g("service")], ["Delivery slot, 5 km", del], ["Rider pay (base + 5 km + pot pack stop)", -rider], ["Packing", -g("packing")], [`Payment fee ${card}%`, -fee]].map(([l, v]) => `<tr><td>${l}</td><td style="text-align:right;color:${v < 0 ? "#a3200f" : "inherit"}">${v < 0 ? "−" : "+"}${gh(Math.abs(v))}</td></tr>`).join("")}<tr><td><b>Profit on this order</b></td><td style="text-align:right;font-weight:800;color:${prof < 0 ? "#a3200f" : "#0b6b3a"}">${gh(prof)}</td></tr></table>
         <p class="${del >= rider ? "ok" : "no"}">${(() => { const save = ($("#rv_plus_service_free").checked ? g("service") : 0) + g("plus_slot_off"), cap = g("plus_max_orders"), most = cap ? save * cap : null; $("#rvplus").innerHTML = `A member saves about ${gh(save)} per slot order. ${cap ? `With the ${cap}-order cap the most a member can save is ${gh(most)} a month against the ${gh(g("plus_price"))} fee: ${most <= g("plus_price") ? "<b class=ok>the fee covers every discount.</b>" : most <= g("plus_price") + 5 ? "<b class=ok>about break-even: the fee covers the discounts, and FullPot still earns its margin and commission on those orders.</b>" : "<b class=no>members can save more than they pay. Lower the cap or the discount, or raise the price.</b>"}` : `<b class=no>No cap: the fee is used up after ${Math.ceil(g("plus_price") / (save || 1))} orders.</b>`}`; return ""; })()}${del >= rider ? "Delivery covers the rider." : `Delivery (${gh(del)}) is less than rider pay (${gh(rider)}). Raise the slot fee or lower rider rates in the Riders tab.`}</p>`; };
@@ -299,21 +299,78 @@
     const tag = x => x.status === "active" ? (x.online ? `<span class="tag paid">Online</span>` : `<span class="tag">Offline</span>`) : x.status === "pending" ? `<span class="tag pending">Applied</span>` : `<span class="tag cx">Suspended</span>`;
     main.innerHTML = `<div class="card"><h2>Riders</h2><p class="muted">Riders sign in at <a href="/fullpot/rider" target="_blank">zelvoo.app/fullpot/rider</a> with their phone number. New applications appear here as "Applied".</p>
       <div class="bar"><button class="btn g s" id="add">Add rider</button><button class="btn o s" id="cp">Copy rider app link</button></div>
-      <table><tr><th>Rider</th><th>Status</th><th>Zone</th><th>Bike</th><th>Trips</th><th>Rating</th><th>Earned</th><th>Balance</th><th>Last seen</th></tr>
-      ${r.riders.map((x, i) => `<tr class="click" data-i="${i}"><td><b>${esc(x.name)}</b><br><span class="muted">0${esc(x.phone)}</span></td><td>${tag(x)}${x.active ? ` <span class="tag">On a trip</span>` : ""}</td><td>${esc(x.zone)}</td><td>${esc(x.bike)}<br><span class="muted">${esc(x.plate)}</span></td><td>${x.trips}</td><td>${x.rating || "-"}</td><td>${gh(x.earned)}</td><td>${gh(x.balance)}</td><td>${x.last_seen ? when(x.last_seen) : "-"}</td></tr>`).join("") || `<tr><td colspan=9 class="muted">No riders yet. Add one, or share the rider app link so riders can apply.</td></tr>`}</table></div>
+      <table><tr><th>Rider</th><th>Status</th><th>Zone</th><th>Bike</th><th>Trips</th><th>Today</th><th>Rating</th><th>Earned</th><th>Balance</th><th>Last seen</th></tr>
+      ${r.riders.map((x, i) => `<tr class="click" data-i="${i}"><td><b>${esc(x.name)}</b><br><span class="muted">0${esc(x.phone)}</span></td><td>${tag(x)}${x.active ? ` <span class="tag">On a trip</span>` : ""}</td><td>${esc(x.zone)}</td><td>${esc(x.bike)}<br><span class="muted">${esc(x.plate)}</span></td><td>${x.trips}</td><td>${x.tripsToday || 0}${(r.rates.goals || []).length ? ` / ${r.rates.goals[r.rates.goals.length - 1][0]}` : ""}</td><td>${x.rating || "-"}</td><td>${gh(x.earned)}${x.bonus ? `<br><span class="muted">incl. ${gh(x.bonus)} bonuses</span>` : ""}</td><td>${gh(x.balance)}</td><td>${x.last_seen ? when(x.last_seen) : "-"}</td></tr>`).join("") || `<tr><td colspan=10 class="muted">No riders yet. Add one, or share the rider app link so riders can apply.</td></tr>`}</table></div>
       <div class="two"><div class="card"><h2>Payout requests</h2><table><tr><th>Rider</th><th>Amount</th><th>MoMo</th><th>Status</th><th></th></tr>
       ${r.payouts.slice(0, 40).map(p => `<tr><td>${esc(p.riders?.name)}</td><td>${gh(p.amount)}</td><td>${esc(p.momo)}</td><td>${esc(p.status)}<br><span class="muted">${when(p.created_at)}</span></td><td>${p.status === "requested" ? `<button class="btn g s" data-pay="${p.id}">Mark paid</button> <button class="btn o s" data-rej="${p.id}">Reject</button>` : ""}</td></tr>`).join("") || `<tr><td colspan=5 class="muted">No payout requests yet.</td></tr>`}</table>
       <p class="muted">Send the money by MoMo first, then tap Mark paid.</p></div>
-      <div class="card"><h2>Rider pay</h2><p class="muted">Used for new trips. A trip already accepted keeps its pay.</p>
-      ${[["base", "Per trip (GH₵)"], ["km", "Per km (GH₵)"], ["stop", "Each extra store (GH₵)"], ["cold", "Cold box items (GH₵)"]].map(([k, l]) => `<label>${l}</label><input id="rp_${k}" type="number" step="0.5" min="0" value="${esc(r.rates[k])}">`).join("")}
-      <div class="bar" style="margin-top:12px"><button class="btn g" id="rps">Save pay rates</button></div></div></div>`;
+      <div class="card"><h2>Rider pay and goals</h2>${(() => { const R = r.rates, G = R.goals || [];
+        return `<p>Per trip: <b>${gh(R.base)}</b> pickup + drop-off, <b>${gh(R.km)}</b>/km, <b>${gh(R.stop)}</b> per extra store, <b>${gh(R.cold)}</b> cold box${R.peak_add ? `, <b>+${gh(R.peak_add)}</b> at peak (${esc(R.peak_hours)})` : ""}. Never less than <b>${gh(R.min_trip)}</b>. Wait pay ${gh(R.wait_rate)}/min after ${R.wait_free} min. Tips: 100% to the rider.</p>
+        <p>Daily goals: ${G.map(g => `<b>${g[0]} trips → ${gh(g[1])}</b>`).join(" · ") || "none"}</p>
+        <p class="muted">Today: ${r.riders.filter(x => x.tripsToday).map(x => `${esc(x.name.split(" ")[0])} ${x.tripsToday} trip${x.tripsToday > 1 ? "s" : ""}`).join(", ") || "no trips yet"}.</p>`; })()}
+      <div class="bar" style="margin-top:12px"><button class="btn g" id="rps">Change pay, goals and see a rider's day</button></div></div></div>`;
     main.querySelector("#add").onclick = () => riderModal({ status: "active" });
     main.querySelector("#cp").onclick = () => { navigator.clipboard.writeText(location.origin + "/fullpot/rider").then(() => toast("Link copied")); };
     main.querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => riderModal(riders.list[+tr.dataset.i]));
     const po = async (id, status) => { try { await call("admin/payout", { id, status }); toast("Saved"); go("riders"); } catch (e) { toast(e.message); } };
     main.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => confirm("Did you send this payout by MoMo?") && po(+b.dataset.pay, "paid"));
     main.querySelectorAll("[data-rej]").forEach(b => b.onclick = () => confirm("Reject this payout? The amount goes back to the rider's balance.") && po(+b.dataset.rej, "rejected"));
-    main.querySelector("#rps").onclick = async () => { const v = {}; ["base", "km", "stop", "cold"].forEach(k => v[k] = Number(main.querySelector("#rp_" + k).value)); try { await call("admin/rider-pay", v); toast("Pay rates saved"); } catch (e) { toast(e.message); } };
+    main.querySelector("#rps").onclick = () => riderPayModal().catch(e => toast(e.message));
+  }
+  async function riderPayModal() {
+    const [rr, rv] = await Promise.all([call("admin/riders"), call("admin/revenue")]);
+    const R = rr.rates, V = rv.rev, goals = (R.goals || []).concat([[0, 0], [0, 0], [0, 0]]).slice(0, Math.max(3, (R.goals || []).length));
+    const f = (k, l, step, hint) => `<div><label>${l}</label><input id="rq_${k}" type="number" step="${step}" min="0" value="${esc(R[k])}">${hint ? `<small class="muted">${hint}</small>` : ""}</div>`;
+    const s = (k, l, v, step, hint) => `<div><label>${l}</label><input id="sim_${k}" type="number" step="${step}" min="0" value="${v}">${hint ? `<small class="muted">${hint}</small>` : ""}</div>`;
+    const m = modal(`<h3>Rider pay and daily goals</h3>
+      <p class="muted">Built like Uber Eats, Bolt Food and Yango: a pickup and drop-off fee, pay for distance, extra stops and waiting, a peak boost, a minimum per trip, goals for more trips, and 100% of tips. New trips use these rates; a trip already accepted keeps its pay.</p>
+      <div class="two"><div>
+        <h4>Every trip</h4>
+        <div class="row">${f("base", "Pickup + drop-off GH₵", 0.5)}${f("km", "Per km of route GH₵", 0.1)}${f("stop", "Each extra store GH₵", 0.5)}</div>
+        <div class="row">${f("cold", "Cold box items GH₵", 0.5)}${f("min_trip", "Minimum per trip GH₵", 0.5, "Short trips never pay less")}${f("peak_add", "Peak boost GH₵", 0.5)}</div>
+        <div class="row2"><div><label>Peak hours</label><input id="rq_peak_hours" value="${esc(R.peak_hours || "")}" placeholder="11-14,17-20"><small class="muted">Lunch and after work</small></div><div></div></div>
+        <h4>Waiting at the store</h4>
+        <div class="row">${f("wait_free", "Free wait (minutes)", 1)}${f("wait_rate", "Then per minute GH₵", 0.05)}${f("wait_cap", "Most wait pay per trip GH₵", 0.5)}</div>
+        <h4>Daily goals <small class="muted">(total bonus for the day once the trips are reached)</small></h4>
+        <div class="row">${goals.map((g, i) => `<div><label>Goal ${i + 1}: trips</label><input id="gq_n${i}" type="number" min="0" step="1" value="${g[0] || ""}"><label>Total bonus GH₵</label><input id="gq_v${i}" type="number" min="0" step="1" value="${g[1] || ""}"></div>`).join("")}</div>
+        <p class="muted">Goals step up, so a rider who can't reach the top still earns at the lower steps. Bonuses go into the balance the moment a step is hit and can be cashed out the same day.</p>
+      </div><div>
+        <h4>A rider's day</h4>
+        <div class="row">${s("trips", "Trips in the day", 18, 1)}${s("km", "Average route km", 6, 0.5)}${s("wait", "Average wait (min)", 12, 1)}</div>
+        <div class="row">${s("pot", "% with a pot pack stop", 50, 5)}${s("peak", "% in peak hours", 40, 5)}${s("cold", "% with cold items", 50, 5)}</div>
+        <div class="row2">${s("fuel", "Rider fuel per km GH₵", 0.4, 0.05, "Includes riding back")}${s("now", "% Right now deliveries", 15, 5)}</div>
+        <div id="simout"></div>
+      </div></div>
+      <div class="bar" style="margin-top:12px"><button class="btn g" id="rps">Save pay and goals</button><button class="btn o" data-close>Close</button></div>`);
+    const g = id => Number(m.querySelector(id).value) || 0;
+    const sim = () => {
+      const r = { base: g("#rq_base"), km: g("#rq_km"), stop: g("#rq_stop"), cold: g("#rq_cold"), min: g("#rq_min_trip"), peak: g("#rq_peak_add"), wf: g("#rq_wait_free"), wr: g("#rq_wait_rate"), wc: g("#rq_wait_cap") };
+      const L = goals.map((_, i) => [g("#gq_n" + i), g("#gq_v" + i)]).filter(x => x[0] > 0 && x[1] > 0).sort((a, b) => a[0] - b[0]);
+      const T = g("#sim_trips"), km = g("#sim_km"), pc = x => g("#sim_" + x) / 100;
+      const wait = Math.min(r.wc, Math.max(0, g("#sim_wait") - r.wf) * r.wr);
+      const trip = Math.max(r.min, r.base + r.km * km + r.stop * pc("pot") + r.cold * pc("cold") + r.peak * pc("peak")) + wait;
+      const hit = L.filter(x => T >= x[0]), bonus = hit.length ? hit[hit.length - 1][1] : 0, nxt = L.find(x => T < x[0]);
+      const hours = T * (12 + km * 3.2) / 60, fuel = T * km * 1.5 * g("#sim_fuel"), day = trip * T + bonus;
+      // What the customer pays for delivery on the same trip (farthest store about 80% of the route).
+      const slot = Math.round(V.slot_min + (V.slot_max - V.slot_min) * Math.min(1, km * .8 / V.max_km)), now = Math.round(V.now_min + (V.now_max - V.now_min) * Math.min(1, km * .8 / V.max_km));
+      const fee = slot * (1 - pc("now")) + now * pc("now"), surplus = fee - trip, fund = T ? bonus / T : 0;
+      const row = (a, b, c = "") => `<tr><td>${a}</td><td style="text-align:right" class="${c}">${b}</td></tr>`;
+      m.querySelector("#simout").innerHTML = `<table>
+        ${row("Average pay per trip", gh(trip))}${row(`Trip pay for ${T} trips`, gh(trip * T))}${row(`Goal bonus${hit.length ? ` (reached ${hit[hit.length - 1][0]} trips)` : ""}`, gh(bonus))}
+        ${row("<b>Rider earns in the day</b>", `<b>${gh(day)}</b> + tips`)}${row(`About ${hours.toFixed(1)} hours on the road`, gh(day / Math.max(hours, .1)) + " an hour")}
+        ${row("Less fuel (estimate)", "−" + gh(fuel))}${row("<b>Rider keeps</b>", `<b>${gh(day - fuel)}</b> · ${gh((day - fuel) / Math.max(hours, .1))} an hour`, "ok")}
+        ${nxt ? row(`Next goal: ${nxt[0]} trips`, `${nxt[0] - T} more trips for +${gh(nxt[1] - bonus)}`) : ""}</table>
+        <h4 style="margin-top:12px">Does FullPot afford it?</h4><table>
+        ${row("Customer delivery fee per trip (average)", gh(fee))}${row("Rider trip pay", "−" + gh(trip))}${row("Left from delivery per trip", gh(surplus), surplus >= 0 ? "ok" : "no")}
+        ${row("Goal bonus per trip", "−" + gh(fund))}${row("<b>After the bonus, per trip</b>", `<b>${gh(surplus - fund)}</b>`, surplus - fund >= 0 ? "ok" : "no")}</table>
+        <p class="${surplus - fund >= 0 ? "ok" : "no"}">${surplus - fund >= 0 ? "The bonus is paid out of the delivery fee FullPot already collects, not out of the rider's trip pay. A rider who misses a goal keeps every cedi of their trip pay." : `Delivery fees don't cover trip pay plus the bonus here (short ${gh(fund - surplus)} a trip). FullPot pays the gap from its other margins: raise the slot fee in Revenue, or lower a rate or the goal bonus.`}</p>`;
+    };
+    m.querySelectorAll("input").forEach(x => x.oninput = sim); sim();
+    m.querySelector("#rps").onclick = async () => {
+      const v = { peak_hours: m.querySelector("#rq_peak_hours").value.trim(), goals: goals.map((_, i) => [g("#gq_n" + i), g("#gq_v" + i)]).filter(x => x[0] > 0 && x[1] > 0) };
+      ["base", "km", "stop", "cold", "min_trip", "wait_free", "wait_rate", "wait_cap", "peak_add"].forEach(k => v[k] = g("#rq_" + k));
+      try { await call("admin/rider-pay", v); toast("Rider pay and goals saved"); m.remove(); go("riders"); } catch (e) { toast(e.message); }
+    };
   }
   function riderModal(x) {
     const n = !x.id, d = x.docs || {}, D = [["ghana_card", "Ghana Card"], ["licence", "Rider licence"], ["insurance", "Bike insurance"], ["roadworthy", "Roadworthy"]];
