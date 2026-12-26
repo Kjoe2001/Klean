@@ -138,6 +138,11 @@
       }
       const oq = new URLSearchParams(location.search).get("order");
       if (oq && d.user) { const n = (d.orders || []).find(x => x.id === oq); if (n) { d.orders = [n, ...d.orders.filter(x => x !== n)]; d.tab = "track"; } history.replaceState(null, "", location.pathname); }
+      // In-app calls from the rider: opened from the call notification, or rung while the app is open.
+      const cq = new URLSearchParams(location.search).get("call");
+      if (cq && d.user) { history.replaceState(null, "", location.pathname); setTimeout(() => FP.checkCall(cq, true), 600); }
+      if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.fpCall && FP.ctx.S.user) FP.checkCall(e.data.fpCall, !!e.data.answer); });
+      setInterval(() => { const S = FP.ctx.S; if (S.user && document.visibilityState === "visible" && (S.orders || []).some(o => o.rider && o.stage < 4 && !o.cancelled)) FP.checkCall(); }, 4000);
       if (d.tab && !d.user) d.tab = "onboard";
       if (d.user) setTimeout(() => { FP.syncInbox(); FP.push.refresh(); }, 1200);
       setInterval(() => { if (FP.ctx.S.user && document.visibilityState === "visible") FP.syncInbox(); }, 60000);
@@ -156,6 +161,14 @@
         const st = JSON.stringify([S.user.name, S.user.email, profileState(S)]);
         if (st !== FP._prof) { const first = FP._prof === undefined; FP._prof = st; if (!first) { clearTimeout(FP._pt); FP._pt = setTimeout(() => call("me", { name: S.user.name, email: S.user.email, state: profileState(S) }), 1200); } }
       } else FP._prof = undefined;
+    },
+    async checkCall(id, fromTap) {
+      if (!window.FPCall || FPCall.busy() || FP._cc) return; FP._cc = true;
+      const r = await call("call/incoming" + (id ? "?id=" + encodeURIComponent(id) : "")); FP._cc = false;
+      if (!r.call) return;
+      const o = (FP.ctx.S.orders || []).find(x => x.id === r.call.order);
+      FPCall.ring(r.call, { fromTap, tel: o && o.riderPhone ? "tel:+233" + o.riderPhone : "", after: () => FP.refreshOrders() });
+      ev("call_ring", { call: r.call.id, status: r.call.status });
     },
     async refreshOrders() {
       if (FP._rb) return; FP._rb = true;

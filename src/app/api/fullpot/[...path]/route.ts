@@ -198,6 +198,19 @@ async function riderJob(sb: Any, r: Any, ctx?: Any) {
   j.cust = { name: o.customers?.name || 'Customer', phone: o.customers?.phone || '' };
   return j;
 }
+/* ---------- In-app calls (WebRTC voice, rider to customer). Signalling goes through these rows; audio goes peer to peer. ---------- */
+const RING_SECS = 45;
+const sdpOk = (v: Any) => typeof v === 'string' && v.length > 20 && v.length < 20000 && /^v=0/.test(v);
+async function expireCalls(sb: Any, col: 'rider_id' | 'customer_id', id: string) {
+  await sb.from('calls').update({ status: 'missed', ended_at: new Date().toISOString(), ended_by: 'timeout' }).eq(col, id).eq('status', 'ringing').lt('created_at', new Date(Date.now() - RING_SECS * 1000).toISOString());
+}
+async function endCall(sb: Any, c: Any, by: string, status?: string) {
+  if (!c || !['ringing', 'answered'].includes(c.status)) return c;
+  const st = status || (c.status === 'answered' ? 'ended' : by === 'customer' ? 'declined' : 'ended');
+  const { data } = await sb.from('calls').update({ status: st, ended_at: new Date().toISOString(), ended_by: by }).eq('id', c.id).in('status', ['ringing', 'answered']).select('*').maybeSingle();
+  return data || { ...c, status: st };
+}
+const callSecs = (c: Any) => (c.answered_at && c.ended_at ? Math.round((Date.parse(c.ended_at) - Date.parse(c.answered_at)) / 1000) : 0);
 async function offerable(sb: Any) {
   const { data } = await sb.from('orders').select('*').is('rider_id', null).eq('cancelled', false).lt('stage', 3).not('pay_status', 'in', '(failed,refund_due,refunded)').order('created_at').limit(60);
   return data || [];
@@ -403,7 +416,7 @@ async function sendSmsMany(phones: string[], message: string) {
   return sent;
 }
 /** Deliver one message to customers on the chosen channels. Respects each customer's notification choices. */
-async function notify(sb: Any, customers: Any[], msg: { title: string; body: string; url?: string; kind: string; tag?: string }, ch: { push?: boolean; inbox?: boolean; sms?: boolean }, notificationId?: number) {
+async function notify(sb: Any, customers: Any[], msg: { title: string; body: string; url?: string; kind: string; tag?: string; ttl?: number; call?: string }, ch: { push?: boolean; inbox?: boolean; sms?: boolean }, notificationId?: number) {
   const out = { customers: customers.length, inbox: 0, push_devices: 0, push_sent: 0, sms: 0, skipped_by_choice: 0 };
   const ok = customers.filter(c => {
     const n = c.state?.prefs?.notif || {};
@@ -422,13 +435,13 @@ async function notify(sb: Any, customers: Any[], msg: { title: string; body: str
     const { data: subs } = await sb.from('push_subs').select('*').in('customer_id', ids);
     out.push_devices = (subs || []).length;
     if (v && subs?.length) {
-      const payload = Buffer.from(JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || '/fullpot', tag: msg.tag }));
+      const payload = Buffer.from(JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || '/fullpot', tag: msg.tag, call: msg.call }));
       const gone: string[] = [];
       for (let i = 0; i < subs.length; i += 25) {
         await Promise.all(subs.slice(i, i + 25).map(async (sub: Any) => {
           try {
             const r = await fetch(sub.endpoint, { method: 'POST', body: encryptPush(sub.p256dh, sub.auth, payload) as unknown as BodyInit,
-              headers: { Authorization: vapidAuth(sub.endpoint, v), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: msg.kind === 'order' ? 'high' : 'normal' } });
+              headers: { Authorization: vapidAuth(sub.endpoint, v), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(msg.ttl || 86400), Urgency: msg.kind === 'order' ? 'high' : 'normal' } });
             if (r.status === 404 || r.status === 410) gone.push(sub.endpoint); else if (r.ok) out.push_sent++;
           } catch { /* network error: try next time */ }
         }));
@@ -564,6 +577,31 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   }
 
   /* ----- Orders ----- */
+  if (route === 'call/incoming' && method === 'GET') {
+    const c = await customer(req, sb);
+    await expireCalls(sb, 'customer_id', c.id);
+    const id = str(q.get('id'), 40);
+    let x = sb.from('calls').select('*, riders(name,photo)').eq('customer_id', c.id);
+    x = id ? x.eq('id', id) : x.eq('status', 'ringing').order('created_at', { ascending: false }).limit(1);
+    const { data: k } = await x.maybeSingle();
+    if (!k) return json({ call: null });
+    return json({ call: { id: k.id, status: k.status, order: k.order_id, offer: k.status === 'ringing' ? k.offer : null, rider: { name: String(k.riders?.name || 'Your rider').split(' ')[0], photo: k.riders?.photo || null }, at: k.created_at } });
+  }
+  if ((route === 'call/answer' || route === 'call/end') && method === 'POST') {
+    const c = await customer(req, sb);
+    const { data: k } = await sb.from('calls').select('*').eq('id', str(body.id, 40)).eq('customer_id', c.id).maybeSingle();
+    if (!k) fail(404, 'Call not found');
+    if (route === 'call/answer') {
+      if (!sdpOk(body.sdp)) fail(400, 'Bad call data');
+      const { data: up } = await sb.from('calls').update({ status: 'answered', answer: body.sdp, answered_at: new Date().toISOString() }).eq('id', k.id).eq('status', 'ringing').select('id');
+      if (!up || !up.length) fail(409, k.status === 'missed' ? 'The call rang out. Your rider can call you again.' : 'This call has ended.');
+      await logEvent(sb, { type: 'call_answered', customer_id: c.id, data: { order: k.order_id, call: k.id }, ip, ua });
+      return json({ ok: true });
+    }
+    const fin = await endCall(sb, k, 'customer', body.failed ? 'failed' : undefined);
+    if (k.status !== fin.status) await logEvent(sb, { type: 'call_' + fin.status, customer_id: c.id, data: { order: k.order_id, call: k.id, by: 'customer', secs: callSecs(fin) }, ip, ua });
+    return json({ status: fin.status });
+  }
   if (route === 'orders' && method === 'GET') {
     const c = await customer(req, sb);
     return json({ orders: await myOrders(sb, c.id) });
@@ -832,6 +870,32 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         return json({ job: null });
       } else fail(404, 'Not found');
       return json({ job: await riderJob(sb, r, ctx) });
+    }
+    if (sub === 'call/start' && method === 'POST') {
+      const job = await riderJob(sb, r, ctx);
+      if (!job) fail(400, 'You can only call the customer on an active trip.');
+      if (!sdpOk(body.sdp)) fail(400, 'Bad call data');
+      const { data: o } = await sb.from('orders').select('id,customer_id').eq('id', job.id).single();
+      const { data: open } = await sb.from('calls').select('*').eq('rider_id', r.id).in('status', ['ringing', 'answered']);
+      for (const c of open || []) await endCall(sb, c, 'rider');
+      const { data: call } = await sb.from('calls').insert({ order_id: o.id, rider_id: r.id, customer_id: o.customer_id, offer: body.sdp }).select('id').single();
+      const { data: cu } = await sb.from('customers').select('id,phone,state,blocked').eq('id', o.customer_id).maybeSingle();
+      const sent = cu ? await notify(sb, [cu], { title: `${r.name.split(' ')[0]} (your FullPot rider) is calling`, body: `Tap to answer in the app. Order ${o.id}.`, url: '/fullpot?call=' + call.id, kind: 'order', tag: 'call-' + call.id, ttl: RING_SECS, call: call.id }, { push: true }).catch(() => null) : null;
+      await rlog('call_started', { order: o.id, call: call.id, push: sent?.push_sent || 0 }, o.customer_id);
+      return json({ id: call.id, ring: RING_SECS, push: (sent?.push_sent || 0) > 0 });
+    }
+    if (sub === 'call/poll' && method === 'GET') {
+      await expireCalls(sb, 'rider_id', r.id);
+      const { data: c } = await sb.from('calls').select('id,status,answer,ended_by').eq('id', str(q.get('id'), 40)).eq('rider_id', r.id).maybeSingle();
+      if (!c) fail(404, 'Call not found');
+      return json({ status: c.status, answer: c.status === 'answered' ? c.answer : null, by: c.ended_by });
+    }
+    if (sub === 'call/end' && method === 'POST') {
+      const { data: c } = await sb.from('calls').select('*').eq('id', str(body.id, 40)).eq('rider_id', r.id).maybeSingle();
+      if (!c) fail(404, 'Call not found');
+      const fin = await endCall(sb, c, 'rider', body.failed ? 'failed' : undefined);
+      if (c.status !== fin.status) await rlog('call_' + fin.status, { order: c.order_id, call: c.id, secs: callSecs(fin) }, c.customer_id);
+      return json({ status: fin.status });
     }
     if (sub === 'profile' && method === 'POST') {
       const patch: Any = {};

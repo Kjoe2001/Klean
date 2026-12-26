@@ -275,7 +275,8 @@ function sProblem(){
    ${field("Swapped for (if the store has something similar)",inp("swapnote",R.sheet.note||"",`e.g. another brand of ${x.name.toLowerCase()}`))}
    <p class="small" style="font-weight:700;margin-top:10px">We'll text ${esc(R.job.cust.name.split(" ")[0])} right away. A swap must cost the same or less.</p>
    <button class="btn" style="margin-top:14px" data-act="swap">Use this swap</button>
-   <button class="btn ghost sm" style="margin-top:12px" data-act="refund">Leave it out and refund</button></div></div>`;
+   <button class="btn ghost sm" style="margin-top:12px" data-act="refund">Leave it out and refund</button>
+   <button class="btn ghost sm" style="margin-top:12px" data-act="appcall">${icon("Call",22)} Ask ${esc(R.job.cust.name.split(" ")[0])} first (free app call)</button></div></div>`;
 }
 function custCard(j){return `<div class="card" style="margin-top:14px;background:var(--yell)"><div class="row" style="align-items:flex-start">${icon("Location",30)}<div><div class="eb">Address</div><div style="font-weight:800;margin-top:3px">${esc(j.addr||"")}</div>${j.landmark?`<div class="small" style="font-weight:700;margin-top:3px">Landmark: ${esc(j.landmark)}</div>`:""}</div></div></div>`}
 function sToCust(){
@@ -287,8 +288,13 @@ function sToCust(){
    ${custCard(j)}
    <div class="card row" style="margin-top:14px">${icon("Bag",34)}<div style="flex:1"><b>${j.bags} sealed bag${j.bags>1?"s":""}</b><div class="small muted" style="font-weight:700">${j.stores.length} store${j.stores.length>1?"s":""} · ${j.items.length} items${j.cold?" · cold box":""}</div></div></div>
    <a class="btn ghost sm" style="margin-top:14px" href="${navUrl(j.lat,j.lng,j.addr)}" target="_blank" rel="noopener">${icon("Location",22)} Directions${j.lat?"":" (address search)"}</a>
-   <div class="row" style="gap:12px;margin-top:12px"><a class="btn ghost sm" style="flex:1" href="tel:+233${esc(j.cust.phone)}">${icon("Call",22)} Call</a><a class="btn ghost sm" style="flex:1" href="sms:+233${esc(j.cust.phone)}?body=${encodeURIComponent("Hi, it's your FullPot rider with order "+j.id+".")}">${icon("Chat",22)} Text</a></div>
+   ${callRow(j)}
+   <div class="row" style="gap:12px;margin-top:10px"><a class="btn ghost sm" style="flex:1" href="tel:+233${esc(j.cust.phone)}">${icon("Call",22)} Phone call</a><a class="btn ghost sm" style="flex:1" href="sms:+233${esc(j.cust.phone)}?body=${encodeURIComponent("Hi, it's your FullPot rider with order "+j.id+".")}">${icon("Chat",22)} Text</a></div>
    <button class="btn" style="margin-top:16px" data-act="outside" ${R.busy?"disabled":""}>I'm outside</button></div>`;
+}
+// Free in-app call: rings the customer inside their FullPot app over data. The phone number stays hidden.
+function callRow(j){
+  return `<button class="btn sm" style="margin-top:12px;background:${GREEN};color:#fff" data-act="appcall">${icon("Call",22)} Call ${esc(j.cust.name.split(" ")[0])} in the app · free</button>`;
 }
 function sHandover(){
   const j=R.job,c=R.hcode,ok=c.length===4||R.photo;
@@ -299,7 +305,7 @@ function sHandover(){
    <div class="code" style="margin-top:18px">${[0,1,2,3].map(i=>`<span class="${i===c.length?"cur":""}">${c[i]||""}</span>`).join("")}</div>
    <div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>k===""?"<span></span>":`<button data-act="key" data-k="${k}">${k}</button>`).join("")}</div>
    <label class="card row" style="width:100%;margin-top:16px;cursor:pointer">${icon("Camera",34)}<div style="flex:1"><b>${R.photo?"Doorstep photo added":"No answer? Add a doorstep photo"}</b><div class="small muted" style="font-weight:700">Only if no one answers. Leave the bags with a neighbour or security.</div></div>${R.photo?icon("Done",28):""}<input type="file" accept="image/*" capture="environment" id="photo" style="display:none"></label>
-   <div class="row" style="gap:12px;margin-top:12px"><a class="btn ghost sm" style="flex:1" href="tel:+233${esc(j.cust.phone)}">${icon("Call",22)} Call ${esc(j.cust.name.split(" ")[0])}</a></div>
+   ${callRow(j)}
    <button class="btn ${ok?"":"ghost"}" style="margin-top:16px;${ok?"":"opacity:.55"}" data-act="${ok?"finish":"needcode"}" ${R.busy?"disabled":""}>${R.busy?"Checking…":"Hand over the haul"}</button></div>`;
 }
 function sDone(){
@@ -426,6 +432,8 @@ const A={
   async refund(){const s=R.sheet;try{await job("check",{pid:s.pid,problem:s.kind,action:"refund"});set({sheet:null});toast("Item left out. Customer will be refunded.")}catch(e){}},
   async leavestore(){await job("picked");R.hcode="";R.photo=null;set({screen:screenFor(R.job)});if(R.job.stop>=R.job.stores.length)toast("Customer notified: you're on the way.")},
   async release(){if(!confirm("Give this trip back so another rider can take it?"))return;await job("release",{reason:"rider gave back"});set({screen:"home"});toast("Trip given back.")},
+  appcall(){const j=R.job;if(!j)return;if(!window.FPCall)return toast("App calls aren't ready. Use the phone call.");
+    FPCall.start({name:j.cust.name,photo:null,tel:j.cust.phone?"tel:+233"+j.cust.phone:""})},
   async outside(){await job("outside");set({screen:"handover"});toast("Customer told you're outside.")},
   key(b){const k=b.dataset.k;if(k==="⌫")R.hcode=R.hcode.slice(0,-1);else if(R.hcode.length<4)R.hcode+=k;render()},
   needcode(){toast("Enter the 4-digit code from the customer")},
