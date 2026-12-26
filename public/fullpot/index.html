@@ -222,6 +222,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:28px}
 .search input{border:0;background:none;padding:13px 0;font-size:16px;width:100%;outline:none}
 .meal[hidden]{display:none}
 .save{color:var(--ok);font-weight:700}
+.it small.pot{color:#0b6b3a;font-weight:700}.spon{display:inline-block;margin-top:2px;font-size:11px;font-weight:800;color:#8a5a00;background:#fff3cc;border-radius:6px;padding:1px 6px}
 .aih{display:flex;gap:10px;align-items:center}.aih b{display:block;font-size:18px}.aih small{color:var(--mut);font-size:12px}
 .ghost2{border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;background:var(--card);min-height:40px}
 .chat{display:flex;flex-direction:column;gap:10px;padding-bottom:10px}
@@ -592,11 +593,18 @@ function km(s){const h=here(),[a,b]=SPOS[s.id],R=6371,r=Math.PI/180,dl=(a-h.lat)
   const x=Math.sin(dl/2)**2+Math.cos(h.lat*r)*Math.cos(a*r)*Math.sin(dg/2)**2;return 1.3*2*R*Math.asin(Math.sqrt(x))}
 const far=s=>km(s)>MAXKM;
 const eta=s=>Math.round(25+km(s)*4);
-const EXTRA_STORE=8, SERVICE=5;
+var REV={service:4,slot_min:10,slot_max:15,now_min:25,now_max:35,extra_store:5,small_min:150,small_fee:10,plus_price:35,plus_slot_off:5,plus_service_free:true,max_km:10};
+var DEALS=[];
+const isPlus=()=>!!(S.user&&S.user.plus&&new Date(S.user.plus)>new Date());
+const serviceFee=()=>isPlus()&&REV.plus_service_free?0:REV.service;
+const MKT=()=>STORES.find(s=>s.kind==="market"&&!far(s));
+const potItem=pid=>!!(P[pid]&&P[pid].pot&&MKT());
+const deal=(k,id)=>DEALS.find(d=>d[k]===id);
 
 const hash=s=>{let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))%9973;return h};
 const r2=x=>Math.round(x*2)/2;
-const price=(s,pid,t)=>!P[pid]||s.miss.includes(pid)||far(s)?null:(FP.px[s.id+":"+pid+":"+t]??r2(P[pid].p[t]*s.m[P[pid].c]*(.95+hash(s.id+pid)%11/100)));
+const price=(s,pid,t)=>{if(!P[pid]||s.miss.includes(pid)||far(s))return null;const mk=P[pid].pot&&MKT();if(s.kind==="market")return mk?P[pid].pot[t]:null;if(mk)return null;return FP.px[s.id+":"+pid+":"+t]??r2(P[pid].p[t]*s.m[P[pid].c]*(.95+hash(s.id+pid)%11/100))};
+const gh0=x=>"GH₵"+Math.round(x);
 const gh=x=>"GH₵"+(Math.round(x*100)/100).toLocaleString("en-GH",{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
@@ -610,9 +618,12 @@ function need(){
   for(const [k,v] of Object.entries(q)){if(S.pantry.includes(k))continue;const n=Math.max(0,Math.ceil(v-1e-9)+(S.adj[k]||0));if(n>0)out[k]=n}
   return out;
 }
-function delivery(stores){const k=S.slot==="shared"?.5:1;const fees=stores.map(s=>(BASEFEE+PERKM*km(s))*k);return fees.length?Math.round(Math.max(...fees)+EXTRA_STORE*(fees.length-1)):0}
-const MINB=150,SMALL=10;
-const smallFee=sub=>sub<MINB?SMALL:0;
+// Delivery: a set fee inside the admin's range, scaled by distance. The FullPot pot pack stop is free for the customer.
+function deliveryRaw(stores){if(!stores.length)return 0;let L=stores.filter(s=>s.kind!=="market");if(!L.length)L=stores;const a=S.slot==="asap",lo=a?REV.now_min:REV.slot_min,hi=a?REV.now_max:REV.slot_max;
+  return Math.round(lo+(hi-lo)*Math.min(1,Math.max(...L.map(km))/REV.max_km)+REV.extra_store*(L.length-1))}
+const plusOff=stores=>isPlus()&&S.slot!=="asap"?Math.min(REV.plus_slot_off,deliveryRaw(stores)):0;
+function delivery(stores){return deliveryRaw(stores)-plusOff(stores)}
+const smallFee=sub=>sub<REV.small_min?REV.small_fee:0;
 const fresh=pid=>P[pid].c==="fresh";
 const ago=(s,pid)=>1+hash(pid+s.id+"t")%30;
 function backup(a){let b=null;for(const s of STORES){if(s===a.s)continue;const p=price(s,a.pid,a.t);if(p!==null&&(!b||p<b.p))b={p,n:s.n}}
@@ -629,7 +640,7 @@ function source(lines,mode){
     let changed=true;while(changed){changed=false;const used=[...new Set(assign.map(a=>a.s))];if(used.length<2)break;
       for(const u of used){const mine=assign.filter(a=>a.s===u);let alt=null;
         for(const o of used){if(o===u)continue;if(mine.some(a=>price(o,a.pid,a.t)===null))continue;
-          const extra=mine.reduce((x,a)=>x+(price(o,a.pid,a.t)-a.pr)*a.q,0);if(extra<EXTRA_STORE&&(!alt||extra<alt.extra))alt={o,extra}}
+          const extra=mine.reduce((x,a)=>x+(price(o,a.pid,a.t)-a.pr)*a.q,0);if(extra<REV.extra_store&&(!alt||extra<alt.extra))alt={o,extra}}
         if(alt){for(const a of mine){a.s=alt.o;a.pr=price(alt.o,a.pid,a.t)}changed=true;break}}}
     const stores=[...new Set(assign.map(a=>a.s))];const sub=assign.reduce((x,a)=>x+a.pr*a.q,0);
     return {tot:sub+delivery(stores),sub,assign,stores}};
@@ -640,7 +651,7 @@ function source(lines,mode){
 function build(){
   const n=need();
   let lines=Object.entries(n).map(([pid,q])=>({pid,q,t:S.tier[pid]??1,lock:pid in S.tier}));
-  const total=ls=>{const r=source(ls,S.src);return r?r.tot+SERVICE+smallFee(r.sub):0};
+  const total=ls=>{const r=source(ls,S.src);return r?r.tot+serviceFee()+smallFee(r.sub):0};
   const notes=[];
   if(lines.length){
     let tot=total(lines);
@@ -684,7 +695,7 @@ const icon={cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 
 function mealCost(id){const keep={meals:S.meals,tier:S.tier,adj:S.adj,topup:S.topup,upgrade:S.upgrade,budget:S.budget};
   Object.assign(S,{meals:[id],tier:{},adj:{},topup:false,upgrade:false,budget:1e6});const {r}=build();Object.assign(S,keep);return r?r.sub:0}
-function cur(){const b=build();if(!b.r)return null;const sf=smallFee(b.r.sub),tot=b.r.tot+SERVICE+sf;return {...b,sf,tot,hold:Math.min(Math.max(S.budget,tot),Math.ceil(tot*1.05)),count:b.r.assign.reduce((x,a)=>x+a.q,0)}}
+function cur(){const b=build();if(!b.r)return null;const sf=smallFee(b.r.sub),sv=serviceFee(),dl=b.r.tot-b.r.sub,po=plusOff(b.r.stores),tot=b.r.tot+sv+sf;return {...b,sf,sv,dl,po,tot,hold:Math.min(Math.max(S.budget,tot),Math.ceil(tot*1.05)),count:b.r.assign.reduce((x,a)=>x+a.q,0)}}
 
 const MCOL={jollof:"#fbd9b4",waakye:"#f6cfc8",banku:"#d6ecc6",fried:"#fbe6a8",redred:"#f9c9ae",light:"#f1dcc3",konto:"#dcebc4",gnut:"#f2d1b0"};
 const pimg=k=>`<img src="img/p-${k}.webp" alt="" loading="lazy">`;
@@ -720,8 +731,8 @@ function home(c){
   <div class="banner"><div class="bt"><small>Cook more. Spend less.</small><h2>Jollof night for ${gh(mealCost("jollof"))}</h2><p>Every ingredient for jollof with chicken stew, for ${S.servings} ${S.servings===1?"person":"people"}.</p><button class="ordn" data-meal="jollof">Cook this →</button></div><img src="img/m-jollof.webp" alt="Jollof rice with chicken stew"></div>
   <div class="cats">${CATS.map(([k,t,im])=>`<button class="cat" data-cat="${k}" aria-pressed="${cat===k}"><img src="img/${im}.webp" alt="">${t}</button>`).join("")}</div>
   <h3>${cat==="all"?"Popular now":esc(CATS.find(x=>x[0]===cat)[1])} <button class="va" data-cat="all">${cat==="all"?`${MEALS.length} meals`:"View all →"}</button></h3>
-  <div class="pop">${shown.map(m=>`<div class="pc${S.meals.includes(m.id)?" on":""}" data-k="${esc((m.n+" "+INFO[m.id][1]+" "+Object.keys(m.i).map(k=>P[k].n).join(" ")).toLowerCase())}"><button class="mopen" data-meal="${m.id}"><img src="img/m-${m.id}.webp" alt="" loading="lazy"><b>${esc(m.n)}</b>${mealAvoid(m).length?`<small class="warnf">Contains ${esc(mealAvoid(m).join(", ").toLowerCase())}</small>`:`<small>${INFO[m.id][0]} min</small>`}</button><div class="pf"><span>${gh(mealCost(m.id))}</span><button class="add" data-m="${m.id}" aria-pressed="${S.meals.includes(m.id)}" aria-label="${S.meals.includes(m.id)?"Remove":"Add"} ${esc(m.n)}">${S.meals.includes(m.id)?"✓":"+"}</button></div></div>`).join("")}</div>
-  <div class="rew"><span class="ri"><img src="img/fp-coin.svg" alt=""></span><span><b>Pot Coins</b><small>${S.rew?`${S.orders.length*35} coins · free delivery at 500`:"Every cedi you save drops a coin in your pot. Coins pay for delivery."}</small></span><button class="join" data-act="join">${S.rew?"Joined ✓":"Join now"}</button></div>
+  <div class="pop">${shown.map(m=>`<div class="pc${S.meals.includes(m.id)?" on":""}" data-k="${esc((m.n+" "+INFO[m.id][1]+" "+Object.keys(m.i).map(k=>P[k].n).join(" ")).toLowerCase())}"><button class="mopen" data-meal="${m.id}"><img src="img/m-${m.id}.webp" alt="" loading="lazy"><b>${esc(m.n)}</b>${deal("meal",m.id)?`<small class="spon">Sponsored · ${esc(deal("meal",m.id).label||deal("meal",m.id).brand)}</small>`:""}${mealAvoid(m).length?`<small class="warnf">Contains ${esc(mealAvoid(m).join(", ").toLowerCase())}</small>`:`<small>${INFO[m.id][0]} min</small>`}</button><div class="pf"><span>${gh(mealCost(m.id))}</span><button class="add" data-m="${m.id}" aria-pressed="${S.meals.includes(m.id)}" aria-label="${S.meals.includes(m.id)?"Remove":"Add"} ${esc(m.n)}">${S.meals.includes(m.id)?"✓":"+"}</button></div></div>`).join("")}</div>
+  <div class="rew"><span class="ri"><img src="img/fp-coin.svg" alt=""></span><span><b>FullPot Plus</b><small>${isPlus()?"You save on every order: "+(REV.plus_service_free?"no service fee":"")+(REV.plus_slot_off?`, ${gh0(REV.plus_slot_off)} off slots`:""):`${gh0(REV.plus_price)} a month · ${REV.plus_service_free?"no service fee, ":""}${gh0(REV.plus_slot_off)} off every slot delivery`}</small></span><button class="join" data-go="plus">${isPlus()?"Member ✓":"See Plus"}</button></div>
   <button class="aicard" data-go="assist"><span class="spark">${icon.assist}</span><span><b>Ask FULLPOT AI</b><small>"Feed 6 for GH₵300" or "How do I cook waakye?"</small></span></button>
   <h3>What do you already have at home?</h3>
   <p class="obp" style="margin:-4px 0 8px;font-size:13px">Tap anything you already have and we'll leave it out of your basket.</p>
@@ -741,14 +752,14 @@ function basket(c){
   <h3>How should we shop?</h3>
   <div class="seg">${[["auto","Cheapest"],["single","One store"],["split","Per item"]].map(([v,t])=>`<button data-src="${v}" aria-pressed="${S.src===v}">${t}</button>`).join("")}</div>
   <h3>Delivery</h3>
-  <div class="seg">${[["shared","Shared slot · half fee"],["asap","As soon as possible"]].map(([v,t])=>`<button data-sl="${v}" aria-pressed="${S.slot===v}">${t}</button>`).join("")}</div>
+  <div class="seg">${[["shared",`Delivery slot · ${gh0(REV.slot_min)}–${Math.round(REV.slot_max)}`],["asap",`Right now · ${gh0(REV.now_min)}–${Math.round(REV.now_max)}`]].map(([v,t])=>`<button data-sl="${v}" aria-pressed="${S.slot===v}">${t}</button>`).join("")}</div>
   <div class="hs" style="margin-top:10px"><button class="pill" data-up aria-pressed="${S.upgrade}">Upgrade brands if room</button><button class="pill" data-tu aria-pressed="${S.topup}">Fill rest with staples</button></div>
-  ${c.r.stores.map(s=>`<div class="grp"><div class="gh"><span>${esc(s.n)}</span><small>${km(s).toFixed(1)} km · ~${eta(s)} min</small></div>${c.r.assign.filter(a=>a.s===s).map(a=>{const b=backup(a),h=ago(a.s,a.pid);return `
+  ${c.r.stores.map(s=>`<div class="grp"><div class="gh"><span>${esc(s.n)}${s.kind==="market"?" · no extra delivery charge":""}</span><small>${km(s).toFixed(1)} km · ~${eta(s)} min</small></div>${c.r.assign.filter(a=>a.s===s).map(a=>{const b=backup(a),h=ago(a.s,a.pid);return `
    <div class="it"><div class="ic">${pimg(a.pid)}</div>
-    <div><b>${esc(P[a.pid].n)}${a.extra?" · staple":""}</b><small>${esc(P[a.pid].u)} · ${fresh(a.pid)?"market price, settled at pick":gh(a.pr)+" each"} · <span class="${h>24?"stale":""}">checked ${h}h ago</span></small>${b?`<small class="bk">Backup: ${esc(b.n)}, ${gh(b.p)}</small>`:""}
+    <div><b>${esc(P[a.pid].n)}${a.extra?" · staple":""}</b>${a.s.kind==="market"?`<small class="pot">FullPot pot pack · fresh from the market, packed by us</small>`:""}${deal("product",a.pid)?`<small class="spon">Sponsored · ${esc(deal("product",a.pid).brand)}</small>`:""}<small>${esc(P[a.pid].u)} · ${fresh(a.pid)&&a.s.kind!=="market"?"market price, settled at pick":gh(a.pr)+" each"} · <span class="${h>24?"stale":""}">checked ${h}h ago</span></small>${b?`<small class="bk">Backup: ${esc(b.n)}, ${gh(b.p)}</small>`:""}
      <select data-t="${a.pid}" aria-label="Brand for ${esc(P[a.pid].n)}">${P[a.pid].t.map((t,i)=>`<option value="${i}"${i===a.t?" selected":""}>${esc(t)}</option>`).join("")}</select></div>
-    <div class="rt"><b>${fresh(a.pid)?"~":""}${gh(a.pr*a.q)}</b>${a.extra?`<small>× ${a.q}</small>`:`<div class="qs"><button data-q="${a.pid}" data-d="-1" aria-label="One less">−</button><span>${a.q}</span><button data-q="${a.pid}" data-d="1" aria-label="One more">+</button></div>`}</div></div>`}).join("")}</div>`).join("")}
-  <div class="sum"><div><span>Items (${c.count})</span><span>${gh(c.r.sub)}</span></div><div><span>Delivery${c.r.stores.length>1?" · "+c.r.stores.length+" stores":""}</span><span>${gh(c.r.tot-c.r.sub)}</span></div><div><span>Service fee</span><span>${gh(SERVICE)}</span></div>${c.sf?`<div><span>Small basket fee</span><span>${gh(c.sf)}</span></div>`:""}<div class="t"><span>Total</span><span>${gh(c.tot)}</span></div>${(()=>{const sv=c.r.assign.reduce((x,a)=>{const ps=STORES.map(s=>price(s,a.pid,a.t)).filter(p=>p!==null);return x+(ps.reduce((u,v)=>u+v,0)/ps.length-a.pr)*a.q},0);return sv>1?`<div class="save"><span>Smart picks saved you</span><span>${gh(sv)}</span></div>`:""})()}
+    <div class="rt"><b>${fresh(a.pid)&&a.s.kind!=="market"?"~":""}${gh(a.pr*a.q)}</b>${a.extra?`<small>× ${a.q}</small>`:`<div class="qs"><button data-q="${a.pid}" data-d="-1" aria-label="One less">−</button><span>${a.q}</span><button data-q="${a.pid}" data-d="1" aria-label="One more">+</button></div>`}</div></div>`}).join("")}</div>`).join("")}
+  <div class="sum"><div><span>Items (${c.count})</span><span>${gh(c.r.sub)}</span></div><div><span>Delivery${S.slot==="asap"?" · right now":" · slot"}${c.r.stores.filter(s=>s.kind!=="market").length>1?" · "+c.r.stores.filter(s=>s.kind!=="market").length+" stores":""}</span><span>${gh(c.dl+c.po)}</span></div>${c.po?`<div class="save"><span>FullPot Plus delivery discount</span><span>−${gh(c.po)}</span></div>`:""}<div><span>Service fee${isPlus()&&REV.plus_service_free?" · free with Plus":""}</span><span>${gh(c.sv)}</span></div>${c.sf?`<div><span>Small basket fee</span><span>${gh(c.sf)}</span></div>`:""}<div class="t"><span>Total</span><span>${gh(c.tot)}</span></div>${(()=>{const sv=c.r.assign.reduce((x,a)=>{const ps=STORES.map(s=>price(s,a.pid,a.t)).filter(p=>p!==null);return x+(ps.reduce((u,v)=>u+v,0)/ps.length-a.pr)*a.q},0);return sv>1?`<div class="save"><span>Smart picks saved you</span><span>${gh(sv)}</span></div>`:""})()}
   <p>We hold ${gh(c.hold)} on your wallet and charge only what's picked. The rest comes back automatically.</p></div>`;
 }
 const PAY=[["MTN MoMo","#ffcb05","MTN"],["Telecel Cash","#e60000","T"],["AirtelTigo Money","#0050a0","AT"],["Card","#17130f","▭"],["Cash on delivery","#14955b","₵"]];
@@ -758,7 +769,7 @@ function checkout(c){
   <form id="cf">
   <h3>Deliver to <button type="button" class="ghost2" data-go="addrs">Manage</button></h3>
   <div class="opts">${S.addresses.map((a,i)=>`<label class="opt"><input type="radio" name="ad" value="${i}"${a.def?" checked":""}>${pin}<span><b>${esc(a.label)}</b><small class="sub">${esc(FP.where(a))} · ${esc(AREAS[a.area][0])}${a.lm?" · "+esc(a.lm):""}</small></span></label>`).join("")}<button type="button" class="opt add" data-ea="-1">+ Add a new address</button></div>
-  <h3>Delivery time</h3><div class="opts">${slots.map((t,i)=>`<label class="opt"><input type="radio" name="slot" value="${esc(t)}"${i===0?" checked":""}>${esc(t)}${S.slot==="shared"?" · shared":""}</label>`).join("")}</div>
+  <h3>Delivery time</h3><div class="opts">${slots.map((t,i)=>`<label class="opt"><input type="radio" name="slot" value="${esc(t)}"${i===0?" checked":""}>${esc(t)}</label>`).join("")}</div>
   <h3>If something's out of stock</h3><div class="opts">${["Use the backup shown in my basket","Call me first","Leave it out and refund me"].map((t,i)=>`<label class="opt"><input type="radio" name="sub" value="${esc(t)}"${i===0?" checked":""}>${esc(t)}</label>`).join("")}</div>
   <h3>Pay with <button type="button" class="ghost2" data-go="pays">Manage</button></h3><div class="opts">${S.pays.map(p=>{const n=NETS.find(x=>x[0]===p.net);return `<label class="opt"><input type="radio" name="pay" value="${esc(p.net+" "+mask(p.num))}"${p.def?" checked":""}><i style="background:${n[1]};color:${n[3]}">${n[2]}</i><span>${esc(p.net)}<small class="sub">${esc(mask(p.num))}</small></span></label>`}).join("")}
   ${S.pays.length?"":`<button type="button" class="opt add" data-go="pays">+ Add mobile money</button>`}
@@ -947,6 +958,7 @@ function otp(){
 }
 function account(){
   const u=S.user,rows=[["profile","Profile",u.email||"Add your email"],["addrs","Saved addresses",S.addresses.length+" saved"],["pays","Payment methods",S.pays.length?S.pays.length+" wallet"+(S.pays.length>1?"s":""):"Add mobile money"],["prefs","Food preferences",S.prefs.avoid.length?"Avoiding "+S.prefs.avoid.length:"No restrictions"],["notifset","Notifications",S.prefs.notif.orders?"Order updates on":"Order updates off"],["help","Help and support","FAQs, report a problem"],["invite","Invite friends","Give GH₵20, get GH₵20"]];
+  rows.unshift(["plus","FullPot Plus",isPlus()?"Member until "+new Date(u.plus).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):`${gh0(REV.plus_price)} a month · free service fee, cheaper slots`]);
   return `<div class="hdr"><b style="font-size:22px">Account</b><button class="bell" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button></div>
   <div class="prof"><div class="av big">${initials(u.name)}</div><div><b>${esc(u.name)}</b><small>${esc(fmtPhone(u.phone))}</small><small>${S.orders.length} order${S.orders.length===1?"":"s"} · member since ${esc(u.since)}</small></div></div>
   <div class="list">${rows.map(([k,t,s])=>`<button class="row" data-go="${k}"><span><b>${t}</b><small>${esc(s)}</small></span><i class="car r"></i></button>`).join("")}</div>
@@ -1020,6 +1032,12 @@ function help(){
   <button class="cta">Send report</button></form>
   <p class="demo">Support line 030 255 5010 (sample number)</p>`;
 }
+function plus(){const on=isPlus(),u=S.user;
+  return `${back("account","FullPot Plus")}
+  <div class="trk"><small>${on?"You're a member":"Membership"}</small><b>${on?"Plus until "+esc(new Date(u.plus).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})):gh0(REV.plus_price)+" a month"}</b><small>For families who shop every week.</small></div>
+  <div class="list">${[REV.plus_service_free?["No service fee",`Save ${gh(REV.service)} on every order`]:null,REV.plus_slot_off?["Cheaper delivery slots",`${gh0(REV.plus_slot_off)} off every slot delivery`]:null,["Same shop, same prices","No markups on store items, ever"]].filter(Boolean).map(([t,s])=>`<div class="row"><span><b>${t}</b><small>${esc(s)}</small></span></div>`).join("")}</div>
+  ${on?"":`<button class="cta" data-act="joinplus">Join for ${gh0(REV.plus_price)} a month</button><p class="demo">Paid by MoMo or card. One month at a time, no auto-renew.</p>`}`;
+}
 function invite(){const code="CHOP-"+initials(S.user.name)+S.user.phone.slice(-3);
   return `${back("account","Invite friends")}
   <div class="trk"><small>Your code</small><b>${esc(code)}</b><small>Friends get GH₵20 off their first basket over GH₵150. You get GH₵20 when their order is delivered.</small></div>
@@ -1075,6 +1093,7 @@ function flowClick(e){
   if(a==="skip"){S.onb=2;render();return true}
   if(a==="signup"||a==="login"){pend={mode:a,name:pend?.name||"",phone:pend?.phone||""};go("signup");return true}
   if(a==="resend"){FP.sendOtp(pend||{}).then(r=>{if(r.error)return toast(r.error);if(pend)pend.test=r.code||"";startOtp();toast(r.code?"Test code: "+r.code:"New code sent");render()});return true}
+  if(a==="joinplus"){FP.joinPlus();return true}
   if(a==="logout"){FP.logout();S.user=null;S.known=null;S.orders=[];S.addresses=[];S.pays=[];S.inbox=[];S.onb=2;go("onboard");return true}
   if(a==="readall"){S.inbox.forEach(n=>n.read=true);render();return true}
   if(a==="deladdr"){S.addresses.splice(editAddr,1);if(S.addresses.length&&!S.addresses.some(x=>x.def))S.addresses[0].def=true;editAddr=-1;toast("Address deleted");go("addrs");return true}
@@ -1093,7 +1112,7 @@ function flowClick(e){
   if(d.go){if(["addrs","pays"].includes(d.go)&&S.tab==="checkout")ret="checkout";else if(["addrs","pays","notif"].includes(d.go)&&S.tab==="account")ret="account";else if(d.go==="notif")ret=S.tab;}
   return false;
 }
-const FLOW={meal:mealView,onboard,signup,otp,account,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite};
+const FLOW={meal:mealView,onboard,signup,otp,account,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite,plus};
 
 function render(){
   const c=cur();const v=$("view"),f=$("float");
@@ -1106,7 +1125,7 @@ function render(){
    :tab==="meal"?`<button class="fab pillbtn" data-m="${S.cur}" data-stay="1">${S.meals.includes(S.cur)?"In basket ✓ · Remove":"Add to basket"}</button>`
    :tab==="assist"?`<form class="askf" id="askf"><input id="q" autocomplete="off" placeholder="Ask about meals, budget or recipes" aria-label="Message FULLPOT AI">${busy?`<button type="button" id="stop" aria-label="Stop">■</button>`:`<button aria-label="Send">↑</button>`}</form>`
    :tab==="checkout"&&c?`<button class="fab" id="place"><span>Pay ${gh(c.tot)}<small>Paystack MoMo or card, or cash at the door</small></span><span></span></button>`:"";
-  const act=tab==="meal"?"home":tab==="checkout"?"basket":tab==="track"?"orders":tab==="where"||tab==="notif"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite"].includes(tab)?"account":tab;
+  const act=tab==="meal"?"home":tab==="checkout"?"basket":tab==="track"?"orders":tab==="where"||tab==="notif"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus"].includes(tab)?"account":tab;
   $("tabs").hidden=AUTH.includes(tab)||(tab==="addrform"&&firstAddr);
   $("tabs").innerHTML=[["home","Home"],["assist","Ask AI"],["basket","Basket"],["orders","Orders"],["account","Account"]].map(([k,t])=>`<button data-go="${k}" aria-label="${t}"${k==="basket"?' class="cart"':""}${act===k?' aria-current="page"':""}>${k==="basket"?icon.cart:icon[k]}<span class="tl2">${t}</span>${k==="basket"&&c?`<span class="badge">${c.count}</span>`:""}</button>`).join("");
   FP.saved(S,tab);
@@ -1127,7 +1146,7 @@ function place(){
   const c=cur(),q=n=>document.querySelector(`input[name=${n}]:checked`).value;
   const ai=document.querySelector("input[name=ad]:checked");if(!ai){toast("Add a delivery address first");return}
   const A=S.addresses[+ai.value],addr=A.label+", "+FP.where(A)+(FP.where(A).includes(AREAS[A.area][0])?"":", "+AREAS[A.area][0]);S.lm=A.lm;if(A.lat)S.loc={lat:A.lat,lng:A.lng,acc:A.acc,src:"addr",label:A.street||A.label};else if(!S.loc)S.area=A.area;
-  const o={geo:A.lat?{lat:A.lat,lng:A.lng,acc:A.acc}:null,tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n).join(", "),plan:{meals:S.meals,servings:S.servings,budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj}};
+  const o={geo:A.lat?{lat:A.lat,lng:A.lng,acc:A.acc}:null,fees:{delivery:c.dl,service:c.sv,small:c.sf,plus_off:c.po,kind:S.slot,km:Math.max(0,...c.r.stores.filter(s=>s.kind!=="market").map(km))},tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n).join(", "),plan:{meals:S.meals,servings:S.servings,budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj}};
   const b=$("place");if(b){if(b.disabled)return;b.disabled=true}toast("Placing your order…");
   FP.place(o,c).then(r=>{if(b)b.disabled=false;if(r.error)return toast(r.error);
     S.orders.unshift(r.order);S.tier={};S.adj={};

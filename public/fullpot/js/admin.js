@@ -100,7 +100,7 @@
     go(tab);
   }
   function navBar(counts) {
-    const T = [["overview", "Overview"], ["money", "Money"], ["orders", "Orders"], ["riders", "Riders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["support", "Support"], ["settings", "Settings"]];
+    const T = [["overview", "Overview"], ["money", "Money"], ["revenue", "Revenue"], ["orders", "Orders"], ["riders", "Riders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["support", "Support"], ["settings", "Settings"]];
     $("#nav").innerHTML = T.map(([k, t]) => `<button data-t="${k}"${tab === k ? " aria-current=page" : ""}>${t}${counts && counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("");
     $("#nav").onclick = e => { const b = e.target.closest("button"); if (b) go(b.dataset.t); };
   }
@@ -108,7 +108,7 @@
   function go(t) {
     tab = t; clearInterval(timer); navBar(counts);
     const main = $("#main"); main.innerHTML = `<p class="muted">Loading…</p>`;
-    const V = { overview, money, orders, riders, customers, activity, notify, catalog, support, settings }[t];
+    const V = { overview, money, revenue, orders, riders, customers, activity, notify, catalog, support, settings }[t];
     const run = () => V(main).catch(e => { if (e.message !== "signed out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
     run();
     if (["overview", "activity", "orders", "riders"].includes(t)) timer = setInterval(() => { if (!document.querySelector(".modal")) run(); }, 10000);
@@ -187,48 +187,110 @@
     else { from = new Date(money.from + "T00:00:00"); to = new Date(money.to + "T23:59:59"); }
     const r = await call(`admin/finance?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
     money.data = r;
-    const t = r.totals, margin = t.sales ? Math.round(t.profit / t.sales * 1000) / 10 : 0;
-    const seg = (v, c, l) => t.sales > 0 && v > 0 ? `<div title="${l}: ${gh(v)}" style="width:${Math.max(.5, v / t.sales * 100)}%;background:${c}"></div>` : "";
-    const maxD = Math.max(1, ...r.days.map(d => d.sales));
+    const t = r.totals, n = t.orders || 0, per = v => n ? gh(v / n) : "–";
+    const margin = t.sales ? Math.round(t.profit / t.sales * 1000) / 10 : 0;
     const pt = (v, cls = "") => `<td class="${cls}" style="text-align:right">${gh(v)}</td>`;
+    const COL = { pot: "#0e9f8e", commission: "#2563eb", service: "#e5341d", delivery: "#ffc52e", small: "#c47f00", plus: "#7c3aed", deals: "#db2777" };
+    const maxS = Math.max(1, ...r.streams.map(s => s.v)), maxD = Math.max(1, ...r.days.map(d => d.sales));
+    const dvr = t.delivery + t.legacyFees - t.riders;
     main.innerHTML = `<div class="card"><h2>Money</h2>
       <div class="bar">${[["today", "Today"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["month", "This month"], ["last", "Last month"], ["all", "All time"], ["custom", "Custom"]].map(([k, l]) => `<button class="btn ${k === P ? "g" : "o"} s" data-p="${k}">${l}</button>`).join("")}
       ${P === "custom" ? `<input type="date" id="mf" value="${esc(money.from || "")}" style="width:auto"> to <input type="date" id="mt" value="${esc(money.to || "")}" style="width:auto"><button class="btn g s" id="mgo">Show</button>` : ""}</div>
-      <p class="muted">Delivered orders only, ${esc(new Date(r.from).toLocaleDateString("en-GB"))} to ${esc(new Date(r.to).toLocaleDateString("en-GB"))}. Cancelled orders are left out.${r.open.count ? ` Not counted yet: ${r.open.count} open order${r.open.count > 1 ? "s" : ""} worth ${gh(r.open.value)}${r.open.unpaid ? ` (${r.open.unpaid} not paid yet)` : ""}.` : ""}</p></div>
+      <p class="muted">Delivered orders only, ${esc(new Date(r.from).toLocaleDateString("en-GB"))} to ${esc(new Date(r.to).toLocaleDateString("en-GB"))}. Cancelled orders are left out. Plus and brand deals count in the period they cover.${r.open.count ? ` Not counted yet: ${r.open.count} open order${r.open.count > 1 ? "s" : ""} worth ${gh(r.open.value)}${r.open.unpaid ? ` (${r.open.unpaid} not paid yet)` : ""}.` : ""} Rates and fees are set in the <a href="#" id="toRev">Revenue</a> tab.</p></div>
       <div class="grid">
-        <div class="stat"><b>${gh(t.sales)}</b><span>Customers paid (${t.orders} order${t.orders === 1 ? "" : "s"})</span></div>
-        <div class="stat"><b>${gh(t.stores)}</b><span>Goes to stores (groceries)</span></div>
-        <div class="stat"><b>${gh(t.riders + t.tips)}</b><span>Rider pay${t.tips ? ` (incl. ${gh(t.tips)} tips)` : ""}</span></div>
-        <div class="stat"><b>${gh(t.fees)}</b><span>Payment fees (${esc(r.cfg.card_pct)}% on MoMo/card)</span></div>
-        <div class="stat"><b>${gh(t.refunds)}</b><span>Refunds for items left out</span></div>
-        <div class="stat live" style="${t.profit < 0 ? "background:#fde0dc" : ""}"><b style="color:${t.profit < 0 ? "#a3200f" : "#0b6b3a"}">${gh(t.profit)}</b><span>FullPot profit · ${margin}% of sales${t.orders ? ` · ${gh(t.profit / t.orders)} per order` : ""}</span></div></div>
-      <div class="card"><h2>Where each cedi goes</h2>
-        <div style="display:flex;height:28px;border-radius:8px;overflow:hidden;background:#eee">${seg(t.stores, "#0f4d33", "Stores")}${seg(t.riders + t.tips, "#ffc52e", "Riders")}${seg(t.fees, "#7a6f66", "Fees")}${seg(t.refunds, "#e5a29a", "Refunds")}${seg(Math.max(0, t.profit), "#e5341d", "FullPot profit")}</div>
-        <p class="muted" style="margin-top:8px"><span style="color:#0f4d33">■</span> Stores ${t.sales ? Math.round(t.stores / t.sales * 100) : 0}% &nbsp; <span style="color:#d4a017">■</span> Riders ${t.sales ? Math.round((t.riders + t.tips) / t.sales * 100) : 0}% &nbsp; <span style="color:#7a6f66">■</span> Fees ${t.sales ? Math.round(t.fees / t.sales * 100) : 0}% &nbsp; <span style="color:#e5a29a">■</span> Refunds ${t.sales ? Math.round(t.refunds / t.sales * 100) : 0}% &nbsp; <span style="color:#e5341d">■</span> FullPot ${margin}%</p>
-        <p class="muted">Delivery and service fees collected from customers: ${gh(t.delivery)}.</p></div>
-      ${r.days.length > 1 ? `<div class="card"><h2>By day</h2><div class="chart">${r.days.map(d => `<div style="height:${d.sales / maxD * 100}%;position:relative;background:#F6D3CB" title="${d.d}: ${d.orders} orders, sales ${gh(d.sales)}, profit ${gh(d.profit)}"><i style="position:absolute;left:0;right:0;bottom:0;height:${Math.max(0, d.profit) / Math.max(d.sales, 1) * 100}%;background:#e5341d;border-radius:4px"></i><span>${d.d.slice(8)}</span></div>`).join("")}</div><p class="muted" style="margin-top:26px">Full bar = sales, red part = FullPot profit.</p></div>` : ""}
-      <div class="two"><div class="card"><h2>Stores</h2><table><tr><th>Store</th><th>Orders</th><th>Items</th><th style="text-align:right">Made</th></tr>
-        ${r.stores.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.orders}</td><td>${x.items}</td>${pt(x.amount)}</tr>`).join("") || `<tr><td colspan=4 class="muted">No delivered orders in this period.</td></tr>`}
-        ${r.stores.length ? `<tr><td colspan=3><b>Total to stores</b></td>${pt(t.stores, "b")}</tr>` : ""}</table><p class="muted">What FullPot owes each store for the groceries in delivered orders.</p></div>
-      <div class="card"><h2>Riders</h2><table><tr><th>Rider</th><th>Trips</th><th style="text-align:right">Pay</th><th style="text-align:right">Tips</th><th style="text-align:right">Paid out (all time)</th></tr>
-        ${r.riders.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.trips}</td>${pt(x.pay)}${pt(x.tips)}${pt(x.paidOut)}</tr>`).join("") || `<tr><td colspan=5 class="muted">No rider trips in this period.</td></tr>`}</table><p class="muted">Balances and payout requests are in the Riders tab.</p></div></div>
+        <div class="stat"><b>${gh(t.sales)}</b><span>Customers paid (${n} order${n === 1 ? "" : "s"})</span></div>
+        <div class="stat"><b>${gh(t.revenue)}</b><span>FullPot revenue · ${per(t.revenue)} per order</span></div>
+        <div class="stat"><b>${gh(t.costs)}</b><span>FullPot costs · ${per(t.costs)} per order</span></div>
+        <div class="stat live" style="${t.profit < 0 ? "background:#fde0dc" : ""}"><b style="color:${t.profit < 0 ? "#a3200f" : "#0b6b3a"}">${gh(t.profit)}</b><span>FullPot profit · ${margin}% of sales · ${per(t.profit)} per order</span></div>
+        <div class="stat"><b>${gh(t.stores)}</b><span>Owed to stores${t.commission ? ` (after ${gh(t.commission)} commission)` : ""}</span></div>
+        <div class="stat"><b>${gh(t.riders + t.tips)}</b><span>Owed to riders${t.tips ? ` (incl. ${gh(t.tips)} tips)` : ""}</span></div></div>
+      <div class="two"><div class="card"><h2>Where the profit comes from</h2><table>
+        ${r.streams.map(s => `<tr><td style="width:38%"><b>${esc(s.l)}</b><br><span class="muted">${esc(s.n)}</span></td><td><div style="height:14px;border-radius:6px;background:${COL[s.k]};width:${s.v > 0 ? Math.max(2, s.v / maxS * 100) : 0}%"></div></td>${pt(s.v, "b")}<td class="muted" style="text-align:right">${per(s.v)}</td></tr>`).join("")}
+        <tr><td><b>Revenue</b></td><td></td>${pt(t.revenue, "b")}<td></td></tr>
+        ${r.costs.map(c => `<tr><td>− ${esc(c.l)}</td><td></td><td style="text-align:right;color:#a3200f">−${gh(c.v)}</td><td class="muted" style="text-align:right">${per(c.v)}</td></tr>`).join("")}
+        <tr><td><b>Profit</b></td><td></td><td style="text-align:right;font-weight:800;color:${t.profit < 0 ? "#a3200f" : "#0b6b3a"}">${gh(t.profit)}</td><td class="muted" style="text-align:right">${per(t.profit)}</td></tr></table>
+        ${t.legacyFees ? `<p class="muted">${gh(t.legacyFees)} of delivery fees comes from older orders placed before the fee breakdown was recorded (delivery and service together).</p>` : ""}</div>
+      <div><div class="card"><h2>Health checks</h2><table>
+        <tr><td>Delivery fees vs rider pay</td><td style="text-align:right">${gh(t.delivery + t.legacyFees)} vs ${gh(t.riders)}</td><td class="${dvr >= 0 ? "ok" : "no"}">${dvr >= 0 ? "Covered" : "Short " + gh(-dvr)}</td></tr>
+        <tr><td>Pot packs: sold / market cost</td><td style="text-align:right">${gh(t.potSales)} / ${gh(t.potCost)}</td><td class="${t.potSales ? "ok" : "muted"}">${t.potSales ? Math.round(t.potMargin / t.potSales * 100) + "% margin" : "None yet"}</td></tr>
+        <tr><td>Packing cost on pot packs</td><td style="text-align:right">${gh(t.packing)}</td><td class="${t.potMargin >= t.packing ? "ok" : "no"}">${t.potMargin >= t.packing ? "Covered by margin" : "More than the margin"}</td></tr>
+        <tr><td>Refunds for items left out</td><td style="text-align:right">${gh(t.refunds)}</td><td class="muted">Not charged; stores not paid</td></tr></table>
+        <p class="muted">The model: delivery should pay the riders, not make profit. Profit comes from pot pack margin, store commission, the service fee, Plus and brand deals.</p></div>
+      ${r.deals.length ? `<div class="card"><h2>Brand deals this period</h2><table><tr><th>Brand</th><th>Placement</th><th>Days</th><th style="text-align:right">Earned</th></tr>${r.deals.map(d => `<tr><td><b>${esc(d.brand)}</b></td><td>${esc(d.label)}</td><td>${d.days}</td>${pt(d.earned)}</tr>`).join("")}</table></div>` : ""}</div></div>
+      ${r.days.length > 1 ? `<div class="card"><h2>By day</h2><div class="chart">${r.days.map(d => `<div style="height:${d.sales / maxD * 100}%;position:relative;background:#F6D3CB" title="${d.d}: ${d.orders} orders, sales ${gh(d.sales)}, profit ${gh(d.profit)}"><i style="position:absolute;left:0;right:0;bottom:0;height:${Math.max(0, d.profit) / Math.max(d.sales, 1) * 100}%;background:#e5341d;border-radius:4px"></i><span>${d.d.slice(8)}</span></div>`).join("")}</div><p class="muted" style="margin-top:26px">Full bar = sales, red part = FullPot profit from orders.</p></div>` : ""}
+      <div class="two"><div class="card"><h2>Stores</h2><table><tr><th>Store</th><th>Orders</th><th>Items</th><th style="text-align:right">Sales</th><th style="text-align:right">Commission</th><th style="text-align:right">Pay store</th></tr>
+        ${r.stores.map(x => `<tr><td><b>${esc(x.name)}</b>${x.pct ? `<br><span class="muted">${x.pct}% commission</span>` : `<br><span class="muted">no commission yet</span>`}</td><td>${x.orders}</td><td>${x.items}</td>${pt(x.gross)}${pt(x.commission)}${pt(x.amount, "b")}</tr>`).join("") || `<tr><td colspan=6 class="muted">No delivered orders in this period.</td></tr>`}
+        ${r.stores.length ? `<tr><td colspan=3><b>Total</b></td>${pt(t.storeGross, "b")}${pt(t.commission, "b")}${pt(t.stores, "b")}</tr>` : ""}</table><p class="muted">Set each store's commission (4–7% once they sign) in Catalogue → Stores. Pot packs are FullPot's own and are not in this list.</p></div>
+      <div class="card"><h2>Riders</h2><table><tr><th>Rider</th><th>Trips</th><th style="text-align:right">Delivery fees</th><th style="text-align:right">Pay</th><th style="text-align:right">Tips</th><th style="text-align:right">Paid out (all time)</th></tr>
+        ${r.riders.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.trips}</td>${pt(x.delivery)}${pt(x.pay)}${pt(x.tips)}${pt(x.paidOut)}</tr>`).join("") || `<tr><td colspan=6 class="muted">No rider trips in this period.</td></tr>`}</table><p class="muted">Balances and payout requests are in the Riders tab.</p></div></div>
       <div class="card"><h2>Each order <button class="btn o s" id="csv" style="float:right">Download spreadsheet (CSV)</button></h2>
-        <table><tr><th>Order</th><th>Delivered</th><th>Customer</th><th>Stores</th><th style="text-align:right">Paid</th><th style="text-align:right">Stores</th><th style="text-align:right">Rider</th><th style="text-align:right">Fees</th><th style="text-align:right">Refund</th><th style="text-align:right">Profit</th></tr>
-        ${r.orders.slice(0, 300).map(o => `<tr><td><b>${esc(o.id)}</b></td><td>${when(o.at)}</td><td>${esc(o.customer)}</td><td>${esc(o.storeIds)}</td>${pt(o.total)}${pt(o.stores)}${pt(o.rider + o.tip)}${pt(o.fee)}${pt(o.refund)}<td style="text-align:right;font-weight:800;color:${o.profit < 0 ? "#a3200f" : "#0b6b3a"}">${gh(o.profit)}</td></tr>`).join("") || `<tr><td colspan=10 class="muted">No delivered orders in this period.</td></tr>`}</table>
-        ${r.orders.length > 300 ? `<p class="muted">Showing the latest 300. The spreadsheet has all ${r.orders.length}.</p>` : ""}</div>
-      <div class="card"><h2>Settings</h2><label>Payment fee on MoMo and card payments (%)</label><input id="fee" type="number" step="0.05" min="0" max="10" value="${esc(r.cfg.card_pct)}" style="max-width:140px">
-        <p class="muted">Paystack's fee for Ghana mobile money is usually about 1.95%. Cash on delivery has no fee. Rider pay rates are set in the Riders tab.</p><div class="bar"><button class="btn g" id="fsv">Save</button></div></div>`;
+        <table><tr><th>Order</th><th>Delivered</th><th>Customer</th><th>From</th><th style="text-align:right">Paid</th><th style="text-align:right">Pot margin</th><th style="text-align:right">Commission</th><th style="text-align:right">Service</th><th style="text-align:right">Delivery</th><th style="text-align:right">Rider</th><th style="text-align:right">Packing + fees</th><th style="text-align:right">Profit</th></tr>
+        ${r.orders.slice(0, 300).map(o => `<tr><td><b>${esc(o.id)}</b>${o.plus ? ` <span class="tag">Plus</span>` : ""}${o.kind === "asap" ? ` <span class="tag">Right now</span>` : ""}</td><td>${when(o.at)}</td><td>${esc(o.customer)}</td><td>${esc(o.storeIds)}</td>${pt(o.total)}${pt(o.potMargin)}${pt(o.commission)}${pt(o.service + o.small)}${pt(o.delivery)}${pt(o.rider + o.tip)}${pt(o.packing + o.fee)}<td style="text-align:right;font-weight:800;color:${o.profit < 0 ? "#a3200f" : "#0b6b3a"}">${gh(o.profit)}</td></tr>`).join("") || `<tr><td colspan=12 class="muted">No delivered orders in this period.</td></tr>`}</table>
+        ${r.orders.length > 300 ? `<p class="muted">Showing the latest 300. The spreadsheet has all ${r.orders.length}.</p>` : ""}</div>`;
+    main.querySelector("#toRev").onclick = e => { e.preventDefault(); go("revenue"); };
     main.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { money.p = b.dataset.p; if (money.p === "custom" && !money.from) { money.from = new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10); money.to = new Date().toISOString().slice(0, 10); } go("money"); });
     const mg = main.querySelector("#mgo"); if (mg) mg.onclick = () => { money.from = main.querySelector("#mf").value; money.to = main.querySelector("#mt").value; if (!money.from || !money.to) return toast("Choose both dates"); go("money"); };
-    main.querySelector("#fsv").onclick = async () => { try { await call("admin/finance-settings", { card_pct: Number(main.querySelector("#fee").value) }); toast("Saved"); go("money"); } catch (e) { toast(e.message); } };
     main.querySelector("#csv").onclick = () => {
-      const q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`, n = v => (Math.round(v * 100) / 100).toFixed(2);
-      const lines = [["Order", "Delivered", "Customer", "Stores", "Payment", "Customer paid", "To stores", "Rider pay", "Tip", "Payment fee", "Refund", "FullPot profit"].map(q).join(",")]
-        .concat(r.orders.map(o => [o.id, new Date(o.at).toLocaleString("en-GB"), o.customer, o.storeIds, o.pay, n(o.total), n(o.stores), n(o.rider), n(o.tip), n(o.fee), n(o.refund), n(o.profit)].map(q).join(",")));
-      lines.push(["TOTAL", "", "", "", "", n(t.sales), n(t.stores), n(t.riders), n(t.tips), n(t.fees), n(t.refunds), n(t.profit)].map(q).join(","));
+      const q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`, f = v => (Math.round(v * 100) / 100).toFixed(2);
+      const H = ["Order", "Delivered", "Customer", "From", "Payment", "Delivery type", "Plus", "Customer paid", "Refund", "Pay stores", "Store commission", "Pot pack margin", "Service fee", "Small basket fee", "Delivery fee", "Rider pay", "Tip", "Packing", "Payment fee", "FullPot profit"];
+      const lines = [H.map(q).join(",")].concat(r.orders.map(o => [o.id, new Date(o.at).toLocaleString("en-GB"), o.customer, o.storeIds, o.pay, o.kind === "asap" ? "Right now" : o.kind ? "Slot" : "", o.plus ? "Yes" : "", f(o.total), f(o.refund), f(o.stores), f(o.commission), f(o.potMargin), f(o.service), f(o.small), f(o.delivery), f(o.rider), f(o.tip), f(o.packing), f(o.fee), f(o.profit)].map(q).join(",")));
+      lines.push(["Plus memberships", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", f(t.plus)].map(q).join(","));
+      lines.push(["Brand deals", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", f(t.deals)].map(q).join(","));
+      lines.push(["TOTAL", "", "", "", "", "", "", f(t.sales), f(t.refunds), f(t.stores), f(t.commission), f(t.potMargin), f(t.service), f(t.small), f(t.delivery + t.legacyFees), f(t.riders), f(t.tips), f(t.packing), f(t.fees), f(t.profit)].map(q).join(","));
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv" }));
       a.download = `fullpot-money-${new Date(r.from).toISOString().slice(0, 10)}-to-${new Date(r.to).toISOString().slice(0, 10)}.csv`; a.click();
     };
+  }
+
+  async function revenue(main) {
+    const [r, fin] = await Promise.all([call("admin/revenue"), call("admin/finance?from=" + encodeURIComponent(new Date(Date.now() - 29 * 864e5).toISOString()))]);
+    const R = r.rev, rp = r.riderPay, card = fin.cfg.card_pct;
+    const inp = (k, l, step = 1, hint = "") => `<div><label>${l}</label><input id="rv_${k}" type="number" step="${step}" min="0" value="${esc(R[k])}">${hint ? `<small class="muted">${hint}</small>` : ""}</div>`;
+    // A worked example from the PDF: a GH₵350 basket, 5 km, slot delivery, with today's settings.
+    const ex = () => { const g = k => Number($("#rv_" + k).value) || 0, items = 350, potShare = 80, potM = potShare - potShare / (1 + g("pot_margin") / 100);
+      const del = Math.round(g("slot_min") + (g("slot_max") - g("slot_min")) * Math.min(1, 5 / (g("max_km") || 18))), rider = rp.base + rp.km * 5 + rp.stop * 1;
+      const comm = (items - potShare) * 0.05, fee = (items + del + g("service")) * card / 100, prof = potM + comm + g("service") + del - rider - g("packing") - fee;
+      $("#rvex").innerHTML = `<table>${[["Pot pack margin (GH₵80 of fresh produce)", potM], ["Store commission at 5% (once signed)", comm], ["Service fee", g("service")], ["Delivery slot, 5 km", del], ["Rider pay (base + 5 km + pot pack stop)", -rider], ["Packing", -g("packing")], [`Payment fee ${card}%`, -fee]].map(([l, v]) => `<tr><td>${l}</td><td style="text-align:right;color:${v < 0 ? "#a3200f" : "inherit"}">${v < 0 ? "−" : "+"}${gh(Math.abs(v))}</td></tr>`).join("")}<tr><td><b>Profit on this order</b></td><td style="text-align:right;font-weight:800;color:${prof < 0 ? "#a3200f" : "#0b6b3a"}">${gh(prof)}</td></tr></table>
+        <p class="${del >= rider ? "ok" : "no"}">${del >= rider ? "Delivery covers the rider." : `Delivery (${gh(del)}) is less than rider pay (${gh(rider)}). Raise the slot fee or lower rider rates in the Riders tab.`}</p>`; };
+    const pname = id => (r.products.find(p => p.id === id) || {}).name || id, mname = id => (r.meals.find(m => m.id === id) || {}).name || id;
+    main.innerHTML = `<div class="two"><div>
+      <div class="card"><h2>Customer fees</h2><p class="muted">These go straight into the customer app. Store item prices are never marked up.</p>
+        <div class="row">${inp("service", "Service fee GH₵", 0.5, "Model: GH₵3–5")}${inp("small_min", "Small basket under GH₵", 5)}${inp("small_fee", "Small basket fee GH₵", 1)}</div>
+        <div class="row">${inp("slot_min", "Delivery slot from GH₵", 1, "Model: GH₵10–15")}${inp("slot_max", "Delivery slot up to GH₵", 1)}${inp("extra_store", "Each extra store GH₵", 1)}</div>
+        <div class="row">${inp("now_min", "Right now from GH₵", 1, "Model: GH₵25–35")}${inp("now_max", "Right now up to GH₵", 1)}${inp("max_km", "Top fee from km", 1, "Fee rises with distance up to this")}</div></div>
+      <div class="card"><h2>Pot packs</h2><p class="muted">Fresh produce FullPot buys at the market and packs. Customers pay market cost + margin. Set each product's market cost in Catalogue → Products.</p>
+        <div class="row2">${inp("pot_margin", "Pot pack margin %", 0.5, "Model: 15–20%")}${inp("packing", "Packing cost per order GH₵", 0.5, "Market agent / packing")}</div></div>
+      <div class="card"><h2>FullPot Plus</h2>
+        <div class="row">${inp("plus_price", "Price per month GH₵", 1, "Model: GH₵29–39")}${inp("plus_slot_off", "Off each slot delivery GH₵", 1)}<div><label>&nbsp;</label>${chk("rv_plus_service_free", R.plus_service_free, "No service fee for members")}</div></div>
+        <p class="muted">Members now: <b>${r.members.length}</b>${r.members.length ? " · " + r.members.slice(0, 12).map(m => esc(m.name) + " (to " + new Date(m.plus_until).toLocaleDateString("en-GB") + ")").join(", ") : ""}. Give or remove Plus from a customer's page in Customers.</p></div>
+      <div class="bar"><button class="btn g" id="rvsv">Save fees</button></div>
+      <div class="card"><h2>Payment fee</h2><label>Paystack fee on MoMo and card (%)</label><input id="fee" type="number" step="0.05" min="0" max="10" value="${esc(card)}" style="max-width:140px">
+        <p class="muted">Model uses about 1.5%. Cash on delivery has no fee.</p><button class="btn g s" id="fsv">Save</button></div>
+      </div><div>
+      <div class="card"><h2>One GH₵350 order with these settings</h2><div id="rvex"></div><p class="muted">Rider pay: base ${gh(rp.base)} + ${gh(rp.km)}/km + ${gh(rp.stop)} per extra stop${rp.cold ? ` + ${gh(rp.cold)} cold items` : ""} (change it in Riders).</p></div>
+      <div class="card"><h2>FullPot Deals <button class="btn s" id="nd">+ Add deal</button></h2><p class="muted">Brands pay a monthly fee to be featured. Customers see a small "Sponsored" label. Income counts day by day in Money.</p>
+        <table><tr><th>Brand</th><th>Where</th><th>Per month</th><th>Dates</th><th>Status</th></tr>${r.deals.map((d, i) => `<tr class="click" data-d="${i}"><td><b>${esc(d.brand)}</b>${d.label ? `<br><span class="muted">${esc(d.label)}</span>` : ""}</td><td>${d.product_id ? "Product: " + esc(pname(d.product_id)) : ""}${d.meal_id ? "Meal: " + esc(mname(d.meal_id)) : ""}${!d.product_id && !d.meal_id ? esc(d.kind) : ""}</td><td>${gh(d.fee_month)}</td><td>${esc(d.starts)} → ${esc(d.ends || "open")}</td><td>${d.active ? "Running" : `<span class="tag cx">Stopped</span>`}</td></tr>`).join("") || `<tr><td colspan=5 class="muted">No brand deals yet.</td></tr>`}</table></div>
+      <div class="card"><h2>Coming later</h2><p class="muted"><b>Business contracts</b> (offices, schools, chop bars: month 6+) and <b>Insights</b> reports for brands will plug into Money when they start.</p></div>
+      </div></div>`;
+    main.querySelectorAll("input[id^=rv_]").forEach(x => x.oninput = ex); ex();
+    $("#rvsv").onclick = async () => { const v = {}; ["service", "slot_min", "slot_max", "now_min", "now_max", "extra_store", "small_min", "small_fee", "pot_margin", "packing", "plus_price", "plus_slot_off", "max_km"].forEach(k => v[k] = Number($("#rv_" + k).value)); v.plus_service_free = $("#rv_plus_service_free").checked;
+      try { await call("admin/revenue", v); toast("Saved. The app uses the new fees within a minute."); go("revenue"); } catch (e) { toast(e.message); } };
+    $("#fsv").onclick = async () => { try { await call("admin/finance-settings", { card_pct: Number($("#fee").value) }); toast("Saved"); } catch (e) { toast(e.message); } };
+    $("#nd").onclick = () => dealModal(null, r); main.querySelectorAll("[data-d]").forEach(tr => tr.onclick = () => dealModal(r.deals[+tr.dataset.d], r));
+  }
+  function dealModal(d, r) {
+    const n = !d; d = d || { brand: "", kind: "placement", product_id: "", meal_id: "", label: "", fee_month: 500, starts: new Date().toISOString().slice(0, 10), ends: "", active: true, note: "" };
+    const m = modal(`<h3>${n ? "Add brand deal" : "Edit " + esc(d.brand)}</h3>
+      <div class="row2"><div><label>Brand</label><input id="d_b" value="${esc(d.brand)}" placeholder="e.g. Gino tomato paste"></div><div><label>Type</label><select id="d_k">${[["placement", "Featured product"], ["sponsored_meal", "Sponsored meal"], ["sampling", "Sampling in pot packs"]].map(([k, l]) => `<option value="${k}"${k === d.kind ? " selected" : ""}>${l}</option>`).join("")}</select></div></div>
+      <div class="row2"><div><label>Product (optional)</label><select id="d_p"><option value="">None</option>${r.products.map(p => `<option value="${esc(p.id)}"${p.id === d.product_id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div><div><label>Meal (optional)</label><select id="d_m"><option value="">None</option>${r.meals.map(x => `<option value="${esc(x.id)}"${x.id === d.meal_id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
+      <div class="row"><div><label>Label customers see</label><input id="d_l" value="${esc(d.label)}" placeholder="Jollof night by Gino"></div><div><label>Fee per month GH₵</label><input id="d_f" type="number" step="10" min="0" value="${esc(d.fee_month)}"></div><div></div></div>
+      <div class="row2"><div><label>Starts</label><input id="d_s" type="date" value="${esc(d.starts)}"></div><div><label>Ends (optional)</label><input id="d_e" type="date" value="${esc(d.ends || "")}"></div></div>
+      <label>Notes</label><input id="d_n" value="${esc(d.note)}">
+      ${chk("d_a", d.active, "Running (shows the Sponsored label in the app)")}
+      <div class="bar" style="margin-top:12px"><button class="btn g" id="sv">Save</button>${n ? "" : `<button class="btn o" id="del">Delete</button>`}<button class="btn o" data-close>Close</button></div>`);
+    const g = id => m.querySelector(id);
+    g("#sv").onclick = async () => { try { await call("admin/deal", { deal: { id: d.id, brand: g("#d_b").value, kind: g("#d_k").value, product_id: g("#d_p").value, meal_id: g("#d_m").value, label: g("#d_l").value, fee_month: +g("#d_f").value, starts: g("#d_s").value, ends: g("#d_e").value, note: g("#d_n").value, active: g("#d_a").checked } }); toast("Saved"); m.remove(); go("revenue"); } catch (e) { toast(e.message); } };
+    const del = g("#del"); if (del) del.onclick = async () => { if (!confirm("Delete this deal? Its income disappears from Money.")) return; await call("admin/deal", { deal: { id: d.id, delete: true } }); toast("Deleted"); m.remove(); go("revenue"); };
   }
   async function riders(main) {
     const r = await call("admin/riders"); riders.list = r.riders;
@@ -279,7 +341,7 @@
   async function customers(main) {
     const r = await call("admin/customers"); addNames(r.customers);
     const draw = q => { const L = r.customers.filter(c => !q || (c.name + " " + c.phone + " " + c.email).toLowerCase().includes(q));
-      $("#ct").innerHTML = `<tr><th>Name</th><th>Phone</th><th>Orders</th><th>Paid</th><th>Joined</th><th>Last seen</th><th></th></tr>` + L.map(c => `<tr class="click" data-id="${c.id}"><td><b>${esc(c.name)}</b>${c.email ? `<br><span class="muted">${esc(c.email)}</span>` : ""}</td><td>0${esc(c.phone)}</td><td>${c.orders}</td><td>${gh(c.spent)}</td><td>${when(c.created_at)}</td><td>${when(c.last_seen)}</td><td>${c.blocked ? `<span class="tag cx">On hold</span>` : ""}</td></tr>`).join("");
+      $("#ct").innerHTML = `<tr><th>Name</th><th>Phone</th><th>Orders</th><th>Paid</th><th>Joined</th><th>Last seen</th><th></th></tr>` + L.map(c => `<tr class="click" data-id="${c.id}"><td><b>${esc(c.name)}</b>${c.email ? `<br><span class="muted">${esc(c.email)}</span>` : ""}</td><td>0${esc(c.phone)}</td><td>${c.orders}</td><td>${gh(c.spent)}</td><td>${when(c.created_at)}</td><td>${when(c.last_seen)}</td><td>${c.blocked ? `<span class="tag cx">On hold</span>` : ""}${c.plus_until && new Date(c.plus_until) > new Date() ? `<span class="tag">Plus</span>` : ""}</td></tr>`).join("");
       $("#ct").querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => customerModal(tr.dataset.id)); };
     main.innerHTML = `<div class="card"><h2>Customers <span class="tag">${r.customers.length}</span></h2><div class="bar"><input id="cq" placeholder="Search name, phone or email"></div><table id="ct"></table></div>`;
     draw(""); $("#cq").oninput = e => draw(e.target.value.toLowerCase().trim());
@@ -292,8 +354,11 @@
       <p><b>Addresses:</b> ${(st.addresses || []).map(a => esc(a.label + " " + a.gps + (a.lm ? " (" + a.lm + ")" : ""))).join("; ") || "none"}<br><b>Wallets:</b> ${(st.pays || []).map(p => esc(p.net + " 0" + p.num)).join("; ") || "none"}<br><b>Avoids:</b> ${esc((st.prefs?.avoid || []).join(", ") || "none")}</p>
       <h3>Orders (${r.orders.length})</h3><table><tr><th>Order</th><th>Total</th><th>Status</th><th>Payment</th><th>When</th></tr>${r.orders.map(o => `<tr><td>${esc(o.id)}</td><td>${gh(o.total)}</td><td>${stageTag(o)}</td><td>${payTag(o)}</td><td>${when(o.created_at)}</td></tr>`).join("")}</table>
       <h3 style="margin-top:14px">Activity</h3><div class="feed" style="max-height:300px">${feed(r.events)}</div>
+      <div class="card" style="background:#f6f0ff;margin:12px 0"><b>FullPot Plus:</b> ${c.plus_until && new Date(c.plus_until) > new Date() ? "member until " + new Date(c.plus_until).toLocaleDateString("en-GB") : "not a member"}
+        <div class="bar" style="margin-top:8px"><select id="pm" style="width:auto">${[1, 3, 6, 12].map(x => `<option value="${x}">Give ${x} month${x > 1 ? "s" : ""} free</option>`).join("")}${c.plus_until ? `<option value="0">Remove Plus</option>` : ""}</select><button class="btn o s" id="pg">Apply</button></div></div>
       <div class="bar" style="margin-top:12px"><button class="btn g" id="msg">Send a notification</button><button class="btn o" id="bl">${c.blocked ? "Remove hold" : "Put account on hold"}</button><button class="btn o" data-close>Close</button></div>`);
     m.querySelector("#msg").onclick = () => { notify.to = { id: c.id, name: c.name, phone: c.phone }; m.remove(); go("notify"); };
+    m.querySelector("#pg").onclick = async () => { try { await call("admin/customer", { id: c.id, plus_months: +m.querySelector("#pm").value }); toast("Saved"); m.remove(); customerModal(c.id); } catch (e) { toast(e.message); } };
     m.querySelector("#bl").onclick = async () => { await call("admin/customer", { id: c.id, blocked: !c.blocked }); toast("Saved"); m.remove(); go("customers"); };
   }
 
@@ -349,7 +414,7 @@
     const over = {}; (r.prices || []).forEach(p => { over[p.store_id + ":" + p.product_id + ":" + p.tier] = p.price; });
     main.innerHTML = `<div class="card"><h2>Products <button class="btn s" id="np">+ Add product</button></h2><p class="muted">Base prices per brand level. Each store's price is the base × the store's category multiplier, unless you set an exact store price.</p>
       <table><tr><th>Product</th><th>Unit</th><th>Category</th><th>Value</th><th>Standard</th><th>Premium</th><th>Status</th></tr>${r.products.map((p, i) => `<tr class="click" data-p="${i}"><td><b>${esc(p.name)}</b><br><span class="muted">${esc(p.id)}</span></td><td>${esc(p.unit)}</td><td>${esc(p.cat)}</td>${p.prices.map(x => `<td>${gh(x)}</td>`).join("")}<td>${p.active ? "Active" : `<span class="tag cx">Hidden</span>`}</td></tr>`).join("")}</table></div>
-      <div class="card"><h2>Stores <button class="btn s" id="ns">+ Add store</button></h2><table><tr><th>Store</th><th>Area</th><th>Multipliers (dry / fresh / meat)</th><th>Fee</th><th>Doesn't stock</th><th>Status</th></tr>${r.stores.map((s, i) => `<tr class="click" data-s="${i}"><td><b>${esc(s.name)}</b><br><span class="muted">${esc(s.id)}</span></td><td>${esc(s.area)}</td><td>${s.mult.dry} / ${s.mult.fresh} / ${s.mult.meat}</td><td>${gh(s.fee)}</td><td>${esc((s.missing || []).join(", "))}</td><td>${s.active ? "Active" : `<span class="tag cx">Hidden</span>`}</td></tr>`).join("")}</table></div>
+      <div class="card"><h2>Stores <button class="btn s" id="ns">+ Add store</button></h2><table><tr><th>Store</th><th>Area</th><th>Multipliers (dry / fresh / meat)</th><th>Fee</th><th>Doesn't stock</th><th>Status</th></tr>${r.stores.map((s, i) => `<tr class="click" data-s="${i}"><td><b>${esc(s.name)}</b><br><span class="muted">${esc(s.id)}${s.kind === "market" ? " · FullPot pot packs" : ` · ${s.commission_pct || 0}% commission`}</span></td><td>${esc(s.area)}</td><td>${s.mult.dry} / ${s.mult.fresh} / ${s.mult.meat}</td><td>${gh(s.fee)}</td><td>${esc((s.missing || []).join(", "))}</td><td>${s.active ? "Active" : `<span class="tag cx">Hidden</span>`}</td></tr>`).join("")}</table></div>
       <div class="card"><h2>Meals <button class="btn s" id="nm">+ Add meal</button></h2><table><tr><th>Meal</th><th>Ingredients (for 4 people)</th><th>Cook time</th><th>Status</th></tr>${r.meals.map((m, i) => `<tr class="click" data-m="${i}"><td><b>${esc(m.name)}</b><br><span class="muted">${esc(m.info)}</span></td><td>${esc(Object.entries(m.ingredients).map(([k, v]) => k + " ×" + v).join(", "))}</td><td>${m.from_price} min</td><td>${m.active ? "Active" : `<span class="tag cx">Hidden</span>`}</td></tr>`).join("")}</table></div>
       <div class="card"><h2>Exact store prices</h2><p class="muted">Set a store's real shelf price for one product and level. Leave blank to use the formula.</p>
       <div class="row"><div><label>Store</label><select id="xs">${r.stores.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="xp">${r.products.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></div><div><label>Level</label><select id="xt"><option value="0">Value</option><option value="1">Standard</option><option value="2">Premium</option></select></div></div>
@@ -371,10 +436,14 @@
       <div class="row2"><div><label>Id (short, lowercase)</label><input id="f_id" value="${esc(p.id)}"${n ? "" : " disabled"}></div><div><label>Name</label><input id="f_n" value="${esc(p.name)}"></div></div>
       <div class="row2"><div><label>Unit</label><input id="f_u" value="${esc(p.unit)}" placeholder="1 kg"></div><div><label>Category</label><select id="f_c">${["dry", "fresh", "meat"].map(c => `<option${c === p.cat ? " selected" : ""}>${c}</option>`).join("")}</select></div></div>
       <div class="row">${[0, 1, 2].map(i => `<div><label>Level ${i + 1} name</label><input id="f_t${i}" value="${esc(p.tiers[i])}"><label>Price GH₵</label><input id="f_p${i}" type="number" step="0.5" min="0" value="${p.prices[i]}"></div>`).join("")}</div>
+      <div class="card" style="background:#f3faf6;margin:10px 0">${chk("f_pot", p.pot, "Pot pack: FullPot buys this at the market and packs it")}
+        <div class="row">${[0, 1, 2].map(i => `<div><label>Market cost, level ${i + 1} GH₵</label><input id="f_mc${i}" type="number" step="0.5" min="0" value="${p.market_cost ? p.market_cost[i] : ""}"><small class="muted" id="f_sp${i}"></small></div>`).join("")}</div></div>
       ${chk("f_a", p.active, "Active (shown in the app)")}${chk("f_s", p.staple, "Household staple (used to top up baskets)")}${chk("f_h", p.pantry, "Customers can mark it as already at home")}
       <div class="bar" style="margin-top:12px"><button class="btn g" id="sv">Save</button><button class="btn o" data-close>Close</button></div>`);
+    const mg = Number(catalog.r.rev?.pot_margin ?? 18), sp = () => [0, 1, 2].forEach(i => { const v = m.querySelector("#f_mc" + i).value; m.querySelector("#f_sp" + i).textContent = v === "" ? "" : "Customers pay " + gh(Math.round(+v * (1 + mg / 100) * 2) / 2) + ` (${mg}% margin)`; });
+    [0, 1, 2].forEach(i => m.querySelector("#f_mc" + i).oninput = sp); sp();
     m.querySelector("#sv").onclick = async () => { const g = id => m.querySelector(id);
-      try { await call("admin/product", { product: { id: g("#f_id").value.trim(), name: g("#f_n").value, unit: g("#f_u").value, cat: g("#f_c").value, prices: [0, 1, 2].map(i => +g("#f_p" + i).value), tiers: [0, 1, 2].map(i => g("#f_t" + i).value), active: g("#f_a").checked, staple: g("#f_s").checked, pantry: g("#f_h").checked, sort: p.sort } }); toast("Saved"); m.remove(); go("catalog"); } catch (e) { toast(e.message); } };
+      try { await call("admin/product", { product: { id: g("#f_id").value.trim(), name: g("#f_n").value, unit: g("#f_u").value, cat: g("#f_c").value, prices: [0, 1, 2].map(i => +g("#f_p" + i).value), tiers: [0, 1, 2].map(i => g("#f_t" + i).value), active: g("#f_a").checked, staple: g("#f_s").checked, pantry: g("#f_h").checked, sort: p.sort, pot: g("#f_pot").checked, market_cost: [0, 1, 2].every(i => g("#f_mc" + i).value !== "") ? [0, 1, 2].map(i => +g("#f_mc" + i).value) : null } }); toast("Saved"); m.remove(); go("catalog"); } catch (e) { toast(e.message); } };
   }
   function storeModal(s) {
     const n = !s; s = s || { id: "", name: "", area: "", lat: 5.6, lng: -0.19, mult: { dry: 1, fresh: 1, meat: 1 }, fee: 20, missing: [], active: true, sort: 100 };
@@ -382,11 +451,12 @@
       <div class="row2"><div><label>Id (short, lowercase)</label><input id="f_id" value="${esc(s.id)}"${n ? "" : " disabled"}></div><div><label>Name</label><input id="f_n" value="${esc(s.name)}"></div></div>
       <div class="row"><div><label>Area</label><input id="f_a" value="${esc(s.area)}"></div><div><label>Latitude</label><input id="f_la" type="number" step="0.0001" value="${s.lat}"></div><div><label>Longitude</label><input id="f_lo" type="number" step="0.0001" value="${s.lng}"></div></div>
       <div class="row"><div><label>Dry goods ×</label><input id="f_md" type="number" step="0.01" value="${s.mult.dry}"></div><div><label>Fresh ×</label><input id="f_mf" type="number" step="0.01" value="${s.mult.fresh}"></div><div><label>Meat and fish ×</label><input id="f_mm" type="number" step="0.01" value="${s.mult.meat}"></div></div>
+      <div class="row"><div><label>Type</label><select id="f_k"><option value="store"${s.kind !== "market" ? " selected" : ""}>Partner store</option><option value="market"${s.kind === "market" ? " selected" : ""}>FullPot pot packs (sells only pot pack products)</option></select></div><div><label>Commission %</label><input id="f_cm" type="number" step="0.5" min="0" max="30" value="${s.commission_pct || 0}"><small class="muted">0 until the store signs; model 4–7%</small></div><div></div></div>
       <div class="row2"><div><label>Store fee GH₵</label><input id="f_fee" type="number" step="1" value="${s.fee}"></div><div><label>Doesn't stock (product ids, comma separated)</label><input id="f_ms" value="${esc((s.missing || []).join(", "))}"></div></div>
       ${chk("f_ac", s.active, "Active (customers can buy from this store)")}
       <div class="bar" style="margin-top:12px"><button class="btn g" id="sv">Save</button><button class="btn o" data-close>Close</button></div>`);
     m.querySelector("#sv").onclick = async () => { const g = id => m.querySelector(id).value;
-      try { await call("admin/store", { store: { id: g("#f_id").trim(), name: g("#f_n"), area: g("#f_a"), lat: +g("#f_la"), lng: +g("#f_lo"), mult: { dry: +g("#f_md"), fresh: +g("#f_mf"), meat: +g("#f_mm") }, fee: +g("#f_fee"), missing: g("#f_ms").split(",").map(x => x.trim()).filter(Boolean), active: m.querySelector("#f_ac").checked, sort: s.sort } }); toast("Saved"); m.remove(); go("catalog"); } catch (e) { toast(e.message); } };
+      try { await call("admin/store", { store: { id: g("#f_id").trim(), name: g("#f_n"), area: g("#f_a"), lat: +g("#f_la"), lng: +g("#f_lo"), mult: { dry: +g("#f_md"), fresh: +g("#f_mf"), meat: +g("#f_mm") }, fee: +g("#f_fee"), missing: g("#f_ms").split(",").map(x => x.trim()).filter(Boolean), active: m.querySelector("#f_ac").checked, sort: s.sort, kind: g("#f_k"), commission_pct: +g("#f_cm") } }); toast("Saved"); m.remove(); go("catalog"); } catch (e) { toast(e.message); } };
   }
   function mealModal(x) {
     const n = !x; x = x || { id: "", name: "", info: "", from_price: 0, colors: ["#e2541f", "#f6b819", "#8a3b12"], ingredients: {}, active: true, sort: 100 };

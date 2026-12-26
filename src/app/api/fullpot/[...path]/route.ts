@@ -104,7 +104,7 @@ async function countSince(sb: Any, table: string, col: string, val: string, mins
   return count || 0;
 }
 function publicUser(c: Any) {
-  return { id: c.id, name: c.name, phone: c.phone, email: c.email, since: new Date(c.created_at).toLocaleString('en-GB', { month: 'short', year: 'numeric' }) };
+  return { id: c.id, name: c.name, phone: c.phone, email: c.email, since: new Date(c.created_at).toLocaleString('en-GB', { month: 'short', year: 'numeric' }), plus: c.plus_until && new Date(c.plus_until) > new Date() ? c.plus_until : null };
 }
 const ORDER_COLS = 'id,customer_id,stage,cancelled,total,pay_method,pay_status,pay_ref,pay_message,slot,address,landmark,stores,km,meals,plan,items,rating,created_at,updated_at,lat,lng,rider_id,rider_status,handover_code,delivered_at';
 async function myOrders(sb: Any, cid: string) {
@@ -131,7 +131,7 @@ const hav = (a: number[], b: number[]) => { const R = 6371, r = Math.PI / 180, d
 async function riderCtx(sb: Any) {
   const [{ data: stores }, { data: prods }, { data: set }] = await Promise.all([
     sb.from('stores').select('id,name,area,lat,lng'), sb.from('products').select('id,name,unit,cat,tiers'), sb.from('settings').select('value').eq('key', 'rider_pay').maybeSingle()]);
-  return { stores: stores || [], prods: prods || [], rates: { base: 10, km: 2, stop: 4, cold: 3, ...(set?.value || {}) } };
+  return { stores: stores || [], prods: prods || [], rates: { base: 6, km: 0.7, stop: 2, cold: 1, ...(set?.value || {}) } };
 }
 // Route, distance and pay for an order: farthest store first, then the customer.
 function jobOf(o: Any, ctx: Any, full = false) {
@@ -201,12 +201,34 @@ const pubRider = (r: Any) => ({ id: r.id, name: r.name, phone: r.phone, zone: r.
 /* ---------- Pricing (same formula as the app) ---------- */
 const hashStr = (s: string) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 9973; return h; };
 const r2 = (x: number) => Math.round(x * 2) / 2;
-function serverPrice(store: Any, prod: Any, tier: number, overrides: Map<string, number>) {
+// Pot packs: fresh produce FullPot buys at the market and packs itself, sold at market cost + the pot margin.
+const potPrice = (prod: Any, tier: number, rev: Any) => Array.isArray(prod.market_cost) && prod.market_cost[tier] != null ? r2(Number(prod.market_cost[tier]) * (1 + Number(rev.pot_margin) / 100)) : null;
+function serverPrice(store: Any, prod: Any, tier: number, overrides: Map<string, number>, rev?: Any) {
+  if (store.kind === 'market') return prod.pot && rev ? potPrice(prod, tier, rev) : null;
   const o = overrides.get(store.id + ':' + prod.id + ':' + tier);
   if (o != null) return o;
   const m = Number(store.mult?.[prod.cat] ?? 1);
   return r2(Number(prod.prices[tier]) * m * (0.95 + (hashStr(store.id + prod.id) % 11) / 100));
 }
+
+/* ---------- Revenue model (all set by the admin in Settings → Revenue) ---------- */
+const REV_DEF = { service: 4, slot_min: 10, slot_max: 15, now_min: 25, now_max: 35, extra_store: 5, small_min: 150, small_fee: 10, pot_margin: 18, packing: 5,
+  plus_price: 35, plus_slot_off: 5, plus_service_free: true, max_km: 10 };
+async function revenueCfg(sb: Any) {
+  const { data } = await sb.from('settings').select('value').eq('key', 'revenue').maybeSingle();
+  return { ...REV_DEF, ...(data?.value || {}) } as Any;
+}
+const PUBLIC_REV = ['service', 'slot_min', 'slot_max', 'now_min', 'now_max', 'extra_store', 'small_min', 'small_fee', 'plus_price', 'plus_slot_off', 'plus_service_free', 'max_km'];
+// Same formula as the app: a set fee inside the slot or right-now range, scaled by the farthest store; the pot pack stop is free.
+function deliveryQuote(rev: Any, kms: number[], asap: boolean, plus: boolean) {
+  if (!kms.length) return { delivery: 0, plus_off: 0 };
+  const lo = asap ? rev.now_min : rev.slot_min, hi = asap ? rev.now_max : rev.slot_max;
+  const raw = Math.round(lo + (hi - lo) * Math.min(1, Math.max(...kms) / rev.max_km) + rev.extra_store * (kms.length - 1));
+  const off = plus && !asap ? Math.min(Number(rev.plus_slot_off) || 0, raw) : 0;
+  return { delivery: raw - off, plus_off: off };
+}
+const gh2 = (n: Any) => 'GH₵' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
+const isPlus = (c: Any) => !!(c?.plus_until && new Date(c.plus_until) > new Date());
 
 /* ---------- Integrations ---------- */
 // FullPot's own keys: a FULLPOT_-prefixed Vercel env var, else the locked fullpot.secrets table.
@@ -274,6 +296,23 @@ async function checkPayment(sb: Any, order: Any) {
   const { data } = await sb.from('orders').update({ pay_status, pay_message: str(r.data?.gateway_response, 300), updated_at: new Date().toISOString() }).eq('id', order.id).select('*').single();
   if (paid && order.pay_status !== 'paid') await orderUpdate(sb, order, 'Payment received', `We received GH₵${Number(order.total).toFixed(2)} for order ${order.id}. Thank you!`).catch(() => null);
   return data || order;
+}
+
+async function settlePlus(sb: Any, pp: Any) {
+  if (pp.status === 'paid' || pp.status === 'granted') return true;
+  const r = await paystack('/transaction/verify/' + encodeURIComponent(pp.ref));
+  const ok = r?.status && r.data?.status === 'success' && Math.round(Number(r.data.amount)) >= Math.round(Number(pp.amount) * 100);
+  if (!ok) { if (r?.data?.status === 'failed' || r?.data?.status === 'abandoned') await sb.from('plus_payments').update({ status: 'failed' }).eq('ref', pp.ref); return false; }
+  const { data: upd } = await sb.from('plus_payments').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('ref', pp.ref).eq('status', 'pending').select('ref');
+  if (upd && upd.length) await extendPlus(sb, pp.customer_id, pp.months || 1);
+  return true;
+}
+async function extendPlus(sb: Any, cid: string, months: number) {
+  const { data: c } = await sb.from('customers').select('plus_until').eq('id', cid).single();
+  const start = c?.plus_until && new Date(c.plus_until) > new Date() ? new Date(c.plus_until) : new Date();
+  start.setMonth(start.getMonth() + months);
+  await sb.from('customers').update({ plus_until: start.toISOString() }).eq('id', cid);
+  return start.toISOString();
 }
 
 /* ---------- Notifications: phone push (Web Push, RFC 8291/8292), SMS and the in-app inbox ---------- */
@@ -401,12 +440,18 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   /* ----- Public catalogue ----- */
   if (route === 'catalog' && method === 'GET') {
     const [p, m, s, x] = await Promise.all([
-      sb.from('products').select('id,name,unit,cat,prices,tiers,staple,pantry,active').order('sort'),
+      sb.from('products').select('id,name,unit,cat,prices,tiers,staple,pantry,active,pot,market_cost').order('sort'),
       sb.from('meals').select('id,name,colors,info,from_price,ingredients').eq('active', true).order('sort'),
-      sb.from('stores').select('id,name,area,lat,lng,mult,fee,missing').eq('active', true).order('sort'),
+      sb.from('stores').select('id,name,area,lat,lng,mult,fee,missing,kind').eq('active', true).order('sort'),
       sb.from('store_prices').select('store_id,product_id,tier,price'),
     ]);
-    return NextResponse.json({ products: p.data || [], meals: m.data || [], stores: s.data || [], prices: x.data || [] }, { headers: { 'Cache-Control': 'public, max-age=30' } });
+    const today = new Date().toISOString().slice(0, 10);
+    const [rev, { data: dl }] = await Promise.all([revenueCfg(sb), sb.from('deals').select('brand,kind,product_id,meal_id,label,starts,ends').eq('active', true).lte('starts', today)]);
+    const products = (p.data || []).map((x: Any) => { const rest = { ...x }; delete rest.market_cost; return { ...rest, pot: x.pot ? [0, 1, 2].map(t => potPrice(x, t, rev)) : null }; })
+      .map((x: Any) => (x.pot && x.pot.some((v: Any) => v == null) ? { ...x, pot: null } : x));
+    const deals = (dl || []).filter((d: Any) => !d.ends || d.ends >= today).map((d: Any) => ({ brand: d.brand, kind: d.kind, product: d.product_id, meal: d.meal_id, label: d.label }));
+    return NextResponse.json({ products, meals: m.data || [], stores: s.data || [], prices: x.data || [], deals,
+      rev: Object.fromEntries(PUBLIC_REV.map(k => [k, rev[k]])) }, { headers: { 'Cache-Control': 'public, max-age=30' } });
   }
 
   /* ----- Sign in with SMS code ----- */
@@ -488,23 +533,40 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       sb.from('products').select('*'), sb.from('stores').select('*'), sb.from('store_prices').select('*'),
     ]);
     const ov = new Map<string, number>((px || []).map((r: Any) => [r.store_id + ':' + r.product_id + ':' + r.tier, Number(r.price)]));
-    let sub = 0, bad = 0;
+    const rev = await revenueCfg(sb), plus = isPlus(c);
+    let sub = 0, bad = 0, potMargin = 0;
+    const comm: Record<string, number> = {};
     for (const it of items) {
       const p = (prods || []).find((x: Any) => x.id === it.pid), s = (stores || []).find((x: Any) => x.id === it.store);
       const qty = Math.max(0, Math.min(50, Number(it.qty) || 0)), tier = Math.max(0, Math.min(2, Number(it.tier) || 0));
       if (!p || !s || !p.active || !s.active) { bad++; continue; }
-      const unit = serverPrice(s, p, tier, ov);
+      const unit = serverPrice(s, p, tier, ov, rev);
+      if (unit == null) { bad++; continue; }
       sub += unit * qty;
       if (Math.abs(unit - Number(it.unit)) > 0.01) bad++;
+      // Stamp what FullPot pays for this line, so the Money tab stays right if prices or rates change later.
+      if (s.kind === 'market') { it.pot = true; it.cost = Number(p.market_cost[tier]); potMargin += (unit - it.cost) * qty; }
+      else comm[s.id] = Number(s.commission_pct) || 0;
     }
-    const fees = total - Number(o.sub ?? total);
-    const note = bad || Math.abs(sub - Number(o.sub ?? sub)) > 0.5 || fees < -100 || fees > 300
-      ? `Price check: ${bad} item(s) differ; app subtotal ${Number(o.sub ?? 0).toFixed(2)}, server subtotal ${sub.toFixed(2)}. Review before charging.` : '';
+    // Fees: recompute from the admin's rates and the customer's pin; flag anything the app got wrong.
+    const f = o.fees || {}, asap = f.kind === 'asap';
+    const used = (stores || []).filter((s: Any) => items.some((it: Any) => it.store === s.id));
+    const cust = o.geo && Number(o.geo.lat) ? [Number(o.geo.lat), Number(o.geo.lng)] : null;
+    let L = used.filter((s: Any) => s.kind !== 'market'); if (!L.length) L = used;
+    const kms = cust ? L.map((s: Any) => hav([s.lat, s.lng], cust)) : L.map(() => Number(f.km) || 0);
+    const dq = deliveryQuote(rev, kms, asap, plus);
+    const service = plus && rev.plus_service_free ? 0 : Number(rev.service), small = sub < rev.small_min ? Number(rev.small_fee) : 0;
+    const appDelivery = Number(f.delivery);
+    const delivery = Number.isFinite(appDelivery) && Math.abs(appDelivery - dq.delivery) <= Math.max(3, dq.delivery * 0.25) ? appDelivery : dq.delivery;
+    const want = Math.round((sub + delivery + service + small) * 100) / 100;
+    const fees = { delivery, service, small, plus_off: dq.plus_off, kind: asap ? 'asap' : 'slot', plus, pot_margin: Math.round(potMargin * 100) / 100, packing: items.some((i: Any) => i.pot) ? Number(rev.packing) : 0, comm };
+    const note = bad || Math.abs(sub - Number(o.sub ?? sub)) > 0.5 || Math.abs(want - total) > 1
+      ? `Price check: ${bad} item(s) differ; app total ${total.toFixed(2)}, server total ${want.toFixed(2)} (items ${sub.toFixed(2)}, delivery ${delivery}, service ${service}${small ? ', small basket ' + small : ''}). Review before charging.` : '';
     const id = 'FP-' + crypto.randomInt(100000, 1000000);
     const row = {
       id, customer_id: c.id, total, pay_method: str(o.pay, 60), slot: str(o.slot, 80), address: str(o.addr, 200), landmark: str(o.lm, 200),
       stores: (Array.isArray(o.stores) ? o.stores : []).map((s: Any) => str(s, 60)).slice(0, 6), km: Number(o.km) || null, meals: str(o.meals, 400),
-      plan: o.plan || {}, items, admin_note: note,
+      plan: o.plan || {}, items, admin_note: note, fees,
       ...(o.geo && Number(o.geo.lat) > 4 && Number(o.geo.lat) < 12 && Number(o.geo.lng) > -4 && Number(o.geo.lng) < 2 ? { lat: Number(o.geo.lat), lng: Number(o.geo.lng), loc_acc: Number(o.geo.acc) || null } : {}), pay_status: /Cash on delivery/i.test(str(o.pay)) ? 'cash' : 'unpaid',
     };
     const { data: saved, error } = await sb.from('orders').insert(row).select('*').single();
@@ -539,11 +601,37 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     }
     return json({ orders: await myOrders(sb, c.id) });
   }
+  /* ----- FullPot Plus membership ----- */
+  if (route === 'plus/join' && method === 'POST') {
+    const c = await customer(req, sb);
+    const rev = await revenueCfg(sb), amount = Number(rev.plus_price);
+    if (!(await key('PAYSTACK_SECRET_KEY'))) {
+      await logEvent(sb, { type: 'plus_interest', customer_id: c.id, ip, ua });
+      return json({ notice: "Plus sign-up by MoMo opens as soon as online payment is switched on. We've noted that you want to join and FullPot will reach out." });
+    }
+    const ref = 'PL-' + crypto.randomBytes(5).toString('hex');
+    const r = await paystack('/transaction/initialize', { method: 'POST', body: JSON.stringify({
+      email: c.email && /@/.test(c.email) ? c.email : `${c.phone}@fullpot.zelvoo.app`, amount: Math.round(amount * 100), currency: 'GHS', reference: ref,
+      channels: ['mobile_money', 'card'], callback_url: `${origin}/fullpot?plus=${encodeURIComponent(ref)}`, metadata: { kind: 'plus', customer_id: c.id } }) });
+    if (!r?.status) fail(502, "We couldn't open the payment page. Please try again.");
+    await sb.from('plus_payments').insert({ ref, customer_id: c.id, amount, months: 1 });
+    await logEvent(sb, { type: 'plus_started', customer_id: c.id, data: { amount }, ip, ua });
+    return json({ pay_url: r.data.authorization_url });
+  }
+  if (route === 'plus/verify' && method === 'POST') {
+    const c = await customer(req, sb);
+    const { data: pp } = await sb.from('plus_payments').select('*').eq('ref', str(body.ref, 40)).eq('customer_id', c.id).maybeSingle();
+    if (!pp) fail(404, 'Payment not found');
+    const paid = await settlePlus(sb, pp);
+    const { data: fresh } = await sb.from('customers').select('*').eq('id', c.id).single();
+    return json({ paid, user: publicUser(fresh) });
+  }
   if (route === 'paystack/webhook' && method === 'POST') {
     // Body was parsed above; Paystack signs the raw JSON. Re-serialising a parsed body changes bytes, so re-read is not possible here:
     // we verify against the transaction instead (server-side verify call), which is authoritative.
     const ref = str(body?.data?.reference, 80);
     if (!ref) return json({ ok: true });
+    if (ref.startsWith('PL-')) { const { data: pp } = await sb.from('plus_payments').select('*').eq('ref', ref).maybeSingle(); if (pp) await settlePlus(sb, pp); return json({ ok: true }); }
     const { data: o } = await sb.from('orders').select('*').eq('pay_ref', ref).maybeSingle();
     if (o) { const n = await checkPayment(sb, o); if (n.pay_status !== o.pay_status) await logEvent(sb, { type: 'payment_' + n.pay_status, customer_id: o.customer_id, data: { order: o.id, total: o.total, via: 'webhook' } }); }
     return json({ ok: true });
@@ -924,50 +1012,89 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       return json({ riders, payouts: pays || [], rates: (await riderCtx(sb)).rates });
     }
     if (sub === 'finance') {
-      // Money view: delivered orders in the period, split into stores, riders, payment fees, refunds and FullPot's profit.
+      // Money view, built on the revenue model: what FullPot earns from each stream, what it costs, and what is left.
       const from = q.get('from') ? new Date(String(q.get('from'))) : new Date(Date.now() - 30 * DAY * 1000);
       const to = q.get('to') ? new Date(String(q.get('to'))) : new Date();
       if (isNaN(+from) || isNaN(+to)) fail(400, 'Bad dates');
-      const [{ data: fs }, { data: os }, { data: st }, { data: rs }, { data: pays }, { data: open }] = await Promise.all([
-        sb.from('settings').select('value').eq('key', 'finance').maybeSingle(),
-        sb.from('orders').select('id,total,items,pay_method,pay_status,rider_id,rider_pay,rider_checks,rating,stores,created_at,delivered_at,customers(name)').eq('stage', 4).eq('cancelled', false)
+      const [{ data: fs }, rev, { data: os }, { data: st }, { data: rs }, { data: pays }, { data: open }, { data: plusP }, { data: deals }] = await Promise.all([
+        sb.from('settings').select('value').eq('key', 'finance').maybeSingle(), revenueCfg(sb),
+        sb.from('orders').select('id,total,items,fees,pay_method,pay_status,rider_id,rider_pay,rider_checks,rating,stores,created_at,delivered_at,customers(name)').eq('stage', 4).eq('cancelled', false)
           .or(`and(delivered_at.gte.${from.toISOString()},delivered_at.lte.${to.toISOString()}),and(delivered_at.is.null,created_at.gte.${from.toISOString()},created_at.lte.${to.toISOString()})`).limit(20000),
-        sb.from('stores').select('id,name'), sb.from('riders').select('id,name,phone'),
+        sb.from('stores').select('id,name,kind,commission_pct'), sb.from('riders').select('id,name,phone'),
         sb.from('rider_payouts').select('rider_id,amount,status,created_at'),
-        sb.from('orders').select('total,stage,pay_status').eq('cancelled', false).lt('stage', 4).limit(5000)]);
-      const cfg = { card_pct: 1.95, ...(fs?.value || {}) };
-      const sName = (id: string) => (st || []).find((x: Any) => x.id === id)?.name || id;
-      const T = { orders: 0, sales: 0, refunds: 0, stores: 0, riders: 0, tips: 0, fees: 0, delivery: 0, profit: 0 };
+        sb.from('orders').select('total,stage,pay_status').eq('cancelled', false).lt('stage', 4).limit(5000),
+        sb.from('plus_payments').select('amount,status,paid_at,customer_id').eq('status', 'paid').gte('paid_at', from.toISOString()).lte('paid_at', to.toISOString()),
+        sb.from('deals').select('*')]);
+      const cfg = { card_pct: 1.5, ...(fs?.value || {}) };
+      const sRow = (id: string) => (st || []).find((x: Any) => x.id === id);
+      const sName = (id: string) => sRow(id)?.name || id;
+      const T: Any = { orders: 0, sales: 0, refunds: 0, storeGross: 0, commission: 0, stores: 0, potSales: 0, potCost: 0, potMargin: 0, delivery: 0, service: 0, small: 0, legacyFees: 0,
+        riders: 0, tips: 0, packing: 0, fees: 0, plus: 0, plusCount: 0, deals: 0, revenue: 0, costs: 0, profit: 0 };
       const byStore: Record<string, Any> = {}, byRider: Record<string, Any> = {}, byDay: Record<string, Any> = {};
       const rows: Any[] = [];
       for (const o of os || []) {
-        const items = Array.isArray(o.items) ? o.items : [], checks = o.rider_checks || {};
-        let sub = 0, storeCost = 0, refund = 0;
+        const items = Array.isArray(o.items) ? o.items : [], checks = o.rider_checks || {}, f = o.fees || {};
+        let sub = 0, refund = 0, storeGross = 0, potSales = 0, potCost = 0;
         const perStore: Record<string, number> = {};
         for (const it of items) {
-          const line = (Number(it.unit) || 0) * (Number(it.qty) || 0);
+          const qty = Number(it.qty) || 0, line = (Number(it.unit) || 0) * qty;
           sub += line;
           if (checks[it.pid]?.action === 'refund') { refund += line; continue; }
-          storeCost += line; perStore[it.store] = (perStore[it.store] || 0) + line;
+          if (it.pot || sRow(it.store)?.kind === 'market') { potSales += line; potCost += (it.cost != null ? Number(it.cost) * qty : line / (1 + rev.pot_margin / 100)); continue; }
+          storeGross += line; perStore[it.store] = (perStore[it.store] || 0) + line;
         }
+        let commission = 0;
+        for (const [sid, v] of Object.entries(perStore)) commission += v * (Number(f.comm?.[sid] ?? sRow(sid)?.commission_pct) || 0) / 100;
         const total = Number(o.total) || 0, rider = Number(o.rider_pay) || 0, tip = Number(o.rating?.tip) || 0;
+        const legacy = f.delivery == null, extra = Math.max(0, total - sub);
+        const delivery = legacy ? 0 : Number(f.delivery) || 0, service = legacy ? 0 : Number(f.service) || 0, small = legacy ? 0 : Number(f.small) || 0, legacyFees = legacy ? extra : 0;
+        const packing = f.packing != null ? Number(f.packing) : potSales > 0 ? Number(rev.packing) : 0;
         const cash = /cash/i.test(o.pay_method || '') || o.pay_status === 'cash';
         const fee = cash ? 0 : Math.round(total * Number(cfg.card_pct) / 100 * 100) / 100;
-        const profit = total - refund - storeCost - rider - tip - fee;
-        T.orders++; T.sales += total; T.refunds += refund; T.stores += storeCost; T.riders += rider; T.tips += tip; T.fees += fee; T.delivery += Math.max(0, total - sub); T.profit += profit;
-        for (const [sid, v] of Object.entries(perStore)) { const g = byStore[sid] ||= { id: sid, name: sName(sid), orders: 0, items: 0, amount: 0 }; g.orders++; g.amount += v; g.items += items.filter((i: Any) => i.store === sid && checks[i.pid]?.action !== 'refund').reduce((a: number, i: Any) => a + (Number(i.qty) || 0), 0); }
-        if (o.rider_id) { const g = byRider[o.rider_id] ||= { id: o.rider_id, name: (rs || []).find((x: Any) => x.id === o.rider_id)?.name || 'Rider', trips: 0, pay: 0, tips: 0 }; g.trips++; g.pay += rider; g.tips += tip; }
+        const potMargin = potSales - potCost;
+        const revenue = potMargin + commission + delivery + service + small + legacyFees;
+        const costs = rider + tip + packing + fee;
+        const profit = revenue - costs;
+        T.orders++; T.sales += total; T.refunds += refund; T.storeGross += storeGross; T.commission += commission; T.stores += storeGross - commission;
+        T.potSales += potSales; T.potCost += potCost; T.potMargin += potMargin; T.delivery += delivery; T.service += service; T.small += small; T.legacyFees += legacyFees;
+        T.riders += rider; T.tips += tip; T.packing += packing; T.fees += fee; T.revenue += revenue; T.costs += costs; T.profit += profit;
+        for (const [sid, v] of Object.entries(perStore)) {
+          const pct = Number(f.comm?.[sid] ?? sRow(sid)?.commission_pct) || 0;
+          const g = byStore[sid] ||= { id: sid, name: sName(sid), pct: Number(sRow(sid)?.commission_pct) || 0, orders: 0, items: 0, gross: 0, commission: 0, amount: 0 };
+          g.orders++; g.gross += v; g.commission += v * pct / 100; g.amount += v - v * pct / 100;
+          g.items += items.filter((i: Any) => i.store === sid && checks[i.pid]?.action !== 'refund').reduce((x: number, i: Any) => x + (Number(i.qty) || 0), 0);
+        }
+        if (o.rider_id) { const g = byRider[o.rider_id] ||= { id: o.rider_id, name: (rs || []).find((x: Any) => x.id === o.rider_id)?.name || 'Rider', trips: 0, pay: 0, tips: 0, delivery: 0 }; g.trips++; g.pay += rider; g.tips += tip; g.delivery += delivery + legacyFees; }
         const d = String(o.delivered_at || o.created_at).slice(0, 10), g = byDay[d] ||= { d, orders: 0, sales: 0, profit: 0 }; g.orders++; g.sales += total; g.profit += profit;
-        rows.push({ id: o.id, at: o.delivered_at || o.created_at, customer: (o.customers as Any)?.name || '', pay: o.pay_method, total, refund, stores: storeCost, rider, tip, fee, profit, storeIds: Object.keys(perStore).map(sName).join(' + ') });
+        rows.push({ id: o.id, at: o.delivered_at || o.created_at, customer: (o.customers as Any)?.name || '', pay: o.pay_method, total, refund, stores: storeGross - commission, commission, potMargin, potCost,
+          delivery: delivery + legacyFees, service, small, rider, tip, packing, fee, profit, kind: f.kind || '', plus: !!f.plus, storeIds: [...Object.keys(perStore).map(sName), ...(potSales ? ['Pot packs'] : [])].join(' + ') });
       }
+      // Plus memberships paid in the period, and brand deals counted day by day across the period.
+      T.plus = (plusP || []).reduce((x: number, pp: Any) => x + Number(pp.amount), 0); T.plusCount = (plusP || []).length;
+      const dayMs = 864e5, dealRows: Any[] = [];
+      for (const dd of deals || []) {
+        const s0 = new Date(dd.starts + 'T00:00:00Z'), e0 = dd.ends ? new Date(dd.ends + 'T23:59:59Z') : new Date();
+        const ov0 = Math.max(+s0, +from), ov1 = Math.min(+e0, +to);
+        const days = ov1 > ov0 ? Math.round((ov1 - ov0) / dayMs * 10) / 10 : 0;
+        const earned = dd.active || dd.ends ? days * Number(dd.fee_month) / 30 : 0;
+        if (earned > 0) dealRows.push({ brand: dd.brand, label: dd.label, days, earned: Math.round(earned * 100) / 100 });
+        T.deals += earned;
+      }
+      T.revenue += T.plus + T.deals; T.profit += T.plus + T.deals;
       for (const g of Object.values(byRider)) { const ps = (pays || []).filter((p: Any) => p.rider_id === g.id && p.status === 'paid'); g.paidOut = ps.reduce((a: number, p: Any) => a + Number(p.amount), 0); }
       const r2c = (n: number) => Math.round(n * 100) / 100;
-      Object.keys(T).forEach(k => { if (k !== 'orders') (T as Any)[k] = r2c((T as Any)[k]); });
-      return json({ from: from.toISOString(), to: to.toISOString(), cfg, totals: T,
-        stores: Object.values(byStore).map((g: Any) => ({ ...g, amount: r2c(g.amount) })).sort((a: Any, b: Any) => b.amount - a.amount),
-        riders: Object.values(byRider).map((g: Any) => ({ ...g, pay: r2c(g.pay), tips: r2c(g.tips) })).sort((a: Any, b: Any) => b.pay - a.pay),
+      Object.keys(T).forEach(k => { if (!['orders', 'plusCount'].includes(k)) T[k] = r2c(T[k]); });
+      const streams = [
+        ['pot', 'Pot pack margin', T.potMargin, `${rev.pot_margin}% on fresh produce FullPot packs`], ['commission', 'Store commission', T.commission, 'Share of store item sales'],
+        ['service', 'Service fee', T.service, `${gh2(rev.service)} per order`], ['delivery', 'Delivery fees', T.delivery + T.legacyFees, 'Slot and right-now fees (should cover riders)'],
+        ['small', 'Small basket fee', T.small, `Under ${gh2(rev.small_min)}`], ['plus', 'FullPot Plus', T.plus, `${T.plusCount} membership payment${T.plusCount === 1 ? '' : 's'}`], ['deals', 'FullPot Deals (brands)', r2c(T.deals), `${dealRows.length} deal${dealRows.length === 1 ? '' : 's'} running`],
+      ].map(([k, l, v, n]) => ({ k, l, v, n }));
+      const costs = [['riders', 'Rider pay', T.riders], ['tips', 'Rider tips', T.tips], ['packing', 'Pot pack packing', T.packing], ['fees', `Payment fees (${cfg.card_pct}%)`, T.fees]].map(([k, l, v]) => ({ k, l, v }));
+      return json({ from: from.toISOString(), to: to.toISOString(), cfg, rev, totals: T, streams, costs, deals: dealRows,
+        stores: Object.values(byStore).map((g: Any) => ({ ...g, gross: r2c(g.gross), commission: r2c(g.commission), amount: r2c(g.amount) })).sort((a: Any, b: Any) => b.gross - a.gross),
+        riders: Object.values(byRider).map((g: Any) => ({ ...g, pay: r2c(g.pay), tips: r2c(g.tips), delivery: r2c(g.delivery) })).sort((a: Any, b: Any) => b.pay - a.pay),
         days: Object.values(byDay).sort((a: Any, b: Any) => a.d.localeCompare(b.d)).map((g: Any) => ({ ...g, sales: r2c(g.sales), profit: r2c(g.profit) })),
-        orders: rows.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(r => ({ ...r, profit: r2c(r.profit) })),
+        orders: rows.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? r2c(v) : v]))),
         open: { count: (open || []).length, value: r2c((open || []).reduce((a: number, o: Any) => a + Number(o.total), 0)), unpaid: (open || []).filter((o: Any) => !['paid', 'cash'].includes(o.pay_status)).length } });
     }
     if (sub === 'rider-photos') {
@@ -975,7 +1102,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       return json({ photo: rp?.photo || null, docs: rp?.doc_photos || {} });
     }
     if (sub === 'customers') {
-      const { data: cs } = await sb.from('customers').select('id,name,phone,email,blocked,created_at,last_seen').order('created_at', { ascending: false }).limit(1000);
+      const { data: cs } = await sb.from('customers').select('id,name,phone,email,blocked,created_at,last_seen,plus_until').order('created_at', { ascending: false }).limit(1000);
       const { data: os } = await sb.from('orders').select('customer_id,total,cancelled,pay_status').limit(20000);
       const agg: Record<string, { n: number; spent: number }> = {};
       for (const o of os || []) { const k = o.customer_id; agg[k] ||= { n: 0, spent: 0 }; agg[k].n++; if (o.pay_status === 'paid') agg[k].spent += Number(o.total); }
@@ -999,9 +1126,15 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const { data: names } = ids.length ? await sb.from('customers').select('id,name,phone').in('id', ids) : { data: [] as Any[] };
       return json({ events: data || [], names: names || [] });
     }
+    if (sub === 'revenue' && method === 'GET') {
+      const [rev, { data: deals }, { data: members }, { data: rp }, { data: prods }, { data: meals }] = await Promise.all([revenueCfg(sb), sb.from('deals').select('*').order('created_at', { ascending: false }),
+        sb.from('customers').select('id,name,phone,plus_until').gt('plus_until', new Date().toISOString()).order('plus_until'), sb.from('settings').select('value').eq('key', 'rider_pay').maybeSingle(),
+        sb.from('products').select('id,name'), sb.from('meals').select('id,name')]);
+      return json({ rev, deals: deals || [], members: members || [], riderPay: { base: 6, km: 0.7, stop: 2, cold: 1, ...(rp?.value || {}) }, products: prods || [], meals: meals || [] });
+    }
     if (sub === 'catalog') {
       const [p, m, s, x] = await Promise.all([sb.from('products').select('*').order('sort'), sb.from('meals').select('*').order('sort'), sb.from('stores').select('*').order('sort'), sb.from('store_prices').select('*')]);
-      return json({ products: p.data, meals: m.data, stores: s.data, prices: x.data });
+      return json({ products: p.data, meals: m.data, stores: s.data, prices: x.data, rev: await revenueCfg(sb) });
     }
     if (sub === 'support' && method === 'GET') {
       const { data } = await sb.from('support').select('*, customers(name,phone)').order('created_at', { ascending: false }).limit(300);
@@ -1083,7 +1216,9 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const prices = (p.prices || []).map(Number), tiers = (p.tiers || []).map((t: Any) => str(t, 40));
       if (prices.length !== 3 || prices.some((n: number) => !(n >= 0)) || tiers.length !== 3) fail(400, 'Give 3 prices and 3 level names');
       if (!['dry', 'fresh', 'meat'].includes(p.cat)) fail(400, 'Category must be dry, fresh or meat');
-      const row = { id: p.id, name: str(p.name, 80), unit: str(p.unit, 40), cat: p.cat, prices, tiers, staple: !!p.staple, pantry: !!p.pantry, active: p.active !== false, sort: Number(p.sort) || 0, updated_at: new Date().toISOString() };
+      const row = { id: p.id, name: str(p.name, 80), unit: str(p.unit, 40), cat: p.cat, prices, tiers, staple: !!p.staple, pantry: !!p.pantry, active: p.active !== false, sort: Number(p.sort) || 0, updated_at: new Date().toISOString(),
+        pot: !!p.pot, market_cost: Array.isArray(p.market_cost) && p.market_cost.length === 3 && p.market_cost.every((n: Any) => Number(n) >= 0) ? p.market_cost.map(Number) : null };
+      if (row.pot && !row.market_cost) fail(400, 'A pot pack product needs a market cost for all 3 levels.');
       const { error } = await sb.from('products').upsert(row);
       if (error) fail(400, error.message);
       await audit('product', { id: p.id });
@@ -1095,7 +1230,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const lat = Number(s.lat), lng = Number(s.lng);
       if (!(lat > 4 && lat < 12 && lng > -4 && lng < 2)) fail(400, 'Location must be in Ghana (lat 4–12, lng -4–2)');
       const mult = { dry: Number(s.mult?.dry) || 1, fresh: Number(s.mult?.fresh) || 1, meat: Number(s.mult?.meat) || 1 };
-      const row = { id: s.id, name: str(s.name, 80), area: str(s.area, 60), lat, lng, mult, fee: Number(s.fee) || 0, missing: (s.missing || []).map((x: Any) => str(x, 30)), active: s.active !== false, sort: Number(s.sort) || 0, updated_at: new Date().toISOString() };
+      const row = { id: s.id, name: str(s.name, 80), area: str(s.area, 60), lat, lng, mult, fee: Number(s.fee) || 0, missing: (s.missing || []).map((x: Any) => str(x, 30)), active: s.active !== false, sort: Number(s.sort) || 0, updated_at: new Date().toISOString(),
+        kind: s.kind === 'market' ? 'market' : 'store', commission_pct: Math.max(0, Math.min(30, Number(s.commission_pct) || 0)) };
       const { error } = await sb.from('stores').upsert(row);
       if (error) fail(400, error.message);
       await audit('store', { id: s.id });
@@ -1160,7 +1296,43 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       return json({ ok: true });
     }
     if (sub === 'support') { await sb.from('support').update({ status: str(body.status, 20) }).eq('id', Number(body.id)); await audit('support', { id: body.id, status: body.status }); return json({ ok: true }); }
-    if (sub === 'customer') { await sb.from('customers').update({ blocked: !!body.blocked }).eq('id', str(body.id, 60)); await audit('customer', { id: body.id, blocked: !!body.blocked }); return json({ ok: true }); }
+    if (sub === 'customer') {
+      const id = str(body.id, 60);
+      if (body.plus_months != null) {
+        const months = Math.round(Number(body.plus_months));
+        if (months === 0) await sb.from('customers').update({ plus_until: null }).eq('id', id);
+        else if (months > 0 && months <= 24) { await extendPlus(sb, id, months); await sb.from('plus_payments').insert({ ref: 'PG-' + crypto.randomBytes(5).toString('hex'), customer_id: id, amount: 0, months, status: 'granted', note: 'Given by admin ' + a.u }); }
+        else fail(400, 'Months must be 0 to 24');
+        await audit('plus', { id, months });
+        return json({ ok: true });
+      }
+      await sb.from('customers').update({ blocked: !!body.blocked }).eq('id', id); await audit('customer', { id, blocked: !!body.blocked }); return json({ ok: true });
+    }
+    if (sub === 'revenue') {
+      const cur = await revenueCfg(sb), v: Any = {};
+      const num = (k: string, lo: number, hi: number) => { const n = Number(body[k] ?? cur[k]); if (!(n >= lo && n <= hi)) fail(400, `${k.replace(/_/g, ' ')} must be between ${lo} and ${hi}`); v[k] = Math.round(n * 100) / 100; };
+      num('service', 0, 50); num('slot_min', 0, 200); num('slot_max', 0, 200); num('now_min', 0, 300); num('now_max', 0, 300); num('extra_store', 0, 100);
+      num('small_min', 0, 2000); num('small_fee', 0, 100); num('pot_margin', 0, 60); num('packing', 0, 100); num('plus_price', 0, 500); num('plus_slot_off', 0, 100); num('max_km', 3, 60);
+      v.plus_service_free = body.plus_service_free == null ? !!cur.plus_service_free : !!body.plus_service_free;
+      if (v.slot_max < v.slot_min || v.now_max < v.now_min) fail(400, 'The top of a delivery range must be at least the bottom.');
+      await sb.from('settings').upsert({ key: 'revenue', value: v, updated_at: new Date().toISOString() });
+      await audit('revenue', v);
+      return json({ ok: true });
+    }
+    if (sub === 'deal') {
+      const d = body.deal || {};
+      if (d.delete && d.id) { await sb.from('deals').delete().eq('id', Number(d.id)); await audit('deal_delete', { id: d.id }); return json({ ok: true }); }
+      if (str(d.brand, 80).trim().length < 2) fail(400, 'Enter the brand name.');
+      const dateOk = (x: Any) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+      const row: Any = { brand: str(d.brand, 80).trim(), kind: ['placement', 'sponsored_meal', 'sampling'].includes(d.kind) ? d.kind : 'placement', product_id: d.product_id ? str(d.product_id, 30) : null,
+        meal_id: d.meal_id ? str(d.meal_id, 30) : null, label: str(d.label, 80), fee_month: Math.max(0, Number(d.fee_month) || 0), starts: dateOk(d.starts) ? d.starts : new Date().toISOString().slice(0, 10),
+        ends: dateOk(d.ends) ? d.ends : null, active: d.active !== false, note: str(d.note, 300) };
+      if (!row.active && !row.ends) row.ends = new Date().toISOString().slice(0, 10);
+      const { error } = d.id ? await sb.from('deals').update(row).eq('id', Number(d.id)) : await sb.from('deals').insert(row);
+      if (error) fail(400, error.message);
+      await audit('deal', { id: d.id || 'new', brand: row.brand });
+      return json({ ok: true });
+    }
     if (sub === 'profile') {
       const name = str(body.name, 80).trim(), email = str(body.email, 120).trim().toLowerCase();
       if (name.length < 2) fail(400, 'Enter your name.');

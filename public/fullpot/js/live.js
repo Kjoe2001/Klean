@@ -84,7 +84,7 @@
       if (cat && cat.products) {
         const inactive = cat.products.filter(p => !p.active).map(p => p.id);
         Object.keys(P).forEach(k => delete P[k]);
-        cat.products.forEach(p => { P[p.id] = { n: p.name, u: p.unit, c: p.cat, p: p.prices.map(Number), t: p.tiers }; });
+        cat.products.forEach(p => { P[p.id] = { n: p.name, u: p.unit, c: p.cat, p: p.prices.map(Number), t: p.tiers, pot: Array.isArray(p.pot) ? p.pot.map(Number) : null }; });
         STAPLES.splice(0, STAPLES.length, ...cat.products.filter(p => p.staple && p.active).map(p => p.id));
         PANTRY.splice(0, PANTRY.length, ...cat.products.filter(p => p.pantry && p.active).map(p => p.id));
         MEALS.splice(0, MEALS.length, ...cat.meals.map(m => {
@@ -96,8 +96,10 @@
         STORES.splice(0, STORES.length, ...cat.stores.map(s => {
           SPOS[s.id] = [Number(s.lat), Number(s.lng)];
           if (!SCOL[s.id]) SCOL[s.id] = "#5b4636";
-          return { id: s.id, n: s.name, at: s.area, m: { dry: +s.mult.dry || 1, fresh: +s.mult.fresh || 1, meat: +s.mult.meat || 1 }, fee: Number(s.fee), eta: 60, miss: [...(s.missing || []), ...inactive] };
+          return { id: s.id, n: s.name, at: s.area, m: { dry: +s.mult.dry || 1, fresh: +s.mult.fresh || 1, meat: +s.mult.meat || 1 }, fee: Number(s.fee), kind: s.kind || "store", eta: 60, miss: [...(s.missing || []), ...inactive] };
         }));
+        if (cat.rev && window.REV) Object.assign(window.REV, cat.rev);
+        if (window.DEALS) window.DEALS.splice(0, window.DEALS.length, ...(cat.deals || []));
         FP.px = {}; (cat.prices || []).forEach(r => { FP.px[r.store_id + ":" + r.product_id + ":" + r.tier] = Number(r.price); });
         restoreCustom(d);
         const ids = new Set(MEALS.map(m => m.id));
@@ -123,6 +125,14 @@
           d.tab = "track";
           setTimeout(() => ctx.note(n && n.payStatus === "paid" ? "Payment received" : "Payment not confirmed yet", n && n.payStatus === "paid" ? "Thank you. A shopper starts picking within 20 minutes." : "If you approved it on your phone, it will update in a moment."), 300);
         }
+        history.replaceState(null, "", location.pathname);
+      }
+      const pref = new URLSearchParams(location.search).get("plus");
+      if (pref && d.user) {
+        const r = await call("plus/verify", { ref: pref });
+        if (r.user) { d.user = r.user; d.known = r.user; }
+        d.tab = "plus";
+        setTimeout(() => ctx.note(r.paid ? "Welcome to FullPot Plus" : "Payment not confirmed yet", r.paid ? "Your service fee is now free and slot deliveries are cheaper." : "If you approved it on your phone, it will update in a moment."), 300);
         history.replaceState(null, "", location.pathname);
       }
       const oq = new URLSearchParams(location.search).get("order");
@@ -175,6 +185,11 @@
       const r = await call("orders/" + o.id + "/pay", {});
       if (r.error) return FP.ctx.toast(r.error);
       if (r.pay_url) location.href = r.pay_url; else if (r.notice) FP.ctx.note("Payment", r.notice);
+    },
+    async joinPlus() {
+      const r = await call("plus/join", {});
+      if (r.error) return FP.ctx.toast(r.error);
+      if (r.pay_url) { FP.ctx.toast("Opening secure payment…"); location.href = r.pay_url; } else if (r.notice) FP.ctx.toast(r.notice);
     },
     async support(msg) {
       const r = await call("support", { message: msg });
