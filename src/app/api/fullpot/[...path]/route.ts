@@ -1466,14 +1466,15 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     }
     if (sub === 'overview') {
       const cnt = async (t: string, f: (x: Any) => Any) => (await f(sb.from(t).select('id', { count: 'exact', head: true }))).count || 0;
-      const [custTotal, custToday, ordersToday, eventsToday, activeNow, ordersOpen, supportOpen, alertsOpen, paidToday, recent, statusRows, anonToday] = await Promise.all([
+      const [custTotal, custToday, ordersToday, eventsToday, activeNow, ordersOpen, supportOpen, alertsOpen, paidToday, recent, statusRows, anonToday, ridersOnline, refundsDue] = await Promise.all([
         cnt('customers', x => x), cnt('customers', x => x.gte('created_at', T)), cnt('orders', x => x.gte('created_at', T)),
         cnt('events', x => x.gte('created_at', T)), sb.from('events').select('customer_id,anon_id').gte('created_at', since(0.25)).limit(2000),
         cnt('orders', x => x.eq('cancelled', false).lt('stage', 4)), cnt('support', x => x.eq('status', 'open')), cnt('alerts', x => x.eq('status', 'open')),
         sb.from('orders').select('total').eq('pay_status', 'paid').gte('created_at', T),
         sb.from('events').select('*').order('created_at', { ascending: false }).limit(60),
-        sb.from('orders').select('stage,cancelled,pay_status,total,created_at').gte('created_at', since(24 * 30)).limit(5000),
+        sb.from('orders').select('stage,cancelled,pay_status,total,created_at,meals').gte('created_at', since(24 * 30)).limit(5000),
         sb.from('events').select('anon_id').gte('created_at', T).not('anon_id', 'is', null).limit(10000),
+        cnt('riders', x => x.eq('online', true)), cnt('refunds', x => x.in('status', ['due', 'failed'])),
       ]);
       const act = new Set((activeNow.data || []).map((e: Any) => e.customer_id || e.anon_id).filter(Boolean));
       const visitorsToday = new Set((anonToday.data || []).map((e: Any) => e.anon_id)).size;
@@ -1482,8 +1483,14 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       for (const o of statusRows.data || []) { const d = String(o.created_at).slice(0, 10); days[d] ||= { orders: 0, revenue: 0 }; days[d].orders++; if (o.pay_status === 'paid' || (o.stage === 4 && !o.cancelled)) days[d].revenue += Number(o.total); }
       const ids = Array.from(new Set((recent.data || []).map((e: Any) => e.customer_id).filter(Boolean)));
       const { data: names } = ids.length ? await sb.from('customers').select('id,name,phone').in('id', ids) : { data: [] as Any[] };
+      const pipeline = [0, 0, 0, 0], meals: Record<string, number> = {}; let m30 = { orders: 0, delivered: 0, cancelled: 0, value: 0 };
+      for (const o of statusRows.data || []) {
+        m30.orders++; if (o.cancelled) m30.cancelled++; else if (o.stage === 4) { m30.delivered++; m30.value += Number(o.total); } else if (o.stage < 4 && ['paid', 'cash'].includes(o.pay_status)) pipeline[o.stage]++;
+        if (!o.cancelled) for (const n of String(o.meals || '').split(/,\s*/)) { const k = n.replace(/\s+for\s+\d+.*$/i, '').trim(); if (k) meals[k] = (meals[k] || 0) + 1; }
+      }
+      const topMeals = Object.entries(meals).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, n]) => ({ name, n }));
       sweepNow(sb).catch(e => console.error('sweep', e));
-      return json({ stats: { custTotal, custToday, ordersToday, eventsToday, activeNow: act.size, ordersOpen, supportOpen, alertsOpen, revenueToday: rev, visitorsToday }, days, recent: recent.data || [], names: names || [] });
+      return json({ stats: { custTotal, custToday, ordersToday, eventsToday, activeNow: act.size, ordersOpen, supportOpen, alertsOpen, revenueToday: rev, visitorsToday, ridersOnline, refundsDue }, days, pipeline, m30, topMeals, recent: recent.data || [], names: names || [] });
     }
     if (sub === 'orders') {
       let x = sb.from('orders').select('*, customers(name,phone), rider:riders(name,phone)').order('created_at', { ascending: false }).limit(300);

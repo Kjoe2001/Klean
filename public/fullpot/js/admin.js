@@ -114,25 +114,89 @@
     if (["overview", "activity", "orders", "riders"].includes(t)) timer = setInterval(() => { if (!document.querySelector(".modal")) run(); }, 10000);
   }
 
+  /* ---------- Overview: the pro dashboard ---------- */
+  const ghc = x => { const n = Number(x || 0); return "GH₵" + (n >= 10000 ? (n / 1000).toFixed(1) + "K" : n.toLocaleString("en-GH", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })); };
+  const dayKey = i => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+  function spark(vals) {
+    const w = 120, h = 34, mx = Math.max(1, ...vals), st = w / Math.max(1, vals.length - 1);
+    const pts = vals.map((v, i) => [i * st, h - 3 - (v / mx) * (h - 8)]);
+    const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    const last = pts[pts.length - 1];
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d} L${w} ${h} L0 ${h}Z" fill="var(--red)" opacity=".08"/><path d="${d}" fill="none" stroke="var(--red)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3" fill="var(--red)" stroke="#fff" stroke-width="2"/></svg>`;
+  }
+  function delta(now, before, money) {
+    if (!before && !now) return `<span class="dl flat">No change vs yesterday</span>`;
+    if (!before) return `<span class="dl up">▲ New today</span>`;
+    const p = Math.round((now - before) / before * 100);
+    return `<span class="dl ${p > 0 ? "up" : p < 0 ? "down" : "flat"}">${p > 0 ? "▲" : p < 0 ? "▼" : "•"} ${Math.abs(p)}% <em>vs ${money ? ghc(before) : before} yesterday</em></span>`;
+  }
+  function barChart(days, key) {
+    const W = 720, H = 240, L = 62, B = 26, T = 12, R = 8, n = days.length, iw = W - L - R, ih = H - T - B;
+    const vals = days.map(d => d[1][key]), mx0 = Math.max(...vals, key === "revenue" ? 100 : 4);
+    const step = Math.pow(10, Math.floor(Math.log10(mx0 / 3))), nice = [1, 2, 2.5, 5, 10].map(m => m * step).find(s => mx0 / s <= 4) || step * 10, mx = Math.ceil(mx0 / nice) * nice;
+    const bw = Math.min(30, iw / n * 0.62), y = v => T + ih - v / mx * ih, fmt = v => key === "revenue" ? ghc(v) : String(v);
+    let g = "";
+    for (let v = 0; v <= mx + 1e-9; v += nice) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? "#f0e8de" : "#d9cdbf"}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+    const bars = days.map(([d, v], i) => {
+      const cx = L + iw / n * (i + .5), val = v[key], top = y(val), hgt = T + ih - top, r = Math.min(4, hgt);
+      const path = hgt > 0.5 ? `M${cx - bw / 2} ${T + ih} V${top + r} Q${cx - bw / 2} ${top} ${cx - bw / 2 + r} ${top} H${cx + bw / 2 - r} Q${cx + bw / 2} ${top} ${cx + bw / 2} ${top + r} V${T + ih}Z` : "";
+      const lab = new Date(d + "T12:00:00Z"), today = i === n - 1;
+      return `<g class="bx" data-tip="${esc(lab.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }))}|${esc(v.orders + " order" + (v.orders === 1 ? "" : "s"))}|${esc(ghc(v.revenue))}">
+        <rect x="${cx - iw / n / 2}" y="${T}" width="${iw / n}" height="${ih}" fill="transparent"/>${path ? `<path d="${path}" fill="${today ? "var(--red)" : "#f2a597"}"/>` : ""}
+        <text x="${cx}" y="${H - 8}" text-anchor="middle"${today ? ' class="td"' : ""}>${today ? "Today" : lab.getUTCDate()}</text></g>`;
+    }).join("");
+    return `<svg class="bars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${key === "revenue" ? "Money taken" : "Orders"} for the last ${n} days">${g}${bars}</svg>`;
+  }
   async function overview(main) {
     const r = await call("admin/overview"); addNames(r.names);
     const s = r.stats; counts = { orders: s.ordersOpen, support: (s.supportOpen || 0) + (s.alertsOpen || 0) }; navBar(counts);
-    const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); days.push([d, r.days[d] || { orders: 0, revenue: 0 }]); }
-    const max = Math.max(1, ...days.map(d => d[1].orders));
-    main.innerHTML = `<div class="grid">
-      <div class="stat live"><b>${s.activeNow}</b><span>Active right now (15 min)</span></div>
-      <div class="stat"><b>${s.visitorsToday}</b><span>Visitors today</span></div>
-      <div class="stat"><b>${s.custToday}</b><span>New customers today</span></div>
-      <div class="stat"><b>${s.custTotal}</b><span>Customers in total</span></div>
-      <div class="stat"><b>${s.ordersToday}</b><span>Orders today</span></div>
-      <div class="stat"><b>${gh(s.revenueToday)}</b><span>Paid today</span></div>
-      <div class="stat"><b>${s.ordersOpen}</b><span>Open orders</span></div>
-      <div class="stat"><b>${s.supportOpen}</b><span>Open support requests</span></div>
-      <div class="stat${s.alertsOpen ? " live" : ""}" style="cursor:pointer" data-goto="support"><b>${s.alertsOpen || 0}</b><span>Needs attention (stores, riders)</span></div></div>
-      <div class="two"><div class="card"><h2>Live activity <span class="tag">updates every 10 s</span></h2><div class="feed">${feed(r.recent)}</div></div>
-      <div class="card"><h2>Orders, last 14 days</h2><div class="chart">${days.map(([d, v]) => `<div style="height:${v.orders / max * 100}%" title="${d}: ${v.orders} orders, ${gh(v.revenue)}"><span>${d.slice(8)}</span></div>`).join("")}</div>
-      <p class="muted" style="margin-top:28px">${s.eventsToday} actions recorded today.</p></div></div>`;
-    const gt = main.querySelector("[data-goto]"); if (gt) gt.onclick = () => go("support");
+    const days = []; for (let i = 13; i >= 0; i--) { const d = dayKey(i); days.push([d, r.days[d] || { orders: 0, revenue: 0 }]); }
+    const yd = r.days[dayKey(1)] || { orders: 0, revenue: 0 }, td = r.days[dayKey(0)] || { orders: 0, revenue: 0 };
+    const key = overview.key || "revenue", m = r.m30 || {}, pipe = r.pipeline || [0, 0, 0, 0], pmax = Math.max(1, ...pipe);
+    const tot14 = days.reduce((a, d) => a + d[1][key], 0), conv = s.visitorsToday ? Math.round(s.ordersToday / s.visitorsToday * 100) : 0;
+    const hr = new Date().getHours(), hi = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+    const attn = (s.alertsOpen || 0) + (s.supportOpen || 0) + (s.refundsDue || 0);
+    const meals = r.topMeals || [], mmax = Math.max(1, ...meals.map(x => x.n));
+    main.innerHTML = `
+      <div class="dhead"><div><h1>${hi}, ${esc((me.name || "").split(" ")[0])}</h1><p class="muted">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p></div>
+        <span class="livep"><i></i>Live · updated ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span></div>
+      ${attn ? `<div class="attn"><b>${attn} thing${attn > 1 ? "s" : ""} need${attn > 1 ? "" : "s"} you</b><span>${[s.alertsOpen ? `${s.alertsOpen} store or rider alert${s.alertsOpen > 1 ? "s" : ""}` : "", s.supportOpen ? `${s.supportOpen} open complaint${s.supportOpen > 1 ? "s" : ""}` : "", s.refundsDue ? `${s.refundsDue} refund${s.refundsDue > 1 ? "s" : ""} to send` : ""].filter(Boolean).join(" · ")}</span><button class="btn s" data-goto="support">Open Support →</button></div>` : `<div class="attn ok"><b>All clear</b><span>No alerts, complaints or refunds waiting.</span></div>`}
+      <div class="kpis">
+        <div class="kpi"><span class="kl">Paid today</span><b class="kv">${ghc(s.revenueToday)}</b>${delta(td.revenue, yd.revenue, true)}${spark(days.map(d => d[1].revenue))}</div>
+        <div class="kpi"><span class="kl">Orders today</span><b class="kv">${s.ordersToday}</b>${delta(td.orders, yd.orders)}${spark(days.map(d => d[1].orders))}</div>
+        <div class="kpi"><span class="kl">Open orders</span><b class="kv">${s.ordersOpen}</b><span class="dl flat">${s.ridersOnline || 0} rider${s.ridersOnline === 1 ? "" : "s"} online now</span><button class="kgo" data-goto="orders">View orders →</button></div>
+        <div class="kpi live"><span class="kl"><i class="pulse"></i>Active right now</span><b class="kv">${s.activeNow}</b><span class="dl flat">People using the app in the last 15 min</span></div>
+      </div>
+      <div class="minis">
+        <div><b>${s.visitorsToday}</b><span>Visitors today</span></div>
+        <div><b>${conv}%</b><span>Visitors who ordered</span></div>
+        <div><b>${s.custToday}</b><span>New customers today</span></div>
+        <div><b>${s.custTotal}</b><span>Customers in total</span></div>
+        <div><b>${m.delivered ? ghc(m.value / m.delivered) : "—"}</b><span>Average delivered basket, 30 days</span></div>
+      </div>
+      <div class="dgrid">
+        <div class="card chartc"><div class="ch2"><div><h2>${key === "revenue" ? "Money taken" : "Orders"}, last 14 days</h2><p class="muted">${key === "revenue" ? ghc(tot14) + " paid or delivered" : tot14 + " orders placed"} · today in red</p></div>
+          <div class="seg" role="group" aria-label="Measure">${[["revenue", "Money"], ["orders", "Orders"]].map(([k, l]) => `<button data-key="${k}" aria-pressed="${k === key}">${l}</button>`).join("")}</div></div>
+          <div class="cwrap">${barChart(days, key)}<div class="tip" hidden></div></div>
+          <details class="tbl"><summary>Show as a table</summary><table><tr><th>Day</th><th>Orders</th><th>Money</th></tr>${days.slice().reverse().map(([d, v]) => `<tr><td>${d}</td><td>${v.orders}</td><td>${ghc(v.revenue)}</td></tr>`).join("")}</table></details></div>
+        <div class="card"><h2>Orders in progress</h2><p class="muted" style="margin:-6px 0 12px">Paid or cash orders not yet delivered</p>
+          <div class="pipe">${["Placed, waiting for shopper", "Being picked", "Packed, waiting for rider", "Rider on the way"].map((l, i) => `<div><span>${l}</span><div class="pb"><i style="width:${pipe[i] / pmax * 100}%"></i></div><b>${pipe[i]}</b></div>`).join("")}</div>
+          <h2 style="margin-top:22px">Last 30 days</h2>
+          <div class="m30"><div><b>${m.orders || 0}</b><span>Orders</span></div><div><b>${m.delivered || 0}</b><span>Delivered</span></div><div><b>${m.orders ? Math.round((m.cancelled || 0) / m.orders * 100) : 0}%</b><span>Cancelled</span></div><div><b>${ghc(m.value)}</b><span>Delivered value</span></div></div></div>
+      </div>
+      <div class="dgrid">
+        <div class="card"><h2>Live activity <span class="tag">updates every 10 s</span></h2><div class="feed">${feed(r.recent)}</div><p class="muted" style="margin:10px 0 0">${s.eventsToday} actions recorded today.</p></div>
+        <div class="card"><h2>Most ordered meals</h2><p class="muted" style="margin:-6px 0 12px">Last 30 days</p>
+          ${meals.length ? `<div class="pipe">${meals.map(x => `<div><span>${esc(x.name)}</span><div class="pb"><i style="width:${x.n / mmax * 100}%;background:var(--green)"></i></div><b>${x.n}</b></div>`).join("")}</div>` : `<p class="muted">No orders yet.</p>`}</div>
+      </div>`;
+    main.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => go(b.dataset.goto));
+    main.querySelectorAll("[data-key]").forEach(b => b.onclick = () => { overview.key = b.dataset.key; overview(main); });
+    const wrap = main.querySelector(".cwrap"), tip = wrap.querySelector(".tip"); wrap.scrollLeft = wrap.scrollWidth;
+    wrap.querySelectorAll(".bx").forEach(g => {
+      g.onmouseenter = () => { const [d, o, v] = g.dataset.tip.split("|"); tip.innerHTML = `<b>${d}</b><span>${v}</span><span>${o}</span>`; tip.hidden = false; g.classList.add("on");
+        const rb = g.getBoundingClientRect(), rw = wrap.getBoundingClientRect(); let x = rb.left - rw.left + rb.width / 2; x = Math.max(70, Math.min(rw.width - 70, x)); tip.style.left = x + "px"; };
+      g.onmouseleave = () => { tip.hidden = true; g.classList.remove("on"); };
+    });
   }
 
   async function orders(main) {
