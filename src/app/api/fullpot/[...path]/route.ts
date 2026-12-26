@@ -1483,7 +1483,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       for (const o of statusRows.data || []) { const d = String(o.created_at).slice(0, 10); days[d] ||= { orders: 0, revenue: 0 }; days[d].orders++; if (o.pay_status === 'paid' || (o.stage === 4 && !o.cancelled)) days[d].revenue += Number(o.total); }
       const ids = Array.from(new Set((recent.data || []).map((e: Any) => e.customer_id).filter(Boolean)));
       const { data: names } = ids.length ? await sb.from('customers').select('id,name,phone').in('id', ids) : { data: [] as Any[] };
-      const pipeline = [0, 0, 0, 0], meals: Record<string, number> = {}; let m30 = { orders: 0, delivered: 0, cancelled: 0, value: 0 };
+      const pipeline = [0, 0, 0, 0], meals: Record<string, number> = {}; const m30 = { orders: 0, delivered: 0, cancelled: 0, value: 0 };
       for (const o of statusRows.data || []) {
         m30.orders++; if (o.cancelled) m30.cancelled++; else if (o.stage === 4) { m30.delivered++; m30.value += Number(o.total); } else if (o.stage < 4 && ['paid', 'cash'].includes(o.pay_status)) pipeline[o.stage]++;
         if (!o.cancelled) for (const n of String(o.meals || '').split(/,\s*/)) { const k = n.replace(/\s+for\s+\d+.*$/i, '').trim(); if (k) meals[k] = (meals[k] || 0) + 1; }
