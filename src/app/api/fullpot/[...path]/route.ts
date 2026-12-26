@@ -122,6 +122,11 @@ async function rider(req: NextRequest, sb: Any) {
   if (data.status !== 'active') fail(403, data.status === 'pending' ? 'Your rider application is still being reviewed.' : 'Your rider account is on hold. Contact FullPot rider support.');
   return data;
 }
+const RIDER_AREAS: Record<string, number[]> = { 'Osu': [5.556, -0.182], 'East Legon': [5.6357, -0.1606], 'Airport Residential': [5.6052, -0.1764], 'Cantonments': [5.58, -0.17], 'Spintex': [5.6283, -0.1103],
+  'Teshie': [5.583, -0.105], 'Madina': [5.6829, -0.1655], 'Adenta': [5.7075, -0.16], 'Achimota': [5.62, -0.22], 'Lapaz': [5.606, -0.251], 'Kaneshie': [5.566, -0.237], 'Makola': [5.548, -0.208],
+  'Dansoman': [5.548, -0.265], 'Tema': [5.6698, -0.0166], 'Kasoa': [5.534, -0.424] };
+const imgOk = (v: Any, max = 400000) => typeof v === 'string' && v.length <= max && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+const DOC_KEYS = ['ghana_card', 'licence', 'insurance', 'roadworthy'];
 const hav = (a: number[], b: number[]) => { const R = 6371, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dg = (b[1] - a[1]) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dg / 2) ** 2; return 1.3 * 2 * R * Math.asin(Math.sqrt(x)); };
 async function riderCtx(sb: Any) {
   const [{ data: stores }, { data: prods }, { data: set }] = await Promise.all([
@@ -146,7 +151,7 @@ function jobOf(o: Any, ctx: Any, full = false) {
   pay.total = o.rider_pay != null ? Number(o.rider_pay) : pay.base + pay.dist + pay.stops + pay.cold;
   const area = str(o.address, 200).split(',').map(x => x.trim()).filter(Boolean).slice(-1)[0] || 'Accra';
   const j: Any = { id: o.id, stores: st.map((s: Any) => ({ id: s.id, name: s.name, area: s.area, lat: s.lat, lng: s.lng })), n: items.length, cold, dist: Math.round(dist * 10) / 10,
-    mins: Math.round(12 + dist * 3.2), pay, area, bags: Math.max(1, Math.ceil(items.length / 4)), meal: o.meals || 'Groceries', serv: o.plan?.servings || null };
+    mins: Math.round(12 + dist * 3.2), pay, area, stage: o.stage, payable: ['paid', 'cash'].includes(o.pay_status), custAt: o.lat ? [Number(o.lat), Number(o.lng)] : null, bags: Math.max(1, Math.ceil(items.length / 4)), meal: o.meals || 'Groceries', serv: o.plan?.servings || null };
   if (full) Object.assign(j, { items, addr: o.address, landmark: o.landmark, lat: o.lat, lng: o.lng, status: o.rider_status, stop: o.rider_stop || 0, checks: o.rider_checks || {},
     cash: /Cash on delivery/i.test(o.pay_method || '') && o.pay_status !== 'paid' ? Number(o.total) : 0, paid: o.pay_status === 'paid', slot: o.slot });
   return j;
@@ -159,7 +164,7 @@ async function riderJob(sb: Any, r: Any, ctx?: Any) {
   return j;
 }
 async function offerable(sb: Any) {
-  const { data } = await sb.from('orders').select('*').is('rider_id', null).eq('cancelled', false).in('stage', [1, 2]).in('pay_status', ['paid', 'cash']).order('created_at').limit(20);
+  const { data } = await sb.from('orders').select('*').is('rider_id', null).eq('cancelled', false).lt('stage', 3).not('pay_status', 'in', '(failed,refund_due,refunded)').order('created_at').limit(60);
   return data || [];
 }
 async function assignRider(sb: Any, orderId: string, riderId: string, ctx: Any, onlyIfFree = true) {
@@ -191,7 +196,7 @@ async function riderStats(sb: Any, r: Any) {
     recent: all.slice(0, 10).map((o: Any) => ({ id: o.id, pay: Number(o.rider_pay || 0) + Number(o.rating?.tip || 0), at: o.delivered_at, to: str(o.address, 80), stores: o.stores })), payouts: pays || [],
     notes: all.filter((o: Any) => o.rating?.stars).slice(0, 8).map((o: Any) => ({ id: o.id, stars: o.rating.stars, text: o.rating.text || (o.rating.tags || []).join(', '), tip: o.rating.tip || 0, at: o.delivered_at })) };
 }
-const pubRider = (r: Any) => ({ id: r.id, name: r.name, phone: r.phone, zone: r.zone, bike: r.bike, plate: r.plate, momo: r.momo, docs: r.docs || {}, online: r.online, since: r.created_at });
+const pubRider = (r: Any) => ({ id: r.id, name: r.name, phone: r.phone, zone: r.zone, bike: r.bike, plate: r.plate, momo: r.momo, docs: r.docs || {}, online: r.online, since: r.created_at, photo: r.photo || null, area: r.area || 'near', radius: r.radius || 8, docPhotos: Object.keys(r.doc_photos || {}) });
 
 /* ---------- Pricing (same formula as the app) ---------- */
 const hashStr = (s: string) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 9973; return h; };
@@ -553,7 +558,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     if (await countSince(sb, 'events', 'ip', ip, 60, x => x.eq('type', 'rider_applied')) >= 5) fail(429, 'Too many applications. Try again later.');
     const { data: ex } = await sb.from('riders').select('id,status').eq('phone', phone).maybeSingle();
     if (ex) return json({ ok: true, status: ex.status });
-    const { error } = await sb.from('riders').insert({ phone, name, zone: str(body.zone, 60), bike: str(body.bike, 60), plate: str(body.plate, 30), momo: str(body.momo, 30) || phone });
+    const { error } = await sb.from('riders').insert({ phone, name, photo: imgOk(body.photo, 200000) ? body.photo : null, area: RIDER_AREAS[str(body.zone, 60)] ? str(body.zone, 60) : 'near', zone: str(body.zone, 60), bike: str(body.bike, 60), plate: str(body.plate, 30), momo: str(body.momo, 30) || phone });
     if (error) fail(400, "We couldn't save your application. Please try again.");
     await logEvent(sb, { type: 'rider_applied', data: { name, phone: phone.slice(0, 2) + '•••' + phone.slice(-4), zone: str(body.zone, 60) }, ip, ua });
     const { data: ads } = await sb.from('admins').select('email').not('email', 'is', null);
@@ -611,15 +616,24 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     }
     if (sub === 'offers' && method === 'GET') {
       if (await riderJob(sb, r, ctx)) return json({ offers: [] });
-      const list = (await offerable(sb)).map(o => jobOf(o, ctx));
-      const me = r.lat ? [r.lat, r.lng] : null;
-      if (me) list.forEach((j: Any) => { j.away = j.stores[0] ? Math.round(hav(me, [j.stores[0].lat, j.stores[0].lng]) * 10) / 10 : null; });
-      return json({ offers: list.sort((a: Any, b: Any) => (a.away ?? 99) - (b.away ?? 99)).slice(0, 6) });
+      const all = (await offerable(sb)).map(o => jobOf(o, ctx));
+      const me = r.lat ? [r.lat, r.lng] : null, area = q.get('area') || r.area || 'near', rad = Math.max(2, Math.min(40, Number(q.get('radius') || r.radius) || 8));
+      const centre = area === 'near' ? me : RIDER_AREAS[area] || null;
+      for (const j of all) {
+        if (me) j.away = j.stores[0] ? Math.round(hav(me, [j.stores[0].lat, j.stores[0].lng]) * 10) / 10 : null;
+        if (centre) j.near = Math.round(Math.min(...j.stores.map((s: Any) => hav(centre, [s.lat, s.lng])), j.custAt ? hav(centre, j.custAt) : 999) * 10) / 10;
+        delete j.custAt;
+      }
+      const list = area === 'all' || !centre ? all : all.filter((j: Any) => j.near <= rad);
+      list.sort((a: Any, b: Any) => Number(b.payable) - Number(a.payable) || (a.near ?? a.away ?? 99) - (b.near ?? b.away ?? 99));
+      return json({ offers: list.slice(0, 30), area, radius: rad, total: all.length, located: !!me });
     }
     if (sub === 'accept' && method === 'POST') {
       if (await riderJob(sb, r, ctx)) fail(400, 'Finish your current trip first.');
       const id = str(body.id, 20);
-      if (!(await offerable(sb)).some((o: Any) => o.id === id)) fail(409, 'This trip is no longer available.');
+      const avail = (await offerable(sb)).find((o: Any) => o.id === id);
+      if (!avail) fail(409, 'Another rider already took this trip.');
+      if (!['paid', 'cash'].includes(avail.pay_status)) fail(400, "The customer hasn't paid yet. You can take this trip once payment comes in.");
       const o = await assignRider(sb, id, r.id, ctx);
       await rlog('accepted', { order: id }, o.customer_id);
       return json({ job: await riderJob(sb, r, ctx) });
@@ -675,6 +689,22 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         return json({ job: null });
       } else fail(404, 'Not found');
       return json({ job: await riderJob(sb, r, ctx) });
+    }
+    if (sub === 'profile' && method === 'POST') {
+      const patch: Any = {};
+      if (body.area != null) { const a = str(body.area, 40); if (a !== 'near' && a !== 'all' && !RIDER_AREAS[a]) fail(400, 'Unknown area'); patch.area = a; }
+      if (body.radius != null) patch.radius = Math.max(2, Math.min(40, Math.round(Number(body.radius) || 8)));
+      if (body.photo != null) { if (!imgOk(body.photo, 200000)) fail(400, 'That photo is too large or not an image. Try another.'); patch.photo = body.photo; }
+      if (body.doc) {
+        const k = str(body.doc, 20); if (!DOC_KEYS.includes(k)) fail(400, 'Unknown document');
+        if (!imgOk(body.data)) fail(400, 'That photo is too large or not an image. Try another.');
+        patch.doc_photos = { ...(r.doc_photos || {}), [k]: body.data };
+        patch.docs = { ...(r.docs || {}), [k]: 'Photo sent · waiting for check' };
+        await rlog('doc_uploaded', { doc: k });
+      }
+      if (!Object.keys(patch).length) fail(400, 'Nothing to save');
+      const { data: nr } = await sb.from('riders').update(patch).eq('id', r.id).select('*').single();
+      return json({ rider: pubRider(nr) });
     }
     if (sub === 'cashout' && method === 'POST') {
       const st = await riderStats(sb, r);
@@ -856,7 +886,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     }
     if (sub === 'riders') {
       const [{ data: rs }, { data: os }, { data: pays }] = await Promise.all([
-        sb.from('riders').select('*').order('created_at', { ascending: false }),
+        sb.from('riders').select('id,name,phone,zone,bike,plate,momo,status,docs,online,lat,lng,loc_at,last_seen,created_at,area,radius').order('created_at', { ascending: false }),
         sb.from('orders').select('rider_id,rider_pay,stage,cancelled,delivered_at,rating').not('rider_id', 'is', null).limit(20000),
         sb.from('rider_payouts').select('*, riders(name,phone)').order('created_at', { ascending: false }).limit(200)]);
       const riders = (rs || []).map((r: Any) => {
@@ -867,6 +897,10 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         return { ...r, trips: done.length, active: mine.some((o: Any) => !o.cancelled && o.stage < 4), earned, balance: Math.round((earned - out) * 100) / 100, rating: stars.length ? (stars.reduce((a: number, b: number) => a + b, 0) / stars.length).toFixed(2) : null };
       });
       return json({ riders, payouts: pays || [], rates: (await riderCtx(sb)).rates });
+    }
+    if (sub === 'rider-photos') {
+      const { data: rp } = await sb.from('riders').select('photo,doc_photos').eq('id', str(q.get('id'), 60)).maybeSingle();
+      return json({ photo: rp?.photo || null, docs: rp?.doc_photos || {} });
     }
     if (sub === 'customers') {
       const { data: cs } = await sb.from('customers').select('id,name,phone,email,blocked,created_at,last_seen').order('created_at', { ascending: false }).limit(1000);

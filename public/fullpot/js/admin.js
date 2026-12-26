@@ -200,13 +200,20 @@
   }
   function riderModal(x) {
     const n = !x.id, d = x.docs || {}, D = [["ghana_card", "Ghana Card"], ["licence", "Rider licence"], ["insurance", "Bike insurance"], ["roadworthy", "Roadworthy"]];
-    const m = modal(`<h3>${n ? "Add rider" : esc(x.name)}</h3>
+    const m = modal(`<h3>${n ? "Add rider" : esc(x.name)}</h3>${n ? "" : `<div id="rph" class="muted">Loading photos…</div>`}
       ${[["name", "Full name"], ["phone", "Phone (e.g. 245550123)"], ["zone", "Zone"], ["bike", "Motorbike"], ["plate", "Number plate"], ["momo", "MoMo number for payouts"]].map(([k, l]) => `<label>${l}</label><input id="r_${k}" value="${esc(x[k] || "")}">`).join("")}
       <label>Status</label><select id="r_status">${[["active", "Active (can ride)"], ["pending", "Applied (not approved)"], ["suspended", "Suspended"]].map(([k, l]) => `<option value="${k}"${x.status === k ? " selected" : ""}>${l}</option>`).join("")}</select>
       <b style="display:block;margin-top:12px">Documents</b><p class="muted">Type "Verified", "Verified · exp. Aug 2028", "Renew by …" etc. The rider sees this in their app.</p>
       ${D.map(([k, l]) => `<label>${l}</label><input id="d_${k}" value="${esc(d[k] || "")}">`).join("")}
       <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="r_notify" ${x.status !== "active" || n ? "checked" : ""} style="width:auto"> Text the rider that they're approved (only when Active)</label>
       <div class="bar" style="margin-top:12px"><button class="btn g" id="sv">Save</button><button class="btn o" data-close>Close</button></div>`);
+    if (!n) call("admin/rider-photos?id=" + encodeURIComponent(x.id)).then(r => {
+      const box = m.querySelector("#rph"); if (!box) return;
+      const ph = Object.entries(r.docs || {});
+      box.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;margin:6px 0 10px">${r.photo ? `<figure style="margin:0;text-align:center"><img src="${esc(r.photo)}" style="width:90px;height:90px;border-radius:50%;object-fit:cover"><figcaption class="muted">Profile</figcaption></figure>` : `<span>No profile photo yet.</span>`}
+        ${ph.map(([k, d]) => `<figure style="margin:0;text-align:center"><a href="#" data-big="${esc(k)}"><img src="${esc(d)}" style="width:120px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #ddd"></a><figcaption class="muted">${esc((D.find(z => z[0] === k) || [k, k])[1])}</figcaption></figure>`).join("") || `<span>No document photos yet.</span>`}</div>`;
+      box.querySelectorAll("[data-big]").forEach(a => a.onclick = e => { e.preventDefault(); modal(`<h3>${esc(x.name)} · ${esc((D.find(z => z[0] === a.dataset.big) || ["", a.dataset.big])[1])}</h3><img src="${esc(r.docs[a.dataset.big])}" style="max-width:100%;border-radius:10px"><div class="bar" style="margin-top:12px"><button class="btn o" data-close>Close</button></div>`); });
+    }).catch(e => { const box = m.querySelector("#rph"); if (box) box.textContent = e.message; });
     m.querySelector("#sv").onclick = async () => {
       const v = k => m.querySelector("#r_" + k).value, docs = {}; D.forEach(([k]) => { const t = m.querySelector("#d_" + k).value.trim(); if (t) docs[k] = t; });
       const notify = m.querySelector("#r_notify").checked && v("status") === "active" && x.status !== "active";

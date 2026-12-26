@@ -43,7 +43,8 @@ const money=(x,dec=true)=>`GH<span class="ced">₵</span>${(dec?Math.round(x*100
 const mtxt=x=>"GH₵"+(Math.round((Number(x)||0)*100)/100).toFixed(2);
 const img=pid=>`img/p-${encodeURIComponent(pid)}.webp`;
 const LOGO="img/fp-logo.svg";
-const ZONES=["Osu","East Legon","Airport Residential","Spintex","Madina","Kaneshie","Dansoman","Tema","Kasoa","Makola"];
+const ZONES=["Osu","East Legon","Airport Residential","Cantonments","Spintex","Teshie","Madina","Adenta","Achimota","Lapaz","Kaneshie","Makola","Dansoman","Tema","Kasoa"];
+const STAGE_L=["New order","Being picked","Packed and ready"];
 
 async function call(path,body){
   const r=await fetch(API+path,body===undefined?{credentials:"same-origin"}:{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -53,7 +54,7 @@ async function call(path,body){
 }
 
 const R={screen:"boot",tab:"jobs",phone:"",code:"",otpSent:false,busy:false,rider:null,stats:null,job:null,offers:[],offer:null,left:0,skipped:{},
-  hcode:"",photo:null,sheet:null,done:null,toast:null,apply:{name:"",phone:"",zone:"",bike:"",plate:"",momo:""},me:null,online:false};
+  hcode:"",photo:null,sheet:null,meta:{},done:null,toast:null,apply:{name:"",phone:"",zone:"",bike:"",plate:"",momo:""},me:null,online:false};
 function set(p){Object.assign(R,p);render()}
 function toast(t){R.toast=t;render();clearTimeout(toast.h);toast.h=setTimeout(()=>{R.toast=null;render()},2600)}
 const fail=e=>{if(e.status===401||e.status===403&&R.screen!=="login"){set({screen:"login",rider:null,job:null,online:false});stopOnline()}toast(e.message)};
@@ -83,8 +84,8 @@ function startOnline(announce){
 function stopOnline(){if(watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watch);watch=null;clearInterval(poll);poll=null}
 async function fetchOffers(){
   if(!R.online||R.job||R.screen==="login")return;
-  try{const d=await call("rider/offers");R.offers=d.offers||[];
-    const nx=R.offers.find(o=>!R.skipped[o.id]);
+  try{const d=await call("rider/offers?area="+encodeURIComponent(R.rider.area||"near")+"&radius="+(R.rider.radius||8));R.offers=d.offers||[];R.meta=d;
+    const nx=R.offers.find(o=>o.payable&&!R.skipped[o.id]);
     if(nx&&!R.offer&&R.screen==="home"&&R.tab==="jobs")showOffer(nx);else render();
   }catch(e){if(e.status===401||e.status===403)fail(e)}
 }
@@ -154,6 +155,7 @@ function sApply(){
   if(a.sent)return `<div class="scroll" style="padding-top:40px;text-align:center">${icon("Done",60)}<h1 style="margin-top:16px">Application sent</h1><p class="muted" style="margin-top:8px">We'll check your details and text ${esc(a.phone)} when you're approved. Then sign in with that number.</p><button class="btn" style="margin-top:24px" data-act="tologin">Back to sign in</button></div>`;
   return `<div class="scroll" style="padding-top:14px"><button class="small" style="font-weight:800" data-act="tologin">← Back</button>
    <h1 style="margin-top:10px">Apply to ride</h1><p class="small muted" style="margin-top:6px;font-weight:600">You need a motorbike, a Ghana Card and a rider licence. We'll call you to check your documents.</p>
+   <label class="card row" style="margin-top:14px;cursor:pointer">${a.photo?`<img src="${a.photo}" style="width:56px;height:56px;border-radius:50%;object-fit:cover">`:icon("Camera",44)}<div style="flex:1"><b>${a.photo?"Photo added":"Add a clear photo of your face"}</b><div class="small muted" style="font-weight:700">Customers see it so they know who's at the door.</div></div><input type="file" accept="image/*" data-up="apply" style="display:none"></label>
    ${field("Full name",inp("ap_name",a.name,"As on your Ghana Card"))}
    ${field("Phone number",inp("ap_phone",a.phone,"24 555 0123","tel",'inputmode="tel"'))}
    ${field("Zone you want to ride",`<select id="ap_zone" style="width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;font:600 16px var(--f);background:#fff"><option value="">Choose a zone</option>${ZONES.map(z=>`<option ${a.zone===z?"selected":""}>${z}</option>`).join("")}</select>`)}
@@ -163,24 +165,27 @@ function sApply(){
    <button class="btn" style="margin-top:20px" data-act="apply" ${R.busy?"disabled":""}>${R.busy?"Sending…":"Send application"}</button></div>`;
 }
 function offerCard(j){
-  return `<button class="card" style="width:100%;text-align:left;margin-bottom:14px;display:block" data-act="offer" data-id="${esc(j.id)}">
-    <div class="row" style="flex-wrap:wrap;row-gap:6px"><span class="pill red">${j.stores.length} store${j.stores.length>1?"s":""} · ${j.n} items</span>${j.cold?`<span class="pill gold">Cold box</span>`:""}<b class="t" style="font-size:22px;margin-left:auto">${money(j.pay.total)}</b></div>
+  return `<button class="card" style="width:100%;text-align:left;margin-bottom:14px;display:block;${j.payable?"":"opacity:.65"}" data-act="${j.payable?"offer":"unpaid"}" data-id="${esc(j.id)}">
+    <div class="row" style="flex-wrap:wrap;row-gap:6px"><span class="pill ${j.stage===2?"green":"red"}">${STAGE_L[j.stage]||"Open"}</span><span class="pill">${j.stores.length} store${j.stores.length>1?"s":""} · ${j.n} item${j.n>1?"s":""}</span>${j.cold?`<span class="pill gold">Cold box</span>`:""}${j.payable?"":`<span class="pill">Waiting for payment</span>`}<b class="t" style="font-size:22px;margin-left:auto">${money(j.pay.total)}</b></div>
     <div style="font-weight:800;margin-top:10px">${esc(j.stores.map(s=>s.name).join(" + "))}</div>
-    <div class="small muted" style="font-weight:700;margin-top:2px">to ${esc(j.area)} · ${j.dist} km · about ${j.mins} min${j.away!=null?` · ${j.away} km from you`:""}</div></button>`;
+    <div class="small muted" style="font-weight:700;margin-top:2px">to ${esc(j.area)} · ${j.dist} km · about ${j.mins} min${j.near!=null&&R.rider.area!=="near"?` · ${j.near} km from ${esc(R.rider.area)}`:j.away!=null?` · ${j.away} km from you`:""}</div></button>`;
 }
+const areaName=()=>{const a=R.rider&&R.rider.area||"near";return a==="near"?"Near me":a==="all"?"All of Accra":a};
 function sJobs(){
   const on=R.online,st=R.stats||{},first=(R.rider&&R.rider.name||"").split(" ")[0];
   const hr=new Date().getHours(),greet=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   return `<div class="scroll">
    <div class="row" style="margin-top:4px"><div><div class="eb">${greet}, ${esc(first)}</div><h1 style="margin-top:4px">${on?"You're on.":"Ready to ride?"}</h1></div><div class="sp"></div><img src="${LOGO}" alt="" style="width:64px"></div>
    <div class="card row" style="margin-top:14px;background:${on?"var(--grn)":"#fff"};color:${on?"#fff":"var(--ink)"};${on?"border:0":""}">
-     <div style="flex:1"><h3>${on?"Online · "+esc(R.rider.zone||"Accra"):"You're offline"}</h3><div class="small" style="font-weight:700;margin-top:4px;opacity:.85">${on?"New trips appear here as orders are packed":"Go online to get offers near you"}</div></div>
+     <div style="flex:1"><h3>${on?"Online · "+esc(R.rider.zone||"Accra"):"You're offline"}</h3><div class="small" style="font-weight:700;margin-top:4px;opacity:.85">${on?"Live orders in your area show below":"Go online to get offers near you"}</div></div>
      <button class="toggle ${on?"on":""}" data-act="toggle" aria-label="Online"><i></i></button></div>
    <div class="row" style="margin-top:16px;gap:12px;align-items:stretch">
      <div class="stat"><div class="eb">Today</div><b>${money(st.today||0,false)}</b></div>
      <div class="stat"><div class="eb">Trips</div><b>${st.tripsToday||0}</b></div>
      <div class="stat"><div class="eb">Rating</div><b>${st.rating||"New"}</b></div></div>
-   ${on?`<h2 style="margin:22px 0 10px">Offers near you</h2>${R.offers.length?R.offers.map(offerCard).join(""):`<div class="card" style="text-align:center;padding:26px 16px">${icon("Time",44)}<h3 style="margin-top:10px">No trips right now</h3><p class="small muted" style="margin-top:4px;font-weight:600">Stay online. We check for new orders every 10 seconds.</p></div>`}`:
+   ${on?`<div class="row" style="margin:22px 0 10px"><h2 style="flex:1">Live orders</h2><button class="pill ink" data-act="area">${icon("Location",16)} ${esc(areaName())}${R.rider.area!=="all"?" · "+(R.rider.radius||8)+" km":""} ▾</button></div>
+   ${R.rider.area==="near"&&R.meta&&R.meta.located===false?`<div class="card" style="margin-bottom:12px;background:var(--yell)"><b class="small">Allow location to see orders near you, or pick an area.</b></div>`:""}
+   ${R.offers.length?R.offers.map(offerCard).join("")+`<p class="small muted" style="text-align:center">Tap a trip to take it. Once you accept, no other rider can.</p>`:`<div class="card" style="text-align:center;padding:26px 16px">${icon("Time",44)}<h3 style="margin-top:10px">No orders in ${esc(areaName())} right now</h3><p class="small muted" style="margin-top:4px;font-weight:600">${R.meta&&R.meta.total?`${R.meta.total} open order${R.meta.total>1?"s":""} elsewhere. Widen your area to see them.`:"Stay online. We check for new orders every 10 seconds."}</p>${R.meta&&R.meta.total?`<button class="btn ghost sm" style="margin-top:12px" data-act="setarea" data-a="all">Show all of Accra</button>`:""}</div>`}`:
    `<div class="card" style="margin-top:22px;background:var(--yell);border-color:#F3E2B3"><div class="row">${icon("Time",44)}<div><h3>Busy from 18:00</h3><div class="small" style="font-weight:700;margin-top:3px">After-work hauls peak 18:00 to 21:00.</div></div></div></div>`}
   </div>${nav()}`;
 }
@@ -225,6 +230,14 @@ function sPick(){
      <button class="tick ${c?"on":""}" data-act="tick" data-pid="${esc(x.pid)}" aria-label="Tick">${c?`<svg width="20" height="20" viewBox="0 0 20 20"><path d="M3,10 L8,15 L17,5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`:""}</button></div>`}).join("")}</div>
    <div class="row" style="margin-top:14px;font-weight:800">${icon("Bag",30)}<span class="small">Seal each bag with a FULLPOT sticker before you leave.</span></div>
    <button class="btn ${all?"":"ghost"}" style="margin-top:16px;${all?"":"opacity:.6"}" data-act="${all?"leavestore":"needall"}" ${R.busy?"disabled":""}>${all?(j.stop+1<j.stores.length?"Bags sealed · next store":"Bags sealed · go to "+esc(j.cust.name.split(" ")[0])):`Tick all ${its.length} items`}</button></div>`;
+}
+function sArea(){
+  const cur=R.rider.area||"near",rad=R.rider.radius||8;
+  return `<div class="sheet-bg" data-act="closesheet"><div class="sheet"><div class="grab"></div><h2>Where do you want orders?</h2>
+   <p class="small muted" style="font-weight:600;margin-top:4px">You'll see orders with a store or the customer in this area.</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:14px">${[["near","📍 Near me"],["all","All of Accra"],...ZONES.map(z=>[z,z])].map(([k,l])=>`<button class="pill ${cur===k?"ink":""}" data-act="setarea" data-a="${esc(k)}">${esc(l)}</button>`).join("")}</div>
+   ${cur!=="all"?`<div class="eb" style="margin-top:16px">Distance</div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${[3,5,8,12,20].map(k=>`<button class="pill ${rad===k?"ink":""}" data-act="setrad" data-r="${k}">${k} km</button>`).join("")}</div>`:""}
+   <button class="btn" style="margin-top:18px" data-act="closearea">Done</button></div></div>`;
 }
 function sProblem(){
   const x=R.job.items.find(i=>i.pid===R.sheet.pid),k=R.sheet.kind||"Out of stock";
@@ -298,12 +311,13 @@ function sMe(){
   const r=R.rider,st=R.stats||{},docs=r.docs||{},ini=r.name.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase();
   const D=[["ghana_card","Ghana Card"],["licence","Rider licence (A)"],["insurance","Bike insurance"],["roadworthy","Roadworthy"]];
   return `<div class="scroll"><div class="card row" style="margin-top:4px;box-shadow:var(--sh-2)">
-    <div style="width:64px;height:64px;border-radius:50%;background:var(--yell);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px">${esc(ini)}</div>
+    <label style="position:relative;cursor:pointer">${r.photo?`<img src="${r.photo}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;display:block">`:`<div style="width:64px;height:64px;border-radius:50%;background:var(--yell);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px">${esc(ini)}</div>`}<span style="position:absolute;right:-4px;bottom:-4px;background:var(--red);color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px">📷</span><input type="file" accept="image/*" data-up="photo" style="display:none"></label>
     <div style="flex:1"><h2>${esc(r.name)}</h2><div class="small muted" style="margin-top:3px">+233 ${esc(r.phone)} · ${esc(r.zone||"Accra")}</div></div></div>
    <div class="row" style="margin-top:16px;gap:12px;align-items:stretch"><div class="stat"><div class="eb">Rating</div><b>${st.rating||"New"}</b></div><div class="stat"><div class="eb">Trips</div><b>${st.trips||0}</b></div><div class="stat"><div class="eb">Balance</div><b>${money(st.balance||0,false)}</b></div></div>
    <div class="card" style="margin-top:16px"><div class="row">${icon("Delivery",38)}<div style="flex:1"><b>${esc(r.bike||"Motorbike")}</b><div class="small muted" style="font-weight:700">${esc(r.plate||"Plate not set")}</div></div><span class="pill green">Active</span></div></div>
    <h2 style="margin:22px 0 8px">Documents</h2>
-   <div class="card list" style="padding:2px 14px">${D.map(([k,l])=>{const v=docs[k]||"Not checked yet";return `<div class="li">${icon("Doc",30)}<div style="flex:1"><b>${l}</b><div class="small muted" style="font-weight:700">${esc(v)}</div></div>${/verified/i.test(v)?icon("Done",24):`<span class="pill ${/due|expired/i.test(v)?"red":""}">${/due|expired/i.test(v)?"Due":"Check"}</span>`}</div>`}).join("")}</div>
+   <p class="small muted" style="font-weight:600;margin-bottom:8px">Take a clear photo of each document. FullPot checks them and marks them verified.</p>
+   <div class="card list" style="padding:2px 14px">${D.map(([k,l])=>{const v=docs[k]||"No photo yet",has=(r.docPhotos||[]).includes(k);return `<div class="li">${icon("Doc",30)}<div style="flex:1"><b>${l}</b><div class="small muted" style="font-weight:700">${esc(v)}</div></div>${/verified/i.test(v)?icon("Done",24):""}<label class="pill ${has?"":"red"}" style="cursor:pointer">${has?"Replace":"Upload"}<input type="file" accept="image/*" data-up="doc" data-doc="${k}" style="display:none"></label></div>`}).join("")}</div>
    <div class="row" style="gap:12px;margin-top:18px"><a class="btn sm" style="flex:1" href="tel:112">${icon("Shield",22)} Emergency 112</a></div>
    <button class="small" style="display:block;margin:16px auto 0;font-weight:900;text-decoration:underline" data-act="logout">Log out</button></div>${nav()}`;
 }
@@ -320,7 +334,7 @@ function render(){
     case "handover":h=sHandover();break;
     case "done":h=sDone();break;
   }
-  if(R.sheet)h+=sProblem();
+  if(R.sheet)h+=R.sheet.area?sArea():sProblem();
   if(R.toast)h+=`<div class="toast" role="status">${esc(R.toast)}</div>`;
   const ae=document.activeElement,fid=ae&&ae.id,pos=fid&&ae.selectionStart;
   $("app").innerHTML=h;
@@ -333,8 +347,13 @@ document.addEventListener("input",e=>{const t=e.target;
   else if(t.id&&t.id.startsWith("ap_"))R.apply[t.id.slice(3)]=t.value;});
 document.addEventListener("change",async e=>{const t=e.target;
   if(t.id==="ap_zone")R.apply.zone=t.value;
+  if(t.dataset&&t.dataset.up&&t.files&&t.files[0]){const kind=t.dataset.up,doc=t.dataset.doc;
+    try{const data=await shrink(t.files[0],kind==="doc"?1400:480,kind==="doc"?.7:.75);
+      if(kind==="apply"){R.apply.photo=data;return render()}
+      toast("Uploading…");const d=await call("rider/profile",kind==="photo"?{photo:data}:{doc,data});R.rider=d.rider;render();toast(kind==="photo"?"Profile photo updated":"Document sent for checking")}
+    catch(x){toast(x.message||"Couldn't read that photo. Try again.")}return}
   if(t.id==="photo"&&t.files&&t.files[0]){try{R.photo=await shrink(t.files[0]);render()}catch(x){toast("Couldn't read that photo. Try again.")}}});
-function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.6))};im.onerror=no;im.src=u})}
+function shrink(file,max=900,qual=.6){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",qual))};im.onerror=no;im.src=u})}
 const cleanPhone=p=>String(p||"").replace(/\D/g,"").replace(/^233/,"").replace(/^0/,"");
 
 /* ---------- actions ---------- */
@@ -346,13 +365,19 @@ const A={
     R.busy=true;render();try{await call("rider/otp/verify",{phone:ph,code:c});R.busy=false;R.otpSent=false;R.code="";await load()}catch(e){R.busy=false;render();toast(e.message)}},
   toapply(){R.apply.phone=R.apply.phone||R.phone;set({screen:"apply"})},tologin(){R.apply.sent=false;set({screen:"login"})},
   async apply(){const a=R.apply,ph=cleanPhone(a.phone);if(a.name.trim().length<3)return toast("Enter your full name.");if(!/^[235]\d{8}$/.test(ph))return toast("Enter a Ghana mobile number.");if(!a.zone)return toast("Choose the zone you want to ride.");
-    R.busy=true;render();try{const d=await call("rider/apply",{...a,phone:ph,momo:cleanPhone(a.momo)||ph});R.busy=false;
+    R.busy=true;render();try{const d=await call("rider/apply",{...a,phone:ph,momo:cleanPhone(a.momo)||ph,sent:undefined});R.busy=false;
       if(d.status==="active"){R.phone=ph;set({screen:"login"});toast("You're already approved. Sign in with your number.")}else{a.sent=true;render()}}catch(e){R.busy=false;render();toast(e.message)}},
   async toggle(){const on=!R.online;try{await call("rider/online",{online:on});R.online=on;if(on){startOnline(true);toast("You're online.")}else{stopOnline();R.offers=[];R.offer=null}render()}catch(e){fail(e)}},
+  area(){set({sheet:{area:true}})},
+  closearea(){set({sheet:null});fetchOffers()},
+  async setarea(b){const a=b.dataset.a;R.rider.area=a;render();if(a==="near"&&!R.me)toast("Allow location so we can find orders near you.");
+    try{const d=await call("rider/profile",{area:a});R.rider=d.rider}catch(e){toast(e.message)}if(!R.sheet)fetchOffers();else render()},
+  async setrad(b){R.rider.radius=+b.dataset.r;render();try{const d=await call("rider/profile",{radius:+b.dataset.r});R.rider=d.rider;render()}catch(e){toast(e.message)}},
+  unpaid(){toast("The customer hasn't paid yet. You can take it once payment comes in.")},
   offer(b){const o=R.offers.find(x=>x.id===b.dataset.id);if(o){delete R.skipped[o.id];showOffer(o)}},
   skip(){if(!R.offer)return;R.skipped[R.offer.id]=1;R.offer=null;clearInterval(offerTimer);render();toast("Skipped. Skips don't lower your rating.")},
   async accept(){const id=R.offer.id;R.busy=true;render();try{const d=await call("rider/accept",{id});R.busy=false;clearInterval(offerTimer);R.offer=null;R.job=d.job;R.hcode="";R.photo=null;set({screen:screenFor(R.job)})}
-    catch(e){R.busy=false;clearInterval(offerTimer);R.offer=null;R.skipped[id]=1;render();toast(e.message);fetchOffers()}},
+    catch(e){R.busy=false;clearInterval(offerTimer);R.offer=null;R.skipped[id]=1;R.offers=R.offers.filter(o=>o.id!==id);render();toast(e.message);fetchOffers()}},
   async arrived(){await job("arrived");set({screen:"pick"})},
   async tick(b){const pid=b.dataset.pid,on=!R.job.checks[pid];R.job.checks[pid]=on?{ok:true}:undefined;if(!on)delete R.job.checks[pid];render();
     try{const d=await call("rider/job/check",{pid,ok:on});R.job=d.job;render()}catch(e){fail(e)}},
