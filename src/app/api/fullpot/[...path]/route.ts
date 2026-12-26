@@ -292,11 +292,12 @@ async function plusLeft(sb: Any, c: Any, rev?: Any) {
 const userOut = async (sb: Any, c: Any) => ({ ...publicUser(c), plusLeft: await plusLeft(sb, c) });
 
 /* ---------- Integrations ---------- */
-// FullPot's own keys: a FULLPOT_-prefixed Vercel env var, else the locked fullpot.secrets table.
-// Deliberately NOT the site-wide PAYSTACK_SECRET_KEY, which belongs to another product's account.
+// FullPot keys: a FULLPOT_-prefixed Vercel env var, else the site-wide one (payments use Zelvoo's Paystack account,
+// as the owner chose), else the locked fullpot.secrets table. A FULLPOT_PAYSTACK_SECRET_KEY set later takes over.
+const SHARED_KEYS = ['ARKESEL_API_KEY', 'PAYSTACK_SECRET_KEY'];
 const SECRET_CACHE: Record<string, string> = {};
 async function key(name: string) {
-  const env = process.env['FULLPOT_' + name] || (name === 'ARKESEL_API_KEY' ? process.env.ARKESEL_API_KEY : undefined);
+  const env = process.env['FULLPOT_' + name] || (SHARED_KEYS.includes(name) ? process.env[name] : undefined);
   if (env) return env;
   if (SECRET_CACHE[name] !== undefined) return SECRET_CACHE[name];
   const { data } = await db().from('secrets').select('value').eq('name', name).maybeSingle();
