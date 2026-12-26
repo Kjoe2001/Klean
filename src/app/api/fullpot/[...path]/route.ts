@@ -923,6 +923,53 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       });
       return json({ riders, payouts: pays || [], rates: (await riderCtx(sb)).rates });
     }
+    if (sub === 'finance') {
+      // Money view: delivered orders in the period, split into stores, riders, payment fees, refunds and FullPot's profit.
+      const from = q.get('from') ? new Date(String(q.get('from'))) : new Date(Date.now() - 30 * DAY * 1000);
+      const to = q.get('to') ? new Date(String(q.get('to'))) : new Date();
+      if (isNaN(+from) || isNaN(+to)) fail(400, 'Bad dates');
+      const [{ data: fs }, { data: os }, { data: st }, { data: rs }, { data: pays }, { data: open }] = await Promise.all([
+        sb.from('settings').select('value').eq('key', 'finance').maybeSingle(),
+        sb.from('orders').select('id,total,items,pay_method,pay_status,rider_id,rider_pay,rider_checks,rating,stores,created_at,delivered_at,customers(name)').eq('stage', 4).eq('cancelled', false)
+          .or(`and(delivered_at.gte.${from.toISOString()},delivered_at.lte.${to.toISOString()}),and(delivered_at.is.null,created_at.gte.${from.toISOString()},created_at.lte.${to.toISOString()})`).limit(20000),
+        sb.from('stores').select('id,name'), sb.from('riders').select('id,name,phone'),
+        sb.from('rider_payouts').select('rider_id,amount,status,created_at'),
+        sb.from('orders').select('total,stage,pay_status').eq('cancelled', false).lt('stage', 4).limit(5000)]);
+      const cfg = { card_pct: 1.95, ...(fs?.value || {}) };
+      const sName = (id: string) => (st || []).find((x: Any) => x.id === id)?.name || id;
+      const T = { orders: 0, sales: 0, refunds: 0, stores: 0, riders: 0, tips: 0, fees: 0, delivery: 0, profit: 0 };
+      const byStore: Record<string, Any> = {}, byRider: Record<string, Any> = {}, byDay: Record<string, Any> = {};
+      const rows: Any[] = [];
+      for (const o of os || []) {
+        const items = Array.isArray(o.items) ? o.items : [], checks = o.rider_checks || {};
+        let sub = 0, storeCost = 0, refund = 0;
+        const perStore: Record<string, number> = {};
+        for (const it of items) {
+          const line = (Number(it.unit) || 0) * (Number(it.qty) || 0);
+          sub += line;
+          if (checks[it.pid]?.action === 'refund') { refund += line; continue; }
+          storeCost += line; perStore[it.store] = (perStore[it.store] || 0) + line;
+        }
+        const total = Number(o.total) || 0, rider = Number(o.rider_pay) || 0, tip = Number(o.rating?.tip) || 0;
+        const cash = /cash/i.test(o.pay_method || '') || o.pay_status === 'cash';
+        const fee = cash ? 0 : Math.round(total * Number(cfg.card_pct) / 100 * 100) / 100;
+        const profit = total - refund - storeCost - rider - tip - fee;
+        T.orders++; T.sales += total; T.refunds += refund; T.stores += storeCost; T.riders += rider; T.tips += tip; T.fees += fee; T.delivery += Math.max(0, total - sub); T.profit += profit;
+        for (const [sid, v] of Object.entries(perStore)) { const g = byStore[sid] ||= { id: sid, name: sName(sid), orders: 0, items: 0, amount: 0 }; g.orders++; g.amount += v; g.items += items.filter((i: Any) => i.store === sid && checks[i.pid]?.action !== 'refund').reduce((a: number, i: Any) => a + (Number(i.qty) || 0), 0); }
+        if (o.rider_id) { const g = byRider[o.rider_id] ||= { id: o.rider_id, name: (rs || []).find((x: Any) => x.id === o.rider_id)?.name || 'Rider', trips: 0, pay: 0, tips: 0 }; g.trips++; g.pay += rider; g.tips += tip; }
+        const d = String(o.delivered_at || o.created_at).slice(0, 10), g = byDay[d] ||= { d, orders: 0, sales: 0, profit: 0 }; g.orders++; g.sales += total; g.profit += profit;
+        rows.push({ id: o.id, at: o.delivered_at || o.created_at, customer: o.customers?.name || '', pay: o.pay_method, total, refund, stores: storeCost, rider, tip, fee, profit, storeIds: Object.keys(perStore).map(sName).join(' + ') });
+      }
+      for (const g of Object.values(byRider)) { const ps = (pays || []).filter((p: Any) => p.rider_id === g.id && p.status === 'paid'); g.paidOut = ps.reduce((a: number, p: Any) => a + Number(p.amount), 0); }
+      const r2c = (n: number) => Math.round(n * 100) / 100;
+      Object.keys(T).forEach(k => { if (k !== 'orders') (T as Any)[k] = r2c((T as Any)[k]); });
+      return json({ from: from.toISOString(), to: to.toISOString(), cfg, totals: T,
+        stores: Object.values(byStore).map((g: Any) => ({ ...g, amount: r2c(g.amount) })).sort((a: Any, b: Any) => b.amount - a.amount),
+        riders: Object.values(byRider).map((g: Any) => ({ ...g, pay: r2c(g.pay), tips: r2c(g.tips) })).sort((a: Any, b: Any) => b.pay - a.pay),
+        days: Object.values(byDay).sort((a: Any, b: Any) => a.d.localeCompare(b.d)).map((g: Any) => ({ ...g, sales: r2c(g.sales), profit: r2c(g.profit) })),
+        orders: rows.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(r => ({ ...r, profit: r2c(r.profit) })),
+        open: { count: (open || []).length, value: r2c((open || []).reduce((a: number, o: Any) => a + Number(o.total), 0)), unpaid: (open || []).filter((o: Any) => !['paid', 'cash'].includes(o.pay_status)).length } });
+    }
     if (sub === 'rider-photos') {
       const { data: rp } = await sb.from('riders').select('photo,doc_photos').eq('id', str(q.get('id'), 60)).maybeSingle();
       return json({ photo: rp?.photo || null, docs: rp?.doc_photos || {} });
@@ -1098,6 +1145,12 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const st = ['paid', 'rejected', 'requested'].includes(body.status) ? body.status : 'paid';
       await sb.from('rider_payouts').update({ status: st, note: str(body.note, 200) || null, paid_at: st === 'paid' ? new Date().toISOString() : null }).eq('id', Number(body.id));
       await audit('payout', { id: body.id, status: st });
+      return json({ ok: true });
+    }
+    if (sub === 'finance-settings') {
+      const v = { card_pct: Math.max(0, Math.min(10, Number(body.card_pct) || 0)) };
+      await sb.from('settings').upsert({ key: 'finance', value: v, updated_at: new Date().toISOString() });
+      await audit('finance_settings', v);
       return json({ ok: true });
     }
     if (sub === 'rider-pay') {

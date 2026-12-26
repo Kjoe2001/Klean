@@ -100,7 +100,7 @@
     go(tab);
   }
   function navBar(counts) {
-    const T = [["overview", "Overview"], ["orders", "Orders"], ["riders", "Riders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["support", "Support"], ["settings", "Settings"]];
+    const T = [["overview", "Overview"], ["money", "Money"], ["orders", "Orders"], ["riders", "Riders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["support", "Support"], ["settings", "Settings"]];
     $("#nav").innerHTML = T.map(([k, t]) => `<button data-t="${k}"${tab === k ? " aria-current=page" : ""}>${t}${counts && counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("");
     $("#nav").onclick = e => { const b = e.target.closest("button"); if (b) go(b.dataset.t); };
   }
@@ -108,7 +108,7 @@
   function go(t) {
     tab = t; clearInterval(timer); navBar(counts);
     const main = $("#main"); main.innerHTML = `<p class="muted">Loading…</p>`;
-    const V = { overview, orders, riders, customers, activity, notify, catalog, support, settings }[t];
+    const V = { overview, money, orders, riders, customers, activity, notify, catalog, support, settings }[t];
     const run = () => V(main).catch(e => { if (e.message !== "signed out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
     run();
     if (["overview", "activity", "orders", "riders"].includes(t)) timer = setInterval(() => { if (!document.querySelector(".modal")) run(); }, 10000);
@@ -174,6 +174,61 @@
     try { const r = await call("admin/riders"); sel.innerHTML = `<option value="">Choose a rider</option>` + r.riders.filter(x => x.status === "active").map(x => `<option value="${esc(x.id)}">${esc(x.name)}${x.online ? " · online" : ""}${x.active ? " · on a trip" : ""}</option>`).join(""); } catch (e) { sel.innerHTML = `<option>${esc(e.message)}</option>`; }
     el.querySelector("#as").onclick = async () => { if (!sel.value) return toast("Choose a rider"); try { await call("admin/assign", { order: o.id, rider_id: sel.value }); toast("Rider assigned"); m.remove(); go("orders"); } catch (e) { toast(e.message); } };
     const ua = el.querySelector("#ua"); if (ua) ua.onclick = async () => { if (!confirm("Remove the rider from " + o.id + "? The trip goes back to the offer list.")) return; try { await call("admin/assign", { order: o.id, rider_id: null }); toast("Rider removed"); m.remove(); go("orders"); } catch (e) { toast(e.message); } };
+  }
+  async function money(main) {
+    const P = money.p || "30d", now = new Date(), day0 = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+    let from, to = new Date();
+    if (P === "today") from = day0(now);
+    else if (P === "7d") from = day0(Date.now() - 6 * 864e5);
+    else if (P === "30d") from = day0(Date.now() - 29 * 864e5);
+    else if (P === "month") from = new Date(now.getFullYear(), now.getMonth(), 1);
+    else if (P === "last") { from = new Date(now.getFullYear(), now.getMonth() - 1, 1); to = new Date(now.getFullYear(), now.getMonth(), 1); }
+    else if (P === "all") from = new Date(2024, 0, 1);
+    else { from = new Date(money.from + "T00:00:00"); to = new Date(money.to + "T23:59:59"); }
+    const r = await call(`admin/finance?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
+    money.data = r;
+    const t = r.totals, margin = t.sales ? Math.round(t.profit / t.sales * 1000) / 10 : 0;
+    const seg = (v, c, l) => t.sales > 0 && v > 0 ? `<div title="${l}: ${gh(v)}" style="width:${Math.max(.5, v / t.sales * 100)}%;background:${c}"></div>` : "";
+    const maxD = Math.max(1, ...r.days.map(d => d.sales));
+    const pt = (v, cls = "") => `<td class="${cls}" style="text-align:right">${gh(v)}</td>`;
+    main.innerHTML = `<div class="card"><h2>Money</h2>
+      <div class="bar">${[["today", "Today"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["month", "This month"], ["last", "Last month"], ["all", "All time"], ["custom", "Custom"]].map(([k, l]) => `<button class="btn ${k === P ? "g" : "o"} s" data-p="${k}">${l}</button>`).join("")}
+      ${P === "custom" ? `<input type="date" id="mf" value="${esc(money.from || "")}" style="width:auto"> to <input type="date" id="mt" value="${esc(money.to || "")}" style="width:auto"><button class="btn g s" id="mgo">Show</button>` : ""}</div>
+      <p class="muted">Delivered orders only, ${esc(new Date(r.from).toLocaleDateString("en-GB"))} to ${esc(new Date(r.to).toLocaleDateString("en-GB"))}. Cancelled orders are left out.${r.open.count ? ` Not counted yet: ${r.open.count} open order${r.open.count > 1 ? "s" : ""} worth ${gh(r.open.value)}${r.open.unpaid ? ` (${r.open.unpaid} not paid yet)` : ""}.` : ""}</p></div>
+      <div class="grid">
+        <div class="stat"><b>${gh(t.sales)}</b><span>Customers paid (${t.orders} order${t.orders === 1 ? "" : "s"})</span></div>
+        <div class="stat"><b>${gh(t.stores)}</b><span>Goes to stores (groceries)</span></div>
+        <div class="stat"><b>${gh(t.riders + t.tips)}</b><span>Rider pay${t.tips ? ` (incl. ${gh(t.tips)} tips)` : ""}</span></div>
+        <div class="stat"><b>${gh(t.fees)}</b><span>Payment fees (${esc(r.cfg.card_pct)}% on MoMo/card)</span></div>
+        <div class="stat"><b>${gh(t.refunds)}</b><span>Refunds for items left out</span></div>
+        <div class="stat live" style="${t.profit < 0 ? "background:#fde0dc" : ""}"><b style="color:${t.profit < 0 ? "#a3200f" : "#0b6b3a"}">${gh(t.profit)}</b><span>FullPot profit · ${margin}% of sales${t.orders ? ` · ${gh(t.profit / t.orders)} per order` : ""}</span></div></div>
+      <div class="card"><h2>Where each cedi goes</h2>
+        <div style="display:flex;height:28px;border-radius:8px;overflow:hidden;background:#eee">${seg(t.stores, "#0f4d33", "Stores")}${seg(t.riders + t.tips, "#ffc52e", "Riders")}${seg(t.fees, "#7a6f66", "Fees")}${seg(t.refunds, "#e5a29a", "Refunds")}${seg(Math.max(0, t.profit), "#e5341d", "FullPot profit")}</div>
+        <p class="muted" style="margin-top:8px"><span style="color:#0f4d33">■</span> Stores ${t.sales ? Math.round(t.stores / t.sales * 100) : 0}% &nbsp; <span style="color:#d4a017">■</span> Riders ${t.sales ? Math.round((t.riders + t.tips) / t.sales * 100) : 0}% &nbsp; <span style="color:#7a6f66">■</span> Fees ${t.sales ? Math.round(t.fees / t.sales * 100) : 0}% &nbsp; <span style="color:#e5a29a">■</span> Refunds ${t.sales ? Math.round(t.refunds / t.sales * 100) : 0}% &nbsp; <span style="color:#e5341d">■</span> FullPot ${margin}%</p>
+        <p class="muted">Delivery and service fees collected from customers: ${gh(t.delivery)}.</p></div>
+      ${r.days.length > 1 ? `<div class="card"><h2>By day</h2><div class="chart">${r.days.map(d => `<div style="height:${d.sales / maxD * 100}%;position:relative;background:#F6D3CB" title="${d.d}: ${d.orders} orders, sales ${gh(d.sales)}, profit ${gh(d.profit)}"><i style="position:absolute;left:0;right:0;bottom:0;height:${Math.max(0, d.profit) / Math.max(d.sales, 1) * 100}%;background:#e5341d;border-radius:4px"></i><span>${d.d.slice(8)}</span></div>`).join("")}</div><p class="muted" style="margin-top:26px">Full bar = sales, red part = FullPot profit.</p></div>` : ""}
+      <div class="two"><div class="card"><h2>Stores</h2><table><tr><th>Store</th><th>Orders</th><th>Items</th><th style="text-align:right">Made</th></tr>
+        ${r.stores.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.orders}</td><td>${x.items}</td>${pt(x.amount)}</tr>`).join("") || `<tr><td colspan=4 class="muted">No delivered orders in this period.</td></tr>`}
+        ${r.stores.length ? `<tr><td colspan=3><b>Total to stores</b></td>${pt(t.stores, "b")}</tr>` : ""}</table><p class="muted">What FullPot owes each store for the groceries in delivered orders.</p></div>
+      <div class="card"><h2>Riders</h2><table><tr><th>Rider</th><th>Trips</th><th style="text-align:right">Pay</th><th style="text-align:right">Tips</th><th style="text-align:right">Paid out (all time)</th></tr>
+        ${r.riders.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.trips}</td>${pt(x.pay)}${pt(x.tips)}${pt(x.paidOut)}</tr>`).join("") || `<tr><td colspan=5 class="muted">No rider trips in this period.</td></tr>`}</table><p class="muted">Balances and payout requests are in the Riders tab.</p></div></div>
+      <div class="card"><h2>Each order <button class="btn o s" id="csv" style="float:right">Download spreadsheet (CSV)</button></h2>
+        <table><tr><th>Order</th><th>Delivered</th><th>Customer</th><th>Stores</th><th style="text-align:right">Paid</th><th style="text-align:right">Stores</th><th style="text-align:right">Rider</th><th style="text-align:right">Fees</th><th style="text-align:right">Refund</th><th style="text-align:right">Profit</th></tr>
+        ${r.orders.slice(0, 300).map(o => `<tr><td><b>${esc(o.id)}</b></td><td>${when(o.at)}</td><td>${esc(o.customer)}</td><td>${esc(o.storeIds)}</td>${pt(o.total)}${pt(o.stores)}${pt(o.rider + o.tip)}${pt(o.fee)}${pt(o.refund)}<td style="text-align:right;font-weight:800;color:${o.profit < 0 ? "#a3200f" : "#0b6b3a"}">${gh(o.profit)}</td></tr>`).join("") || `<tr><td colspan=10 class="muted">No delivered orders in this period.</td></tr>`}</table>
+        ${r.orders.length > 300 ? `<p class="muted">Showing the latest 300. The spreadsheet has all ${r.orders.length}.</p>` : ""}</div>
+      <div class="card"><h2>Settings</h2><label>Payment fee on MoMo and card payments (%)</label><input id="fee" type="number" step="0.05" min="0" max="10" value="${esc(r.cfg.card_pct)}" style="max-width:140px">
+        <p class="muted">Paystack's fee for Ghana mobile money is usually about 1.95%. Cash on delivery has no fee. Rider pay rates are set in the Riders tab.</p><div class="bar"><button class="btn g" id="fsv">Save</button></div></div>`;
+    main.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { money.p = b.dataset.p; if (money.p === "custom" && !money.from) { money.from = new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10); money.to = new Date().toISOString().slice(0, 10); } go("money"); });
+    const mg = main.querySelector("#mgo"); if (mg) mg.onclick = () => { money.from = main.querySelector("#mf").value; money.to = main.querySelector("#mt").value; if (!money.from || !money.to) return toast("Choose both dates"); go("money"); };
+    main.querySelector("#fsv").onclick = async () => { try { await call("admin/finance-settings", { card_pct: Number(main.querySelector("#fee").value) }); toast("Saved"); go("money"); } catch (e) { toast(e.message); } };
+    main.querySelector("#csv").onclick = () => {
+      const q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`, n = v => (Math.round(v * 100) / 100).toFixed(2);
+      const lines = [["Order", "Delivered", "Customer", "Stores", "Payment", "Customer paid", "To stores", "Rider pay", "Tip", "Payment fee", "Refund", "FullPot profit"].map(q).join(",")]
+        .concat(r.orders.map(o => [o.id, new Date(o.at).toLocaleString("en-GB"), o.customer, o.storeIds, o.pay, n(o.total), n(o.stores), n(o.rider), n(o.tip), n(o.fee), n(o.refund), n(o.profit)].map(q).join(",")));
+      lines.push(["TOTAL", "", "", "", "", n(t.sales), n(t.stores), n(t.riders), n(t.tips), n(t.fees), n(t.refunds), n(t.profit)].map(q).join(","));
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv" }));
+      a.download = `fullpot-money-${new Date(r.from).toISOString().slice(0, 10)}-to-${new Date(r.to).toISOString().slice(0, 10)}.csv`; a.click();
+    };
   }
   async function riders(main) {
     const r = await call("admin/riders"); riders.list = r.riders;
