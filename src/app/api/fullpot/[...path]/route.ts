@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import Anthropic from '@anthropic-ai/sdk';
 import crypto from 'crypto';
+import { alertMail, ticketMail, riderAppMail, codeMail, signInMail, pwChangedMail } from './mail';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -79,7 +80,6 @@ async function sendEmail(to: string, subject: string, html: string) {
   if (!r.ok) console.error('resend', r.status, (await r.text()).slice(0, 300));
   return r.ok;
 }
-const mailBox = (title: string, body: string) => `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #eadfd3;border-radius:16px"><h2 style="color:#e5361f;margin:0 0 12px">FullPot Admin</h2><h3 style="margin:0 0 8px">${title}</h3>${body}<p style="color:#7a6f66;font-size:12px;margin-top:20px">If this wasn't you, change your password in FullPot Admin → Settings and use "Sign out everywhere".</p></div>`;
 async function adminCode(sb: Any, adminId: string, purpose: 'login' | 'reset', ip: string) {
   const code = String(crypto.randomInt(100000, 1000000));
   await sb.from('admin_codes').update({ used: true }).eq('admin_id', adminId).eq('purpose', purpose).eq('used', false);
@@ -278,7 +278,7 @@ async function teamAlert(sb: Any, key: string, kind: string, level: 'info' | 'wa
   const { data } = await sb.from('alerts').upsert({ key, kind, level, message, order_id: ids.order_id || null, store_id: ids.store_id || null, rider_id: ids.rider_id || null, status: opts.quiet ? 'resolved' : 'open', resolved_at: opts.quiet ? new Date().toISOString() : null, resolved_by: opts.quiet ? 'auto' : null }, { onConflict: 'key', ignoreDuplicates: true }).select('id');
   const fresh = !!(data && data.length);
   if (fresh && !opts.quiet && opts.email !== false && level !== 'info') {
-    for (const e of await adminEmails(sb)) await sendEmail(e, (level === 'urgent' ? 'URGENT: ' : '') + 'FULLPOT needs attention', mailBox(level === 'urgent' ? 'Urgent' : 'Needs attention', `<p>${message.replace(/</g, '&lt;')}</p><p>Open FULLPOT Admin → Support to see it and mark it done.</p>`)).catch(() => null);
+    for (const e of await adminEmails(sb)) { const m = alertMail(kind, level, message, ids.order_id); await sendEmail(e, m.subject, m.html).catch(() => null); }
   }
   return fresh;
 }
@@ -419,7 +419,7 @@ async function sweep(sb: Any) {
 }
 async function newTicket(sb: Any, row: Any, who: string) {
   const { data } = await sb.from('support').insert({ ...row, status: 'open', updated_at: new Date().toISOString() }).select('id').single();
-  for (const e of await adminEmails(sb)) await sendEmail(e, `New FULLPOT ${row.source === 'customer' ? 'complaint' : row.source + ' message'}: ${row.category}`, mailBox(`${row.category}${row.order_id ? ' · ' + row.order_id : ''}`, `<p><b>${who.replace(/</g, '')}</b> wrote:</p><p>${String(row.message).replace(/</g, '&lt;')}</p><p>Reply in FULLPOT Admin → Support (#${data?.id}).</p>`)).catch(() => null);
+  for (const e of await adminEmails(sb)) { const m = ticketMail(row.source, row.category, who, String(row.message), row.order_id || null, data?.id, !!row.photo); await sendEmail(e, m.subject, m.html).catch(() => null); }
   return data;
 }
 async function myTickets(sb: Any, by: Any) {
@@ -1101,7 +1101,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     if (error) fail(400, "We couldn't save your application. Please try again.");
     await logEvent(sb, { type: 'rider_applied', data: { name, phone: phone.slice(0, 2) + '•••' + phone.slice(-4), zone: str(body.zone, 60) }, ip, ua });
     const { data: ads } = await sb.from('admins').select('email').not('email', 'is', null);
-    for (const a of ads || []) await sendEmail(a.email, 'New FullPot rider application', mailBox('New rider application', `<p><b>${name.replace(/</g, '')}</b> applied to ride (${str(body.zone, 60).replace(/</g, '') || 'no zone'}). Approve them in FullPot Admin → Riders.</p>`)).catch(() => false);
+    for (const a of ads || []) { const m = riderAppMail(name, str(body.zone, 60)); await sendEmail(a.email, m.subject, m.html).catch(() => false); }
     return json({ ok: true, status: 'pending' });
   }
   if (route === 'rider/otp/send' && method === 'POST') {
@@ -1410,7 +1410,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   /* ----- Admin ----- */
   const adminSession = async (a: Any) => {
     await logEvent(sb, { type: 'admin_login', data: { admin: a.username, device: device(ua) }, ip, ua });
-    if (a.email) await sendEmail(a.email, 'New sign-in to FullPot Admin', mailBox('New sign-in', `<p>${a.name} signed in on ${device(ua)} (IP ${ip}) at ${new Date().toUTCString()}.</p>`)).catch(() => false);
+    if (a.email) { const m = signInMail(a.name, device(ua), ip); await sendEmail(a.email, m.subject, m.html).catch(() => false); }
     return setCookie(json({ admin: { id: a.id, username: a.username, name: a.name, email: a.email } }), ADMIN, sign({ t: 'a', id: a.id, u: a.username, n: a.name, sv: a.session_ver, exp: Math.floor(Date.now() / 1000) + 12 * 3600 }), 12 * 3600);
   };
   if (route === 'admin/login' && method === 'POST') {
@@ -1421,7 +1421,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     if (!a || !a.ok) { await logEvent(sb, { type: 'admin_login_fail', data: { u: str(body.username, 60), device: device(ua) }, ip, ua }); fail(401, 'Wrong username, email or password.'); }
     if (a.twofa && a.email && process.env.RESEND_API_KEY) {
       const code = await adminCode(sb, a.id, 'login', ip);
-      const sent = await sendEmail(a.email, 'Your FullPot Admin sign-in code', mailBox('Sign-in code', `<p>Your code is</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px">${code}</p><p>It expires in 10 minutes. Requested from ${device(ua)} (IP ${ip}).</p>`));
+      const cm = codeMail('login', code, device(ua), ip); const sent = await sendEmail(a.email, cm.subject, cm.html);
       if (!sent) fail(502, "We couldn't email your sign-in code. Try again in a minute.");
       const masked = a.email.replace(/^(.).*(@.*)$/, '$1•••$2');
       return json({ need_code: true, email: masked, ticket: sign({ t: 'pre', id: a.id, exp: Math.floor(Date.now() / 1000) + 600 }) });
@@ -1441,7 +1441,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const { data: rows } = await sb.from('admins').select('id,name,email,username');
       const a = (rows || []).find((r: Any) => r.email && (r.username.toLowerCase() === login || r.email.toLowerCase() === login));
       await logEvent(sb, { type: 'admin_reset_requested', data: { u: login.slice(0, 60), found: !!a }, ip, ua });
-      if (a) { const code = await adminCode(sb, a.id, 'reset', ip); await sendEmail(a.email, 'Reset your FullPot Admin password', mailBox('Password reset code', `<p>Your reset code is</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px">${code}</p><p>It expires in 10 minutes. Requested from ${device(ua)} (IP ${ip}).</p>`)); }
+      if (a) { const code = await adminCode(sb, a.id, 'reset', ip); const cm = codeMail('reset', code, device(ua), ip); await sendEmail(a.email, cm.subject, cm.html); }
     }
     return json({ ok: true, message: 'If that account has an email address, a reset code is on its way.' });
   }
@@ -1973,7 +1973,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const sv = a.row.session_ver + 1;
       await sb.from('admins').update({ session_ver: sv }).eq('id', a.id);
       await audit('password', {});
-      if (a.row.email) await sendEmail(a.row.email, 'Your FullPot Admin password was changed', mailBox('Password changed', `<p>Your password was changed from ${device(ua)} (IP ${ip}). Other devices were signed out.</p>`)).catch(() => false);
+      if (a.row.email) { const m = pwChangedMail(device(ua), ip); await sendEmail(a.row.email, m.subject, m.html).catch(() => false); }
       return setCookie(json({ ok: true }), ADMIN, sign({ t: 'a', id: a.id, u: a.row.username, n: a.row.name, sv, exp: Math.floor(Date.now() / 1000) + 12 * 3600 }), 12 * 3600);
     }
   }

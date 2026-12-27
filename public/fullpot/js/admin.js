@@ -97,7 +97,12 @@
     app.innerHTML = `<header><img src="img/fp-logo.svg" alt=""><div><b>FullPot Admin</b><br><small>Live platform activity</small></div><span class="sp"></span><small>${esc(me.name)}</small><button class="btn o s" id="lo">Sign out</button></header>
       <nav id="nav"></nav><main id="main"></main>`;
     $("#lo").onclick = async () => { await call("admin/logout", {}).catch(() => {}); me = null; login(); };
+    // Links from FULLPOT emails: ?tab=support, ?tab=orders&q=FP-123
+    const qs = new URLSearchParams(location.search), qt = qs.get("tab"), qo = qs.get("q");
+    if (["overview", "money", "revenue", "orders", "riders", "customers", "activity", "notify", "catalog", "partners", "support", "settings"].includes(qt)) tab = qt;
+    if (qt || qo) history.replaceState(null, "", location.pathname);
     go(tab);
+    if (qo && /^FP-\d+$/.test(qo)) call("admin/orders?q=" + encodeURIComponent(qo)).then(x => { const o = (x.orders || []).find(y => y.id === qo); if (o) orderModal(o); }).catch(() => {});
   }
   function navBar(counts) {
     const T = [["overview", "Overview"], ["money", "Money"], ["revenue", "Revenue"], ["orders", "Orders"], ["riders", "Riders"], ["customers", "Customers"], ["activity", "Activity"], ["notify", "Notifications"], ["catalog", "Catalogue"], ["partners", "Partners"], ["support", "Support"], ["settings", "Settings"]];
