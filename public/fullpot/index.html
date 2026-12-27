@@ -290,6 +290,13 @@ textarea{border:0;background:var(--card);border-radius:14px;padding:12px 14px;fo
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
 .sw:checked{background:var(--ok)}.sw:checked::after{left:23px}
 .nt .nd{width:8px;height:8px;border-radius:50%;flex:none}.nt.un .nd{background:var(--red)}.nt.un b{font-weight:800}
+.nt .ntx{flex:1;min-width:0}.nt .ntx small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mut)}
+.nt .chev{font-style:normal;font-size:22px;color:var(--mut);flex:none}.nt .tm{flex:none;align-self:flex-start;margin-top:2px}
+.nfull{background:var(--card);border-radius:22px;padding:20px 18px;margin-top:12px;box-shadow:0 1px 0 var(--line)}
+.nk{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
+.nfull h1{font-size:22px;line-height:1.25;margin:12px 0 4px}.nwhen{color:var(--mut);font-size:13px;margin:0 0 14px}
+.nbody{font-size:16px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.nfull+.cta,.nfull+.btn2,.nfull~.btn2{margin-top:12px}
 .tm{color:var(--mut);font-size:12px;flex:none}
 .faq details{border-bottom:1px solid var(--line);padding:14px 16px}.faq details:last-child{border:0}
 .faq summary{font-weight:700;cursor:pointer;font-size:14.5px}.faq p{margin:8px 0 0;color:var(--mut);font-size:13.5px}
@@ -1102,7 +1109,7 @@ const fmtPhone=p=>"+233 "+p.slice(0,2)+" "+p.slice(2,5)+" "+p.slice(5);
 const mask=p=>"•••• "+p.slice(-4);
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),2600)}
 function note(title,body,kind="order"){if(kind==="deal"&&!S.prefs.notif.deals)return;if(kind==="order"&&!S.prefs.notif.orders)return;
-  const d=new Date();S.inbox.unshift({title,body,at:d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"),read:false});toast(title)}
+  const d=new Date();S.inbox.unshift({title,body,kind,iso:d.toISOString(),at:d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"),read:false});toast(title)}
 const unread=()=>S.inbox.filter(n=>!n.read).length;
 const mealAvoid=m=>AVOID.filter(([k])=>S.prefs.avoid.includes(k)&&m.i[k]).map(a=>a[1]);
 
@@ -1207,7 +1214,31 @@ function notifset(){const n=S.prefs.notif;
 }
 function notif(){
   return `${back(ret==="account"?"account":"home","Notifications",S.inbox.length?`<button class="ghost2" data-act="readall">Mark read</button>`:"")}
-  ${S.inbox.length?`<div class="list">${S.inbox.map(n=>`<div class="row nt${n.read?"":" un"}"><span class="nd"></span><span><b>${esc(n.title)}</b><small>${esc(n.body)}</small></span><small class="tm">${esc(n.at)}</small></div>`).join("")}</div>`:`<div class="empty"><p>You're all caught up.</p></div>`}`;
+  ${S.inbox.length?`<div class="list">${S.inbox.map((n,i)=>`<button class="row nt${n.read?"":" un"}" data-nt="${i}" aria-label="Open: ${esc(n.title)}"><span class="nd"></span><span class="ntx"><b>${esc(n.title)}</b><small>${esc(n.body)}</small></span><small class="tm">${esc(n.at)}</small><i class="chev" aria-hidden="true">›</i></button>`).join("")}</div>`:`<div class="empty"><p>You're all caught up.</p></div>`}`;
+}
+/* ---------- One notification, in full ---------- */
+let curNote=null;
+const NKIND={order:["Order update","#e3f3ea","#11804d"],update:["Message from FULLPOT","#e8eefc","#2b4fae"],deal:["Offer","#fff3d6","#8a5a00"]};
+function noteView(){
+  const n=curNote;if(!n)return notif();
+  const k=NKIND[n.kind]||NKIND.update,ids=[...new Set(String(n.title+" "+n.body).match(/FP-\d{5,}/g)||[])].filter(id=>S.orders.some(o=>o.id===id));
+  const when=n.iso?new Date(n.iso).toLocaleString("en-GB",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}):n.at||"";
+  const help=/help=1/.test(n.url||"")||/support|complaint|refund/i.test(n.title);
+  return `${back("notif","Notification")}
+  <article class="nfull"><span class="nk" style="background:${k[1]};color:${k[2]}">${esc(k[0])}</span>
+   <h1>${esc(n.title)}</h1>${when?`<p class="nwhen">${esc(when)}</p>`:""}
+   <div class="nbody">${esc(n.body||"")}</div></article>
+  ${ids.map(id=>`<button class="cta" data-trk="${esc(id)}">Track order ${esc(id)}</button>`).join("")}
+  ${help?`<button class="btn2${ids.length?" out":""}" data-go="help">Open Help and your messages</button>`:""}
+  ${n.kind==="deal"&&!ids.length?`<button class="cta" data-go="home">Start shopping</button>`:""}
+  <button class="btn2 out" data-go="notif">All notifications</button>`;
+}
+function openNote(n){
+  if(!S.user)return;
+  let f=n&&n.nid?S.inbox.find(x=>x.sid===+n.nid):null;
+  if(!f&&n&&n.nid){FP.syncInbox().then(()=>{const g=S.inbox.find(x=>x.sid===+n.nid);curNote=g||{title:n.title||"Notification",body:n.body||"",kind:n.kind,url:n.url};if(g){g.read=true;FP.readNote(g.sid)}go("note")});return}
+  f=f||n;if(!f||!f.title)return go("notif");
+  f.read=true;if(f.sid)FP.readNote(f.sid);curNote=f;go("note");
 }
 const FAQ=[["How does the budget work?","You set the most you want to spend. The app picks items and brands so the total, with delivery and fees, stays at or under it."],["Why is more money held than my total?","Shelf prices can change. We hold up to 5% extra, never above your budget, and release anything not used once your items are packed."],["What if an item is out of stock?","The picker uses the backup shown in your basket, calls you, or refunds it, depending on what you chose at checkout."],["How much is delivery?","It depends on how far the store is. Shared delivery slots cost half the fee of as-soon-as-possible."],["Can I cancel?","Yes, free of charge until a shopper starts picking your order."]];
 const HCATS=["Missing item","Wrong item","Damaged or spoiled","Late delivery","Rider behaviour","Payment or refund","Other"];
@@ -1307,6 +1338,8 @@ function flowClick(e){
     if(pids.length>=(o.items||[]).length)return toast("You need to keep at least one item. To stop everything, cancel the order."),true;
     if(!confirm(`Take ${pids.length} item${pids.length>1?"s":""} out of order ${o.id}?`))return true;
     t.disabled=true;FP.removeItems(o,pids).then(ok=>{t.disabled=false;if(ok)go("track")});return true}
+  if(d.nt!==undefined){openNote(S.inbox[+d.nt]);return true}
+  if(d.trk){const i=S.orders.findIndex(o=>o.id===d.trk);if(i<0)return toast("Order not found"),true;S.orders.unshift(S.orders.splice(i,1)[0]);go("track");return true}
   if(d.helpo!==undefined){S.helpOrder=d.helpo;go("help");return true}
   if(d.ea!==undefined){editAddr=+d.ea;if(S.tab==="checkout")ret="checkout";else if(S.tab!=="addrs")ret="account";go("addrform");return true}
   if(d.pdef!==undefined){S.pays.forEach((p,i)=>p.def=i===+d.pdef);render();return true}
@@ -1322,7 +1355,7 @@ function flowClick(e){
   if(d.go){if(["addrs","pays"].includes(d.go)&&S.tab==="checkout")ret="checkout";else if(["addrs","pays","notif"].includes(d.go)&&S.tab==="account")ret="account";else if(d.go==="notif")ret=S.tab;}
   return false;
 }
-const FLOW={meal:mealView,onboard,signup,otp,account,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite,plus,change};
+const FLOW={note:noteView,meal:mealView,onboard,signup,otp,account,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite,plus,change};
 
 function render(){
   const c=cur();const v=$("view"),f=$("float");
@@ -1335,7 +1368,7 @@ function render(){
    :tab==="meal"?(S.meals.includes(S.cur)?`<button class="fab" data-go="basket"><span>In your basket ✓<small>For ${ppl(S.cur)} ${ppl(S.cur)===1?"person":"people"} · tap to view</small></span><span>${c?gh(c.tot):""}</span></button>`:`<button class="fab" data-addm="${S.cur}"><span>Add to basket<small>For ${S.pick||S.servings} ${(S.pick||S.servings)===1?"person":"people"}</small></span><span>+${gh(mealAdds(S.cur,S.pick||S.servings))}</span></button>`)
    :tab==="assist"?`<form class="askf" id="askf"><input id="q" autocomplete="off" placeholder="Ask about meals, budget or recipes" aria-label="Message FULLPOT AI">${busy?`<button type="button" id="stop" aria-label="Stop">■</button>`:`<button aria-label="Send">↑</button>`}</form>`
    :tab==="checkout"&&c?`<button class="fab" id="place"><span>Place order<small>MoMo, card or cash at the door</small></span><span>${gh(c.tot)}</span></button>`:"";
-  const act=tab==="meal"?"home":tab==="checkout"?"basket":tab==="track"||tab==="change"?"orders":tab==="where"||tab==="notif"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus"].includes(tab)?"account":tab;
+  const act=tab==="meal"?"home":tab==="checkout"?"basket":tab==="track"||tab==="change"?"orders":tab==="where"||tab==="notif"||tab==="note"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus"].includes(tab)?"account":tab;
   $("tabs").hidden=AUTH.includes(tab)||(tab==="addrform"&&firstAddr);
   $("tabs").innerHTML=[["home","Home"],["assist","Ask AI"],["basket","Basket"],["orders","Orders"],["account","Account"]].map(([k,t])=>`<button data-go="${k}" aria-label="${t}"${k==="basket"?' class="cart"':""}${act===k?' aria-current="page"':""}>${k==="basket"?icon.cart:icon[k]}<span class="tl2">${t}</span>${k==="basket"&&c?`<span class="badge">${c.count}</span>`:""}</button>`).join("");
   FP.saved(S,tab);
@@ -1411,8 +1444,12 @@ let rt;scr.addEventListener("input",e=>{const t=e.target;
   if(t.id==="addr")t.setCustomValidity("");
   if(t.id==="search"){const q=t.value.toLowerCase().trim();for(const m of scr.querySelectorAll(".pc"))m.hidden=!!q&&!m.dataset.k.includes(q)}});
 const tick=()=>{const d=new Date();$("clock").textContent=d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")};tick();setInterval(tick,30000);
-const start=d=>{if(d&&d.meals)Object.assign(S,d);if(/[?&]help=1/.test(location.search)&&S.user){S.tab="help";history.replaceState(null,"",location.pathname)}render()};
-$("view").innerHTML='<div style="padding:60px 20px;text-align:center;color:#888">Loading FULLPOT…</div>';FP.boot({P,MEALS,STORES,SPOS,STAPLES,PANTRY,INFO,MCOL,SCOL,S,render,go,note,toast,summary,setChanged:()=>{changed=true}}).then(start,()=>start({}));
+const start=d=>{if(d&&d.meals)Object.assign(S,d);const qs=new URLSearchParams(location.search);
+  if(qs.has("help")&&S.user)S.tab="help";
+  if(qs.has("help")||qs.has("nid")||qs.has("nt"))history.replaceState(null,"",location.pathname);
+  render();
+  if(S.user&&qs.get("nid"))openNote({nid:qs.get("nid")});else if(S.user&&qs.get("nt"))openNote({title:qs.get("nt"),body:qs.get("nb")||"",kind:"update"})};
+$("view").innerHTML='<div style="padding:60px 20px;text-align:center;color:#888">Loading FULLPOT…</div>';FP.boot({P,MEALS,STORES,SPOS,STAPLES,PANTRY,INFO,MCOL,SCOL,S,render,go,note,toast,summary,openNote,setChanged:()=>{changed=true}}).then(start,()=>start({}));
 }
 </script>
 <script>

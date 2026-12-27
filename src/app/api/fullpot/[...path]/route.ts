@@ -657,9 +657,12 @@ async function notify(sb: Any, customers: Any[], msg: { title: string; body: str
     return allowed && !c.blocked;
   });
   if (!ok.length) return out;
-  const ids = ok.map(c => c.id);
+  const ids = ok.map(c => c.id), nid: Record<string, number> = {};
   if (ch.inbox) {
-    for (let i = 0; i < ids.length; i += 500) await sb.from('inbox').insert(ids.slice(i, i + 500).map(id => ({ customer_id: id, notification_id: notificationId ?? null, title: msg.title, body: msg.body, kind: msg.kind, url: msg.url ?? null })));
+    for (let i = 0; i < ids.length; i += 500) {
+      const { data: rows } = await sb.from('inbox').insert(ids.slice(i, i + 500).map(id => ({ customer_id: id, notification_id: notificationId ?? null, title: msg.title, body: msg.body, kind: msg.kind, url: msg.url ?? null }))).select('id,customer_id');
+      for (const r of rows || []) nid[r.customer_id] = r.id;
+    }
     out.inbox = ids.length;
   }
   if (ch.push) {
@@ -667,12 +670,12 @@ async function notify(sb: Any, customers: Any[], msg: { title: string; body: str
     const { data: subs } = await sb.from('push_subs').select('*').in('customer_id', ids);
     out.push_devices = (subs || []).length;
     if (v && subs?.length) {
-      const payload = Buffer.from(JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || '/fullpot', tag: msg.tag, call: msg.call }));
+      const payloadFor = (cid: string) => Buffer.from(JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || '/fullpot', tag: msg.tag, call: msg.call, nid: nid[cid] || null, kind: msg.kind }));
       const gone: string[] = [];
       for (let i = 0; i < subs.length; i += 25) {
         await Promise.all(subs.slice(i, i + 25).map(async (sub: Any) => {
           try {
-            const r = await fetch(sub.endpoint, { method: 'POST', body: encryptPush(sub.p256dh, sub.auth, payload) as unknown as BodyInit,
+            const r = await fetch(sub.endpoint, { method: 'POST', body: encryptPush(sub.p256dh, sub.auth, payloadFor(sub.customer_id)) as unknown as BodyInit,
               headers: { Authorization: vapidAuth(sub.endpoint, v), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(msg.ttl || 86400), Urgency: msg.kind === 'order' ? 'high' : 'normal' } });
             if (r.status === 404 || r.status === 410) gone.push(sub.endpoint); else if (r.ok) out.push_sent++;
           } catch { /* network error: try next time */ }
@@ -1339,7 +1342,9 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   }
   if (route === 'inbox/read' && method === 'POST') {
     const c = await customer(req, sb);
-    await sb.from('inbox').update({ read_at: new Date().toISOString() }).eq('customer_id', c.id).is('read_at', null);
+    let x = sb.from('inbox').update({ read_at: new Date().toISOString() }).eq('customer_id', c.id).is('read_at', null);
+    if (body.id) x = x.eq('id', Number(body.id));
+    await x;
     return json({ ok: true });
   }
 

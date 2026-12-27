@@ -143,7 +143,7 @@
       // In-app calls from the rider: opened from the call notification, or rung while the app is open.
       const cq = new URLSearchParams(location.search).get("call");
       if (cq && d.user) { history.replaceState(null, "", location.pathname); setTimeout(() => FP.checkCall(cq, true), 600); }
-      if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.fpCall && FP.ctx.S.user) FP.checkCall(e.data.fpCall, !!e.data.answer); });
+      if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.fpNote && FP.ctx.openNote) FP.ctx.openNote(e.data.fpNote); if (e.data && e.data.fpCall && FP.ctx.S.user) FP.checkCall(e.data.fpCall, !!e.data.answer); });
       setInterval(() => { const S = FP.ctx.S; if (S.user && document.visibilityState === "visible" && (S.orders || []).some(o => o.rider && o.stage < 4 && !o.cancelled)) FP.checkCall(); }, 4000);
       if (d.tab && !d.user) d.tab = "onboard";
       if (d.user) setTimeout(() => { FP.syncInbox(); FP.push.refresh(); }, 1200);
@@ -267,12 +267,14 @@
     const r = await call("inbox"); if (!r.items) return;
     const S = FP.ctx.S;
     const fmt = t => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0") : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
-    const server = r.items.map(n => ({ sid: n.id, title: n.title, body: n.body, at: fmt(n.created_at), read: !!n.read_at || (S.tab === "notif") }));
+    const server = r.items.map(n => { const old = (S.inbox || []).find(x => x.sid === n.id); return { sid: n.id, title: n.title, body: n.body, kind: n.kind, url: n.url, iso: n.created_at, at: fmt(n.created_at), read: !!n.read_at || !!(old && old.read) || (S.tab === "notif") }; });
     const local = (S.inbox || []).filter(n => !n.sid);
     const before = JSON.stringify((S.inbox || []).map(n => [n.sid, n.read]));
     S.inbox = [...server, ...local].slice(0, 60);
     if (JSON.stringify(S.inbox.map(n => [n.sid, n.read])) !== before) FP.ctx.render();
+    return true;
   };
+  FP.readNote = sid => call("inbox/read", { id: sid });
 
   /* ---------- Phone push notifications ---------- */
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
