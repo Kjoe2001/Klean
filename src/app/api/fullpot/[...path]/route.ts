@@ -583,7 +583,7 @@ async function checkPayment(sb: Any, order: Any) {
   const r = await paystack('/transaction/verify/' + encodeURIComponent(order.pay_ref));
   if (!r?.status) return order;
   const st = r.data?.status;
-  const paid = st === 'success' && Math.round(Number(r.data.amount)) >= Math.round(Number(order.total) * 100);
+  const paid = st === 'success' && (r.data.currency || 'GHS') === 'GHS' && Math.round(Number(r.data.amount)) >= Math.round(Number(order.total) * 100);
   const pay_status = paid ? 'paid' : st === 'failed' || st === 'abandoned' ? 'failed' : 'pending';
   const { data } = await sb.from('orders').update({ pay_status, pay_message: str(r.data?.gateway_response, 300), updated_at: new Date().toISOString() }).eq('id', order.id).select('*').single();
   if (paid && order.pay_status !== 'paid' && data) await partnerAlert(sb, data).catch(e => console.error('partner alert', e));
@@ -725,6 +725,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   const q = req.nextUrl.searchParams;
 
   if (route === 'health') {
+    // Only signed-in admins see which services are switched on.
+    if (!(await admin(req, db()).then(() => true).catch(() => false))) return json({ ok: true });
     const ps = await key('PAYSTACK_SECRET_KEY').catch(() => '');
     const { data: lastSms } = await db().from('events').select('type,data').in('type', ['otp_sent', 'otp_failed']).order('created_at', { ascending: false }).limit(1).maybeSingle();
     return json({ db: !!process.env.SUPABASE_SERVICE_ROLE_KEY, sms: !!(await key('ARKESEL_API_KEY').catch(() => '')), payments: !!ps, sms_status: !lastSms ? 'untested' : lastSms.type === 'otp_failed' ? lastSms.data?.reason : lastSms.data?.test ? 'test' : 'sending', email: !!process.env.RESEND_API_KEY,
@@ -866,11 +868,13 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const comm: Record<string, number> = {};
     for (const it of items) {
       const p = (prods || []).find((x: Any) => x.id === it.pid), s = (stores || []).find((x: Any) => x.id === it.store);
-      const qty = Math.max(0, Math.min(50, Number(it.qty) || 0)), tier = Math.max(0, Math.min(2, Number(it.tier) || 0));
-      if (!p || !s || !p.active || !s.active) { bad++; continue; }
+      const qty = Math.max(0, Math.min(50, Math.floor(Number(it.qty) || 0))), tier = Math.max(0, Math.min(2, Math.floor(Number(it.tier) || 0)));
+      if (!p || !s || !p.active || !s.active || !qty) { bad++; continue; }
       const unit = serverPrice(s, p, tier, ov, rev);
       if (unit == null) { bad++; continue; }
       sub += unit * qty;
+      // Store the checked numbers, never the app's.
+      it.qty = qty; it.tier = tier; it.unit = unit;
       if (Math.abs(unit - Number(it.unit)) > 0.01) bad++;
       // Stamp what FullPot pays for this line, so the Money tab stays right if prices or rates change later.
       if (s.kind === 'market') { it.pot = true; it.cost = Number(p.market_cost[tier]); potMargin += (unit - it.cost) * qty; }
@@ -885,21 +889,27 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const dq = deliveryQuote(rev, kms, asap, plus);
     const service = plus && rev.plus_service_free ? 0 : Number(rev.service), small = sub < rev.small_min ? Number(rev.small_fee) : 0;
     const appDelivery = Number(f.delivery);
-    const delivery = Number.isFinite(appDelivery) && Math.abs(appDelivery - dq.delivery) <= Math.max(3, dq.delivery * 0.25) ? appDelivery : dq.delivery;
+    // The app's delivery fee is kept only if it is close to the server's and never more than GH₵1 lower.
+    const delivery = Number.isFinite(appDelivery) && Math.abs(appDelivery - dq.delivery) <= Math.max(3, dq.delivery * 0.25) && appDelivery >= dq.delivery - 1 ? appDelivery : dq.delivery;
     const want = Math.round((sub + delivery + service + small) * 100) / 100;
     const fees = { delivery, service, small, plus_off: dq.plus_off, kind: asap ? 'asap' : 'slot', plus, pot_margin: Math.round(potMargin * 100) / 100, packing: items.some((i: Any) => i.pot) ? Number(rev.packing) : 0, comm };
-    const note = bad || Math.abs(sub - Number(o.sub ?? sub)) > 0.5 || Math.abs(want - total) > 1
+    // Security: the customer pays the server's total, never a number sent by the app.
+    if (bad || Math.abs(want - total) > 1) {
+      await logEvent(sb, { type: 'price_mismatch', customer_id: c.id, data: { app: total, server: want, bad }, ip, ua });
+      fail(409, 'Some prices or fees changed. Go back to your basket to see the new total, then try again.');
+    }
+    const note = Math.abs(sub - Number(o.sub ?? sub)) > 0.5 || Math.abs(want - total) > 0.01
       ? `Price check: ${bad} item(s) differ; app total ${total.toFixed(2)}, server total ${want.toFixed(2)} (items ${sub.toFixed(2)}, delivery ${delivery}, service ${service}${small ? ', small basket ' + small : ''}). Review before charging.` : '';
     const id = 'FP-' + crypto.randomInt(100000, 1000000);
     const row = {
-      id, customer_id: c.id, total, pay_method: str(o.pay, 60), slot: str(o.slot, 80), address: str(o.addr, 200), landmark: str(o.lm, 200),
+      id, customer_id: c.id, total: want, pay_method: str(o.pay, 60), slot: str(o.slot, 80), address: str(o.addr, 200), landmark: str(o.lm, 200),
       stores: (Array.isArray(o.stores) ? o.stores : []).map((s: Any) => str(s, 60)).slice(0, 6), km: Number(o.km) || null, meals: str(o.meals, 400),
       plan: o.plan || {}, items, admin_note: note, fees,
       ...(o.geo && Number(o.geo.lat) > 4 && Number(o.geo.lat) < 12 && Number(o.geo.lng) > -4 && Number(o.geo.lng) < 2 ? { lat: Number(o.geo.lat), lng: Number(o.geo.lng), loc_acc: Number(o.geo.acc) || null } : {}), pay_status: /Cash on delivery/i.test(str(o.pay)) ? 'cash' : 'unpaid',
     };
     const { data: saved, error } = await sb.from('orders').insert(row).select('*').single();
     if (error) fail(500, "We couldn't place the order. Please try again.");
-    await logEvent(sb, { type: 'order_placed', customer_id: c.id, data: { order: id, total, pay: row.pay_method, items: items.length }, ip, ua });
+    await logEvent(sb, { type: 'order_placed', customer_id: c.id, data: { order: id, total: want, pay: row.pay_method, items: items.length }, ip, ua });
     if (saved.pay_status === 'cash') await partnerAlert(sb, saved).catch(e => console.error('partner alert', e));
     const pay = await startPayment(sb, saved, c, origin);
     const { data: fresh } = await sb.from('orders').select('*').eq('id', id).single();
@@ -1498,13 +1508,50 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       return json({ stats: { custTotal, custToday, ordersToday, eventsToday, activeNow: act.size, ordersOpen, supportOpen, alertsOpen, revenueToday: rev, visitorsToday, ridersOnline, refundsDue }, days, pipeline, m30, topMeals, recent: recent.data || [], names: names || [] });
     }
     if (sub === 'orders') {
-      let x = sb.from('orders').select('*, customers(name,phone), rider:riders(name,phone)').order('created_at', { ascending: false }).limit(300);
-      const st = q.get('status');
-      if (st === 'open') x = x.eq('cancelled', false).lt('stage', 4);
-      else if (st === 'delivered') x = x.eq('stage', 4);
-      else if (st === 'cancelled') x = x.eq('cancelled', true);
-      if (q.get('q')) x = x.eq('id', str(q.get('q'), 20));
-      return json({ orders: (await x).data || [] });
+      // Order history: status, date range (Ghana time = UTC), payment, search, pages, and totals for the whole selection.
+      const st = q.get('status'), pay = q.get('pay'), term = str(q.get('q'), 60).trim();
+      const day = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+      const from = day(q.get('from')), to = day(q.get('to'));
+      const csv = q.get('format') === 'csv';
+      const per = csv ? 5000 : Math.min(100, Math.max(10, Number(q.get('per')) || 50)), page = Math.max(0, Math.min(1000, Number(q.get('page')) || 0));
+      let custIds: string[] | null = null;
+      if (term && !/^FP-\d+$/i.test(term)) {
+        const digits = term.replace(/\D/g, '').replace(/^233/, '').replace(/^0/, '');
+        const safe = term.replace(/[%_,()*\\]/g, '');
+        const cq = digits.length >= 4 ? sb.from('customers').select('id').ilike('phone', `%${digits}%`) : sb.from('customers').select('id').ilike('name', `%${safe}%`);
+        custIds = ((await cq.limit(500)).data || []).map((c: Any) => c.id);
+      }
+      const filt = (x: Any) => {
+        if (st === 'open') x = x.eq('cancelled', false).lt('stage', 4);
+        else if (st === 'delivered') x = x.eq('stage', 4).eq('cancelled', false);
+        else if (st === 'cancelled') x = x.eq('cancelled', true);
+        if (pay === 'momo' || pay === 'cash') x = x.eq('pay_method', pay);
+        if (pay === 'failed') x = x.in('pay_status', ['failed', 'abandoned']);
+        if (pay === 'refund') x = x.in('pay_status', ['refund_due', 'refunded']);
+        if (from) x = x.gte('created_at', from + 'T00:00:00Z');
+        if (to) x = x.lt('created_at', new Date(Date.parse(to + 'T00:00:00Z') + 864e5).toISOString());
+        if (term && /^FP-\d+$/i.test(term)) x = x.eq('id', term.toUpperCase());
+        else if (custIds) x = x.in('customer_id', custIds.length ? custIds : ['00000000-0000-0000-0000-000000000000']);
+        return x;
+      };
+      const [list, all] = await Promise.all([
+        filt(sb.from('orders').select('*, customers(name,phone), rider:riders(name,phone)', { count: 'exact' })).order('created_at', { ascending: false }).range(page * per, page * per + per - 1),
+        filt(sb.from('orders').select('total,stage,cancelled,pay_status,created_at')).limit(50000)]);
+      const rows = list.data || [];
+      if (csv) {
+        const cell = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+        const head = ['Order', 'Placed (GMT)', 'Customer', 'Phone', 'Meals', 'Total (GHS)', 'Payment', 'Pay status', 'Status', 'Rider', 'Delivered (GMT)', 'Address'];
+        const STG = ['Placed', 'Packing', 'Ready', 'On the way', 'Delivered'];
+        const lines = rows.map((o: Any) => [o.id, String(o.created_at).slice(0, 16).replace('T', ' '), o.customers?.name, o.customers?.phone ? '0' + o.customers.phone : '', o.meals, Number(o.total || 0).toFixed(2), o.pay_method, o.pay_status, o.cancelled ? 'Cancelled' : STG[o.stage] || o.stage, o.rider?.name, o.delivered_at ? String(o.delivered_at).slice(0, 16).replace('T', ' ') : '', o.address].map(cell).join(','));
+        return new NextResponse('\ufeff' + [head.join(','), ...lines].join('\r\n'), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="fullpot-orders-${from || 'start'}-to-${to || 'today'}.csv"`, 'Cache-Control': 'no-store' } });
+      }
+      const sum = { orders: 0, delivered: 0, cancelled: 0, open: 0, sales: 0, value: 0, days: {} as Record<string, { n: number; v: number }> };
+      for (const o of all.data || []) {
+        sum.orders++; const t = Number(o.total || 0), d = String(o.created_at).slice(0, 10);
+        if (o.cancelled) sum.cancelled++; else { sum.value += t; if (o.stage === 4) { sum.delivered++; sum.sales += t; } else sum.open++; }
+        const g = (sum.days[d] ||= { n: 0, v: 0 }); g.n++; if (!o.cancelled) g.v += t;
+      }
+      return json({ orders: rows, count: list.count ?? rows.length, page, per, summary: sum });
     }
     if (sub === 'riders') {
       const [{ data: rs }, { data: os }, { data: pays }] = await Promise.all([

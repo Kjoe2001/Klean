@@ -204,14 +204,59 @@
     });
   }
 
+  /* ---------- Orders: live list and full sales history ---------- */
+  const PERIODS = [["all", "All time"], ["today", "Today"], ["yday", "Yesterday"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["month", "This month"], ["lmonth", "Last month"], ["year", "This year"], ["custom", "Pick dates"]];
+  function periodRange(p, f) {
+    const d0 = new Date(), iso = d => d.toISOString().slice(0, 10), back = n => iso(new Date(Date.now() - n * 864e5));
+    const y = d0.getUTCFullYear(), m = d0.getUTCMonth();
+    return { today: [back(0), back(0)], yday: [back(1), back(1)], "7d": [back(6), back(0)], "30d": [back(29), back(0)],
+      month: [iso(new Date(Date.UTC(y, m, 1))), back(0)], lmonth: [iso(new Date(Date.UTC(y, m - 1, 1))), iso(new Date(Date.UTC(y, m, 0)))],
+      year: [y + "-01-01", back(0)], custom: [f.from || back(29), f.to || back(0)] }[p] || [null, null];
+  }
+  const dayHead = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   async function orders(main) {
-    const st = orders.st || "open";
-    const r = await call("admin/orders?status=" + st);
+    const f = orders.f ||= { st: orders.st || "open", per: "all", pay: "", q: "", page: 0 };
+    if (orders.st) { f.st = orders.st; orders.st = null; }
+    const [from, to] = periodRange(f.per, f);
+    const qs = new URLSearchParams({ status: f.st, page: f.page, per: 50 });
+    if (from) { qs.set("from", from); qs.set("to", to); }
+    if (f.pay) qs.set("pay", f.pay);
+    if (f.q) qs.set("q", f.q);
+    const r = await call("admin/orders?" + qs);
     orders.list = r.orders;
-    main.innerHTML = `<div class="card"><h2>Orders</h2><div class="bar">${[["open", "Open"], ["all", "All"], ["delivered", "Delivered"], ["cancelled", "Cancelled"]].map(([k, t]) => `<button class="btn ${k === st ? "g" : "o"} s" data-st="${k}">${t}</button>`).join("")}</div>
-      <table><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th><th>Slot</th><th>Placed</th></tr>
-      ${r.orders.map((o, i) => `<tr class="click" data-i="${i}"><td><b>${esc(o.id)}</b>${o.admin_note ? ` <span class="tag failed" title="${esc(o.admin_note)}">check</span>` : ""}</td><td>${esc(o.customers?.name)}<br><span class="muted">0${esc(o.customers?.phone)}</span></td><td>${gh(o.total)}</td><td>${esc(o.pay_method)}<br>${payTag(o)}</td><td>${stageTag(o)}${o.rider ? `<br><span class="muted">🛵 ${esc(o.rider.name)}</span>` : ""}</td><td>${esc(o.slot)}</td><td>${when(o.created_at)}</td></tr>`).join("") || `<tr><td colspan=7 class="muted">No orders here yet.</td></tr>`}</table></div>`;
-    main.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { orders.st = b.dataset.st; go("orders"); });
+    const S = r.summary || { orders: 0, days: {} }, pages = Math.max(1, Math.ceil((r.count || 0) / r.per));
+    const csvQs = new URLSearchParams(qs); csvQs.delete("page"); csvQs.delete("per"); csvQs.set("format", "csv");
+    const chip = (k, t, cur, attr) => `<button class="btn ${k === cur ? "g" : "o"} s" ${attr}="${k}" aria-pressed="${k === cur}">${t}</button>`;
+    let lastDay = "";
+    const rows = r.orders.map((o, i) => {
+      const d = String(o.created_at).slice(0, 10), g = S.days[d];
+      const head = d !== lastDay ? `<tr class="dayrow"><td colspan=7><div class="dh"><b>${dayHead(d)}</b><span>${g ? `${g.n} order${g.n === 1 ? "" : "s"} · ${gh(g.v)}` : ""}</span></div></td></tr>` : "";
+      lastDay = d;
+      return head + `<tr class="click" data-i="${i}"><td class="oid"><b>${esc(o.id)}</b>${o.admin_note ? ` <span class="tag failed" title="${esc(o.admin_note)}">check</span>` : ""}<br><span class="muted">${new Date(o.created_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} GMT</span></td><td>${esc(o.customers?.name)}<br><span class="muted">0${esc(o.customers?.phone)}</span></td><td class="mealc">${esc(o.meals || "")}</td><td><b>${gh(o.total)}</b></td><td>${esc(o.pay_method)}<br>${payTag(o)}</td><td>${stageTag(o)}${o.rider ? `<br><span class="muted">🛵 ${esc(o.rider.name)}</span>` : ""}</td><td>${o.rating ? "★ " + esc(o.rating) : `<span class="muted">${esc(o.slot || "")}</span>`}</td></tr>`;
+    }).join("");
+    const avg = S.orders - S.cancelled > 0 ? S.value / (S.orders - S.cancelled) : 0;
+    main.innerHTML = `<div class="card ohist">
+      <div class="ohead"><div><h2>Orders &amp; sales history</h2><p class="muted">${from ? (from === to ? dayHead(from) : dayHead(from) + " – " + dayHead(to)) : "Every order since FULLPOT started"} · times in GMT (Ghana time)</p></div>
+        <a class="btn o s" id="ocsv" href="${API}admin/orders?${csvQs}" download>⬇ Download CSV</a></div>
+      <div class="bar">${[["open", "Open now"], ["all", "All"], ["delivered", "Delivered"], ["cancelled", "Cancelled"]].map(([k, t]) => chip(k, t, f.st, "data-st")).join("")}</div>
+      <div class="bar">${PERIODS.map(([k, t]) => chip(k, t, f.per, "data-per")).join("")}</div>
+      ${f.per === "custom" ? `<div class="bar"><label>From <input type="date" id="ofrom" value="${from}"></label><label>To <input type="date" id="oto" value="${to}"></label><button class="btn g s" id="odates">Show</button></div>` : ""}
+      <form class="bar" id="osearch"><input id="oq" type="search" placeholder="Order number, customer name or phone" value="${esc(f.q)}" style="flex:1;min-width:220px">
+        <select id="opay"><option value="">Any payment</option>${[["momo", "Mobile money"], ["cash", "Cash"], ["failed", "Payment failed"], ["refund", "Refunds"]].map(([k, t]) => `<option value="${k}"${f.pay === k ? " selected" : ""}>${t}</option>`).join("")}</select>
+        <button class="btn g s">Search</button>${f.q || f.pay ? `<button type="button" class="btn o s" id="oclear">Clear</button>` : ""}</form>
+      <div class="minis"><div><b>${S.orders}</b><span>Orders</span></div><div><b>${gh(S.sales)}</b><span>Sales delivered (${S.delivered})</span></div><div><b>${gh(S.value)}</b><span>Order value, not cancelled</span></div><div><b>${gh(avg)}</b><span>Average order</span></div><div><b>${S.cancelled}</b><span>Cancelled</span></div></div>
+      <div class="scroll"><table><tr><th>Order</th><th>Customer</th><th>Meals</th><th>Total</th><th>Payment</th><th>Status</th><th>Rating / slot</th></tr>
+      ${rows || `<tr><td colspan=7 class="muted">No orders match. Try another period or clear the search.</td></tr>`}</table></div>
+      ${r.count > r.per ? `<div class="pager"><button class="btn o s" id="oprev"${f.page ? "" : " disabled"}>← Newer</button><span>Showing ${f.page * r.per + 1}–${Math.min(r.count, (f.page + 1) * r.per)} of ${r.count}</span><button class="btn o s" id="onext"${f.page + 1 < pages ? "" : " disabled"}>Older →</button></div>` : r.count ? `<p class="muted pager">${r.count} order${r.count === 1 ? "" : "s"}</p>` : ""}
+    </div>`;
+    const re = () => go("orders"), $m = s => main.querySelector(s);
+    main.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { f.st = b.dataset.st; f.page = 0; re(); });
+    main.querySelectorAll("[data-per]").forEach(b => b.onclick = () => { f.per = b.dataset.per; f.page = 0; if (f.per !== "all" && f.st === "open") f.st = "all"; re(); });
+    $m("#osearch").onsubmit = e => { e.preventDefault(); f.q = $m("#oq").value.trim(); f.pay = $m("#opay").value; f.page = 0; re(); };
+    const cl = $m("#oclear"); if (cl) cl.onclick = () => { f.q = ""; f.pay = ""; f.page = 0; re(); };
+    const od = $m("#odates"); if (od) od.onclick = () => { const a = $m("#ofrom").value, b = $m("#oto").value; if (!a || !b) return toast("Choose both dates"); if (a > b) return toast("The start date must be before the end date"); f.from = a; f.to = b; f.page = 0; re(); };
+    const pv = $m("#oprev"); if (pv) pv.onclick = () => { f.page--; re(); };
+    const nx = $m("#onext"); if (nx) nx.onclick = () => { f.page++; re(); };
     main.querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => orderModal(orders.list[+tr.dataset.i]));
   }
   function modal(html) { const m = document.createElement("div"); m.className = "modal"; m.innerHTML = `<div>${html}</div>`; m.onclick = e => { if (e.target === m || e.target.dataset.close !== undefined) m.remove(); }; document.body.appendChild(m); return m; }

@@ -48,7 +48,7 @@ export function renderMail(m: Mail) {
   const calls = callBtns && !m.replyFirst ? `<div style="margin:24px 0 0"><div style="font:800 13px/1 ${FONT};color:${C.mut};letter-spacing:1px;margin:0 0 12px">CALL NOW</div>${callBtns}</div>` : '';
   const cta = m.cta ? `<div style="margin:${calls ? '6' : '26'}px 0 0">${btn(esc(m.cta.label) + ' &rarr;', m.cta.href, !calls)}${m.replyFirst ? callBtns : ''}</div>` : '';
   const note = m.note ? `<p style="margin:22px 0 0;font:500 13px/1.55 ${FONT};color:${C.mut}">${m.note}</p>` : '';
-  const sec = m.tone === 'security' ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0"><tr><td style="background:${C.grnl};border-radius:14px;padding:14px 16px;font:600 13px/1.5 ${FONT};color:${C.grn}">&#128274;&nbsp; <b>${esc(m.secWhy || "Wasn't you?")}</b> Change your password in <a href="${SITE}/admin/?tab=settings" style="color:${C.grn}">FULLPOT Admin &rarr; Settings</a> and tap <b>Sign out everywhere</b>.</td></tr></table>` : '';
+  const sec = m.tone === 'security' ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0"><tr><td style="background:${C.grnl};border-radius:14px;padding:14px 16px;font:600 13px/1.5 ${FONT};color:${C.grn}">&#128274;&nbsp; <b>${esc(m.secWhy || "Wasn't you?")}</b> Change your password in <a href="${SITE}/admin?tab=settings" style="color:${C.grn}">FULLPOT Admin &rarr; Settings</a> and tap <b>Sign out everywhere</b>.</td></tr></table>` : '';
 
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(m.title)}</title></head>
 <body style="margin:0;padding:0;background:${C.bg}">
@@ -72,7 +72,7 @@ export function renderMail(m: Mail) {
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:20px 10px 6px;font:600 12px/1.6 ${FONT};color:${C.mut}">
   <b style="color:${C.ink}">FULLPOT</b> &middot; Cook any meal, within your budget<br>
-  You get these emails because you're a FULLPOT admin. &middot; <a href="${SITE}/admin/" style="color:${C.mut}">Open Admin</a>
+  You get these emails because you're a FULLPOT admin. &middot; <a href="${SITE}/admin" style="color:${C.mut}">Open Admin</a>
 </td></tr></table>
 </td></tr></table>
 </body></html>`;
@@ -110,8 +110,8 @@ export function alertMail(kind: string, level: 'warn' | 'urgent', message: strin
     html: renderMail({
       tone: level, kicker: level === 'urgent' ? 'Act now' : 'Needs attention', title, preheader: txt,
       lead: linkPhones(txt), calls, 
-      facts: [...(order ? [['Order', order, `${SITE}/admin/?tab=orders&q=${encodeURIComponent(order)}`] as [string, string, string]] : []), ['Raised', accraTime()]],
-      cta: { label: 'Open Support', href: `${SITE}/admin/?tab=support` },
+      facts: [...(order ? [['Order', order, `${SITE}/admin?tab=orders&q=${encodeURIComponent(order)}`] as [string, string, string]] : []), ['Raised', accraTime()]],
+      cta: { label: 'Open Support', href: `${SITE}/admin?tab=support` },
       note: "When it's sorted, tap <b>Resolve</b> in Admin &rarr; Support. FULLPOT closes it by itself if things get back on track.",
     }),
   };
@@ -126,8 +126,8 @@ export function ticketMail(source: string, category: string, who: string, messag
       tone: source === 'customer' ? 'warn' : 'info', kicker: kind, title: category, preheader: `${name}: ${message}`,
       quote: { who: name, text: message },
       calls: phone ? [{ name: 'Call ' + name.split(' ')[0], phone }] : undefined, replyFirst: true,
-      facts: [['From', name], ...(orderId ? [['Order', orderId, `${SITE}/admin/?tab=orders&q=${encodeURIComponent(orderId)}`] as [string, string, string]] : []), ['Ticket', '#' + String(id ?? '')], ...(hasPhoto ? [['Photo', 'Attached, see it in Admin'] as [string, string]] : []), ['Received', accraTime()]],
-      cta: { label: 'Reply in Support', href: `${SITE}/admin/?tab=support` },
+      facts: [['From', name], ...(orderId ? [['Order', orderId, `${SITE}/admin?tab=orders&q=${encodeURIComponent(orderId)}`] as [string, string, string]] : []), ['Ticket', '#' + String(id ?? '')], ...(hasPhoto ? [['Photo', 'Attached, see it in Admin'] as [string, string]] : []), ['Received', accraTime()]],
+      cta: { label: 'Reply in Support', href: `${SITE}/admin?tab=support` },
       note: 'Your reply shows in their FULLPOT app, and you can also send it as an SMS.',
     }),
   };
@@ -140,7 +140,7 @@ export function riderAppMail(name: string, zone: string) {
       tone: 'info', kicker: 'New rider', title: `${name} wants to ride for FULLPOT`, preheader: `${name} applied to ride${zone ? ' in ' + zone : ''}.`,
       lead: 'Check their photo and details, then approve them so they can start taking orders.',
       facts: [['Name', name], ['Zone', zone || 'Not given'], ['Applied', accraTime()]],
-      cta: { label: 'Review in Riders', href: `${SITE}/admin/?tab=riders` },
+      cta: { label: 'Review in Riders', href: `${SITE}/admin?tab=riders` },
     }),
   };
 }
