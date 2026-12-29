@@ -208,13 +208,47 @@ async function partner(req: NextRequest, sb: Any) {
   if (!s || s.t !== 'p') fail(401, 'Please sign in again.');
   const { data } = await sb.from('partners').select('*, stores(id,name,area,lat,lng,active)').eq('id', s.id).maybeSingle();
   if (!data || !data.active) fail(401, 'Please sign in again.');
-  return data;
+  // A helper looks after several stalls: their own store plus extra_stores.
+  const sids = [...new Set([data.store_id, ...(Array.isArray(data.extra_stores) ? data.extra_stores : [])].filter(Boolean))] as string[];
+  const { data: sts } = sids.length > 1 ? await sb.from('stores').select('id,name,area').in('id', sids) : { data: data.stores ? [data.stores] : [] };
+  return { ...data, sids, storeList: sids.map(id => (sts || []).find((x: Any) => x.id === id) || { id, name: id }) };
 }
+/* Voice guide for partners who don't read: short clips recorded by FULLPOT in each language. */
+const VOICE_LANGS: Record<string, string> = { tw: 'Twi', ga: 'Ga', ee: 'Ewe', ha: 'Hausa', en: 'English' };
+const VOICE_PHRASES: [string, string][] = [
+  ['welcome', 'Welcome to FULLPOT. When a customer buys from your shop, the order shows here with pictures.'],
+  ['no_orders', 'No orders now. When an order comes, this phone will ring. Keep this page open.'],
+  ['new_order', 'New order! A customer wants things from your shop. Touch the big green button.'],
+  ['items', 'These are the things the customer wants. The big number shows how many to pack.'],
+  ['tick', 'When you put a thing in the bag, touch the green tick.'],
+  ['finished', 'If a thing is finished in your shop, touch the red cross.'],
+  ['finished_sure', 'Is this thing finished? Touch the red button to say yes. Touch back if you have it.'],
+  ['marked_out', 'Thank you. FULLPOT will tell the customer.'],
+  ['pack', 'Pack everything in a bag. Then touch Bags are ready.'],
+  ['ready_done', 'Thank you. The rider can see the bags are ready.'],
+  ['rider_coming', 'The rider is coming to collect the bags.'],
+  ['rider_here', 'The rider is at your shop now. Give the bags to the rider.'],
+  ['collected', 'The rider has collected the bags. Well done.'],
+  ['money', 'This is the money you will receive on Mobile Money for this order.'],
+  ['cancelled', 'This order is cancelled. Do not pack it. Put the things back.'],
+  ['help', 'Need help? Touch the phone to call FULLPOT, or send us a WhatsApp voice note.'],
+];
+const AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|x-m4a|m4a|opus)(;\s*codecs=[\w.]+)?;base64,[A-Za-z0-9+/=]+$/;
 const storeIdsOf = (o: Any) => [...new Set((Array.isArray(o.items) ? o.items : []).map((i: Any) => str(i.store, 40)).filter(Boolean))] as string[];
 async function partnerSms(sb: Any, storeIds: string[], text: (storeName: string) => string) {
   if (!storeIds.length) return;
-  const { data: ps } = await sb.from('partners').select('phone,sms,active,stores(name)').in('store_id', storeIds).eq('active', true).eq('sms', true);
-  for (const p of ps || []) await sendSms(p.phone, text(p.stores?.name || 'your store')).catch(() => null);
+  const cols = 'id,phone,store_id,extra_stores,stores(name)';
+  const [{ data: a }, { data: b }, { data: sts }] = await Promise.all([
+    sb.from('partners').select(cols).in('store_id', storeIds).eq('active', true).eq('sms', true),
+    sb.from('partners').select(cols).overlaps('extra_stores', storeIds).eq('active', true).eq('sms', true),
+    sb.from('stores').select('id,name').in('id', storeIds)]);
+  const done = new Set<string>();
+  for (const p of [...(a || []), ...(b || [])]) {
+    if (done.has(p.id)) continue; done.add(p.id);
+    const sid = storeIds.includes(p.store_id) ? p.store_id : storeIds.find(x => (p.extra_stores || []).includes(x));
+    const nm = sid === p.store_id ? p.stores?.name : (sts || []).find((x: Any) => x.id === sid)?.name;
+    await sendSms(p.phone, text(nm || 'your store')).catch(() => null);
+  }
 }
 // Called whenever an order becomes confirmed (paid online, or cash on delivery). Safe to call twice: each store is told once.
 async function partnerAlert(sb: Any, o: Any) {
@@ -235,6 +269,13 @@ async function partnerCancel(sb: Any, orderId: string) {
   await partnerSms(sb, ids, () => `FULLPOT order ${orderId} was cancelled. Please don't pack it. Put any packed items back on the shelf.`);
 }
 // What a store needs to know about one order: its own lines, and where the rider is for its stop.
+// What the store receives for its lines: pot-pack lines at market cost, others at price less FULLPOT's commission. Items marked finished don't count.
+function storePay(o: Any, sid: string, missing: Any) {
+  const comm = Number(o.fees?.comm?.[sid]) || 0;
+  const t = (Array.isArray(o.items) ? o.items : []).filter((i: Any) => i.store === sid && !(missing[i.pid] && missing[i.pid].choice === 'refund'))
+    .reduce((a: number, i: Any) => a + (Number(i.qty) || 0) * (i.pot ? Number(i.cost) || 0 : (Number(i.unit) || 0) * (1 - comm / 100)), 0);
+  return Math.round(t * 100) / 100;
+}
 function partnerView(o: Any, row: Any, sid: string, ctx: Any) {
   const j = jobOf(o, ctx, true);
   const idx = j.stores.findIndex((s: Any) => s.id === sid);
@@ -257,6 +298,7 @@ function partnerView(o: Any, row: Any, sid: string, ctx: Any) {
     seen: !!row.seen_at, ready: !!row.ready_at, ready_at: row.ready_at, picked_at: t['p' + idx] || null,
     missing: row.missing || {}, choice: subChoice(o),
     removed: (Array.isArray(o.removed) ? o.removed : []).filter((i: Any) => i.store === sid).map((i: Any) => ({ name: (ctx.prods.find((p: Any) => p.id === i.pid) || {}).name || i.pid, qty: i.qty, reason: i.reason })),
+    pay: storePay(o, sid, row.missing || {}),
   };
 }
 /* ---------- When things go wrong: escalation rules, item changes, refunds, contact details ---------- */
@@ -330,9 +372,9 @@ async function sweep(sb: Any) {
   const ids = orders.map((o: Any) => o.id);
   const [{ data: rows }, { data: staff }, { data: open }] = await Promise.all([
     ids.length ? sb.from('order_stores').select('*').in('order_id', ids) : { data: [] },
-    sb.from('partners').select('store_id,phone,sms,active').eq('active', true),
+    sb.from('partners').select('store_id,extra_stores,phone,sms,active').eq('active', true),
     sb.from('alerts').select('*').eq('status', 'open').limit(500)]);
-  const staffOf = (sid: string) => (staff || []).filter((p: Any) => p.store_id === sid);
+  const staffOf = (sid: string) => (staff || []).filter((p: Any) => p.store_id === sid || (p.extra_stores || []).includes(sid));
   const sname = (sid: string) => (ctx.stores.find((s: Any) => s.id === sid) || {}).name || sid;
   const stillTrue: Set<string> = new Set();
   for (const o of orders) {
@@ -1033,17 +1075,31 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     await logEvent(sb, { type: 'partner_login', data: { partner: p.id, store: p.store_id, name: p.name }, ip, ua });
     return setCookie(json({ ok: true }), PARTNER, sign({ t: 'p', id: p.id, exp: Math.floor(Date.now() / 1000) + 30 * DAY }), 30 * DAY);
   }
+  if (route === 'voice/list' && method === 'GET') {
+    const lang = VOICE_LANGS[str(q.get('lang'), 4)] ? str(q.get('lang'), 4) : 'tw';
+    const { data } = await sb.from('voice_clips').select('key,updated_at').eq('lang', lang);
+    const have: Record<string, number> = {}; for (const c of data || []) have[c.key] = Date.parse(c.updated_at);
+    return json({ lang, langs: VOICE_LANGS, phrases: VOICE_PHRASES.map(([key, text]) => ({ key, text })), have });
+  }
+  if (route === 'voice/clip' && method === 'GET') {
+    const { data } = await sb.from('voice_clips').select('audio').eq('lang', str(q.get('lang'), 4)).eq('key', str(q.get('key'), 30)).maybeSingle();
+    const m = data?.audio && String(data.audio).match(/^data:([^;,]+)[^,]*;base64,(.*)$/);
+    if (!m) return new NextResponse('Not found', { status: 404 });
+    return new NextResponse(Buffer.from(m[2], 'base64'), { headers: { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=604800, immutable', 'X-Content-Type-Options': 'nosniff' } });
+  }
   if (route === 'partner/logout' && method === 'POST') return setCookie(json({ ok: true }), PARTNER, '', 0);
   if (route.startsWith('partner/')) {
-    const p = await partner(req, sb), sid = p.store_id, sub = route.slice(8);
+    const p = await partner(req, sb), sub = route.slice(8);
+    const want = str(body.store, 40), sid: string = want && p.sids.includes(want) ? want : p.store_id;
+    const sName = (id: string) => (p.storeList.find((x: Any) => x.id === id) || {}).name || id;
     await sb.from('partners').update({ last_seen: new Date().toISOString() }).eq('id', p.id);
     if (sub === 'me' && method === 'GET') {
       const ctx = await riderCtx(sb);
       const since = new Date(Date.now() - 7 * DAY * 1000).toISOString();
-      const { data: rows } = await sb.from('order_stores').select('*, orders(*, riders(name,phone,lat,lng,loc_at))').eq('store_id', sid).gte('created_at', since).order('created_at', { ascending: false }).limit(80);
-      const orders = (rows || []).filter((r: Any) => r.orders).map((r: Any) => partnerView(r.orders, r, sid, ctx));
+      const { data: rows } = await sb.from('order_stores').select('*, orders(*, riders(name,phone,lat,lng,loc_at))').in('store_id', p.sids).gte('created_at', since).order('created_at', { ascending: false }).limit(150);
+      const orders = (rows || []).filter((r: Any) => r.orders).map((r: Any) => ({ ...partnerView(r.orders, r, r.store_id, ctx), store: { id: r.store_id, name: sName(r.store_id) } }));
       sweepNow(sb).catch(e => console.error('sweep', e));
-      return json({ partner: { name: p.name, role: p.role, sms: p.sms }, store: p.stores ? { id: p.stores.id, name: p.stores.name, area: p.stores.area } : { id: sid, name: sid }, orders, contact: await contactInfo(sb), tickets: await myTickets(sb, { partner_id: p.id }) });
+      return json({ partner: { name: p.name, role: p.role, sms: p.sms, lang: VOICE_LANGS[p.lang] ? p.lang : 'tw', easy: p.easy !== false, helper: p.sids.length > 1 }, store: p.stores ? { id: p.stores.id, name: p.stores.name, area: p.stores.area } : { id: sid, name: sid }, stores: p.storeList, langs: VOICE_LANGS, orders, contact: await contactInfo(sb), tickets: await myTickets(sb, { partner_id: p.id }) });
     }
     const oid = str(body.id, 20);
     if ((sub === 'seen' || sub === 'ready') && method === 'POST') {
@@ -1056,6 +1112,13 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       return json({ ok: true });
     }
     if (sub === 'sms' && method === 'POST') { await sb.from('partners').update({ sms: !!body.sms }).eq('id', p.id); return json({ ok: true }); }
+    if (sub === 'prefs' && method === 'POST') {
+      const patch: Any = {};
+      if (body.lang !== undefined) { if (!VOICE_LANGS[str(body.lang, 4)]) fail(400, 'Unknown language'); patch.lang = str(body.lang, 4); }
+      if (body.easy !== undefined) patch.easy = !!body.easy;
+      if (Object.keys(patch).length) await sb.from('partners').update(patch).eq('id', p.id);
+      return json({ ok: true });
+    }
     if (sub === 'missing' && method === 'POST') {
       const pid = str(body.pid, 30);
       const [{ data: row }, { data: o }] = await Promise.all([sb.from('order_stores').select('*').eq('order_id', oid).eq('store_id', sid).maybeSingle(), sb.from('orders').select('*').eq('id', oid).maybeSingle()]);
@@ -1070,7 +1133,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         return json({ ok: true });
       }
       if (!it) fail(400, 'That item is not in this order.');
-      const ctx = await riderCtx(sb), name = (ctx.prods.find((x: Any) => x.id === pid) || {}).name || pid, store = p.stores?.name || 'the store';
+      const ctx = await riderCtx(sb), name = (ctx.prods.find((x: Any) => x.id === pid) || {}).name || pid, store = sName(sid) || 'the store';
       const choice = subChoice(o), now = new Date().toISOString();
       missing[pid] = { choice, at: now, by: p.id };
       await sb.from('order_stores').update({ missing, seen_at: row.seen_at || now }).eq('order_id', oid).eq('store_id', sid);
@@ -1093,7 +1156,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     }
     if (sub === 'support' && method === 'POST') {
       const message = str(body.message, 2000).trim(); if (!message) fail(400, 'Write your message first.');
-      await newTicket(sb, { partner_id: p.id, order_id: str(body.order_id, 20) || null, category: str(body.category, 40) || 'Store message', message, source: 'partner' }, `${p.name} at ${p.stores?.name || sid} (0${p.phone})`);
+      await newTicket(sb, { partner_id: p.id, order_id: str(body.order_id, 20) || null, category: str(body.category, 40) || 'Store message', message, source: 'partner' }, `${p.name} at ${sName(sid)} (0${p.phone})`);
       return json({ ok: true, tickets: await myTickets(sb, { partner_id: p.id }) });
     }
     fail(404, 'Not found');
@@ -1808,6 +1871,16 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       await audit('product', { id: p.id });
       return json({ ok: true });
     }
+    if (sub === 'voice' && method === 'POST') {
+      const lang = str(body.lang, 4), k = str(body.key, 30);
+      if (!VOICE_LANGS[lang] || !VOICE_PHRASES.some(([x]) => x === k)) fail(400, 'Unknown language or phrase');
+      if (body.remove) { await sb.from('voice_clips').delete().eq('lang', lang).eq('key', k); await audit('voice_removed', { lang, key: k }); return json({ ok: true }); }
+      const audio = String(body.audio || '');
+      if (audio.length > 700000 || !AUDIO_RE.test(audio)) fail(400, 'Use a short voice clip (under 30 seconds, about 500 KB).');
+      await sb.from('voice_clips').upsert({ lang, key: k, audio, updated_at: new Date().toISOString() });
+      await audit('voice', { lang, key: k });
+      return json({ ok: true });
+    }
     if (sub === 'partner') {
       if (body.remove) { await sb.from('partners').delete().eq('id', str(body.remove, 60)); await audit('partner_removed', { id: str(body.remove, 60) }); return json({ ok: true }); }
       const x = body.partner || {}, phone = str(x.phone, 20).replace(/\D/g, '').replace(/^233/, '').replace(/^0/, '');
@@ -1816,7 +1889,10 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       if (name.length < 2) fail(400, 'Enter the staff member\'s name.');
       const { data: st } = await sb.from('stores').select('id').eq('id', str(x.store_id, 40)).maybeSingle();
       if (!st) fail(400, 'Choose a store.');
-      const row: Any = { store_id: st.id, name, phone, role: x.role === 'manager' ? 'manager' : 'staff', sms: x.sms !== false, active: x.active !== false };
+      const extraIds = (Array.isArray(x.extra_stores) ? x.extra_stores : []).map((v: Any) => str(v, 40)).filter((v: string) => v && v !== st.id).slice(0, 30);
+      const { data: ok } = extraIds.length ? await sb.from('stores').select('id').in('id', extraIds) : { data: [] };
+      const row: Any = { store_id: st.id, name, phone, role: x.role === 'manager' ? 'manager' : x.role === 'helper' ? 'helper' : 'staff', sms: x.sms !== false, active: x.active !== false,
+        extra_stores: (ok || []).map((v: Any) => v.id), lang: VOICE_LANGS[str(x.lang, 4)] ? str(x.lang, 4) : 'tw', easy: x.easy !== false };
       const { data: taken } = await sb.from('partners').select('id').eq('phone', phone).maybeSingle();
       if (taken && taken.id !== x.id) fail(400, 'That number is already set up as a partner.');
       const { error } = x.id ? await sb.from('partners').update(row).eq('id', str(x.id, 60)) : await sb.from('partners').insert(row);

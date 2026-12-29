@@ -1,11 +1,15 @@
-/* FULLPOT Partner: store staff see orders for their store, what to pack, and when the rider will collect. Talks to /api/fullpot/partner/*. */
+/* FULLPOT Partner: store staff see orders for their store, what to pack, and when the rider will collect. Talks to /api/fullpot/partner/*.
+   Two views: Picture view (default, for people who don't read: photos, big buttons, voice in their language) and Words view (the full text list). */
 (function () {
   "use strict";
   const API = "/api/fullpot/";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const I = (n, c) => (window.FPI ? FPI.svg(n, c) : "");
-  const S = { screen: "boot", phone: "", sent: false, busy: false, err: "", data: null, sound: localStorage.getItem("fpp_sound") !== "off", showOld: false, testCode: "" };
+  const LS = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const LSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+  const S = { screen: "boot", phone: "", sent: false, busy: false, err: "", data: null, sound: LS("fpp_sound") !== "off", showOld: false, testCode: "",
+    lang: LS("fpp_lang") || "tw", shop: "all", ask: null, menu: false, voice: null };
   let poll = null, ac = null, ring = null, titleT = null;
 
   async function call(path, body) {
@@ -18,6 +22,8 @@
   const time = iso => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const day = iso => { const d = new Date(iso), t = new Date(); const y = new Date(t); y.setDate(t.getDate() - 1);
     return d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }); };
+  const cedi = n => "GH₵ " + Number(n || 0).toFixed(2);
+  const easy = () => !S.data || S.data.partner.easy !== false;
 
   /* ---------- sound: a two-tone chime that repeats until someone taps Got it ---------- */
   function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) { ac = null; } return ac; }
@@ -30,32 +36,69 @@
     });
     return true;
   }
-  function startRing(n) {
-    if (!ring) { if (S.sound) chime(); try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} ring = setInterval(() => { if (S.sound) chime(); }, 4000); }
+  function startRing(n, first) {
+    if (!ring) {
+      if (S.sound) chime(); try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) {}
+      if (easy() && S.sound) setTimeout(() => say("new_order"), 1300);
+      ring = setInterval(() => { if (S.sound) chime(); try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} }, 4000);
+    }
     if (!titleT) { let on = false; titleT = setInterval(() => { on = !on; document.title = on ? `(${n}) New FULLPOT order` : "FULLPOT Partner"; }, 1000); }
   }
   function stopRing() { clearInterval(ring); ring = null; clearInterval(titleT); titleT = null; document.title = "FULLPOT Partner"; }
+
+  /* ---------- voice guide: clips recorded by FULLPOT in each language; English speech if a clip isn't recorded yet ---------- */
+  const V = { lang: null, phrases: {}, have: {}, langs: { tw: "Twi", ga: "Ga", ee: "Ewe", ha: "Hausa", en: "English" }, el: null };
+  async function loadVoice() {
+    if (V.lang === S.lang) return;
+    try { const r = await call("voice/list?lang=" + encodeURIComponent(S.lang)); V.lang = r.lang; V.have = r.have || {}; V.langs = r.langs || V.langs; r.phrases.forEach(p => V.phrases[p.key] = p.text); } catch (e) {}
+  }
+  function say(key) {
+    stopVoice(); S.voice = key; paintVoice();
+    const done = () => { if (S.voice === key) { S.voice = null; paintVoice(); } };
+    if (V.have[key]) {
+      const a = V.el = new Audio(`${API}voice/clip?lang=${encodeURIComponent(V.lang)}&key=${encodeURIComponent(key)}&v=${V.have[key]}`);
+      a.onended = a.onerror = done; a.play().catch(done); return;
+    }
+    const t = V.phrases[key];
+    if (t && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.rate = 0.92; u.onend = u.onerror = done; speechSynthesis.speak(u); }
+    else done();
+  }
+  function stopVoice() { try { if (V.el) { V.el.pause(); V.el = null; } window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
+  function paintVoice() { document.querySelectorAll("[data-say]").forEach(b => b.classList.toggle("talk", b.dataset.say === S.voice)); }
+  const spk = (key, cls) => `<button class="spk${cls ? " " + cls : ""}${S.voice === key ? " talk" : ""}" data-say="${key}" aria-label="Listen">${SPK}</button>`;
+  const CHK = `<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const XX = `<svg class="xx" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>`;
+  const IC = n => n === "done" ? CHK : n === "close" ? XX : I(n, "");
+  const SPK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+  /* ---------- packing ticks, kept on this phone ---------- */
+  const tickKey = (o, pid) => `fpp_t:${o.id}:${o.store ? o.store.id : ""}:${pid}`;
+  const ticked = (o, pid) => LS(tickKey(o, pid)) === "1";
 
   /* ---------- data ---------- */
   async function load(quiet) {
     try {
       const d = await call("partner/me");
       S.data = d; S.screen = "home";
+      if (d.partner.lang) S.lang = d.partner.lang;
+      LSet("fpp_lang", S.lang);
+      if (easy()) await loadVoice();
       const unseen = d.orders.filter(o => !o.seen && !["cancelled", "picked"].includes(o.status));
       if (unseen.length) startRing(unseen.length); else stopRing();
       render();
     } catch (e) {
-      if (e.status === 401) { stopPoll(); stopRing(); S.screen = "login"; render(); }
+      if (e.status === 401) { stopPoll(); stopRing(); S.screen = "login"; await loadVoice(); render(); }
       else if (!quiet) { S.err = e.message; render(); }
     }
   }
   function startPoll() { stopPoll(); poll = setInterval(() => load(true), 10000); }
   function stopPoll() { clearInterval(poll); poll = null; }
+  const shopOrders = () => S.data.orders.filter(o => S.shop === "all" || (o.store && o.store.id === S.shop));
 
-  /* ---------- views ---------- */
+  /* ---------- sign-in ---------- */
   function login() {
     return `<div class="login"><div class="card">
-      <img src="img/fp-logo.svg" alt="FULLPOT" style="filter:none">
+      <div class="lrow"><img src="img/fp-logo.svg" alt="FULLPOT" style="filter:none">${spk("welcome", "lg")}</div>
       <h1>Partner store sign-in</h1>
       <p>See FULLPOT orders for your store, what to pack, and when the rider is coming to collect.</p>
       ${S.sent ? `<label for="cd">Enter the 6-digit code sent to 0${esc(S.phone)}</label>
@@ -69,6 +112,87 @@
         <p style="font-size:13.5px">Your number must be added by FULLPOT first. Ask your FULLPOT contact if you can't sign in.</p>`}
     </div></div>`;
   }
+
+  /* ---------- Picture view ---------- */
+  function stateOf(o) {
+    if (o.status === "cancelled") return { c: "x", ic: "close", t: "Cancelled", v: "cancelled" };
+    if (o.status === "picked") return { c: "done", ic: "done", t: "Collected", v: "collected" };
+    if (!o.seen) return { c: "new", ic: "alerts", t: "New order", v: "new_order" };
+    if (o.status === "at_store") return { c: "here", ic: "delivery", t: "Rider is here", v: "rider_here" };
+    if (o.ready) return { c: "ready", ic: "done", t: "Bags ready", v: o.rider ? "rider_coming" : "ready_done" };
+    return { c: "pack", ic: "bag", t: "Pack the bag", v: "pack" };
+  }
+  function eItem(o, i, active) {
+    const m = (o.missing || {})[i.pid], out = !!m, tk = !out && ticked(o, i.pid);
+    return `<div class="ei${out ? " out" : tk ? " tk" : ""}">
+      <div class="pic"><img src="img/p-${encodeURIComponent(i.pid)}.webp" alt="" loading="lazy"><span class="qty">${i.qty}</span>${out ? `<span class="xmark">${IC("close")}</span>` : tk ? `<span class="okmark">${IC("done")}</span>` : ""}</div>
+      <b class="nm">${esc(i.name)}</b>${i.cold ? `<span class="cold">Keep cold</span>` : ""}
+      ${!active ? "" : out ? (m.choice === "refund" ? "" : `<button class="eb undo" data-act="instock" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="I have it after all">↺</button>`)
+        : `<div class="ebs"><button class="eb yes${tk ? " on" : ""}" data-act="tick" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="Packed ${esc(i.name)}">${IC("done")}</button><button class="eb no" data-act="askout" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="${esc(i.name)} is finished">${IC("close")}</button></div>`}
+    </div>`;
+  }
+  function eCard(o) {
+    const st = stateOf(o), active = !["picked", "cancelled"].includes(o.status);
+    const live = o.items.filter(i => !(o.missing || {})[i.pid]), nt = live.filter(i => ticked(o, i.pid)).length;
+    const rider = o.rider && active ? `<div class="erid">${I("delivery", "")}<span><b>${esc(o.rider.name)}</b>${o.status === "at_store" ? "" : o.eta ? ` · ${o.eta} min` : ""}</span>${o.rider.phone ? `<a class="rcall" href="tel:+233${esc(o.rider.phone)}" aria-label="Call the rider">${I("call", "")}</a>` : ""}</div>` : "";
+    return `<article class="ec ${st.c}">
+      <header class="eh">${IC(st.ic)}<span>${st.t}</span>${spk(st.v)}</header>
+      ${S.data.partner.helper ? `<div class="eshop">${I("store", "")}${esc(o.store.name)}</div>` : ""}
+      ${active ? `<div class="emoney">${I("momo", "")}<span><small>You get</small><b>${cedi(o.pay)}</b></span>${spk("money")}</div>` : ""}
+      ${rider}
+      ${o.status === "cancelled" ? `<div class="ecx">${IC("close")}</div>` : `<div class="eitems">${o.items.map(i => eItem(o, i, active && o.seen && !o.ready)).join("")}</div>`}
+      ${active && o.seen && !o.ready && live.length ? `<div class="eprog">${live.map(i => `<i class="${ticked(o, i.pid) ? "on" : ""}"></i>`).join("")}<span>${nt} / ${live.length}</span>${spk("tick")}</div>` : ""}
+      ${!active ? "" : !o.seen ? `<button class="big g" data-act="seen" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}">${IC("done")}OK</button>`
+        : !o.ready ? `<button class="big${live.length && nt === live.length ? " g pulse" : ""}" data-act="ready" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}">${I("bag", "")}Bags are ready</button>`
+        : `<div class="edone">${IC("done")}<button class="lnk" data-act="unready" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}">↺ Not ready yet</button></div>`}
+      <small class="eid">${esc(o.id)} · ${day(o.at)} ${time(o.at)}</small>
+    </article>`;
+  }
+  function eHome() {
+    const d = S.data, os = shopOrders();
+    const act = os.filter(o => !["picked", "cancelled"].includes(o.status)), old = os.filter(o => ["picked", "cancelled"].includes(o.status));
+    const unseen = act.filter(o => !o.seen), today = new Date().toDateString();
+    const todayPay = os.filter(o => o.status === "picked" && new Date(o.picked_at || o.at).toDateString() === today).reduce((a, o) => a + (o.pay || 0), 0);
+    const needSound = S.sound && (!ac || ac.state !== "running");
+    const k = d.contact || {}, wa = k.whatsapp ? String(k.whatsapp).replace(/\D/g, "").replace(/^0/, "233") : "";
+    return `<header class="top etop"><img src="img/fp-logo.svg" alt="FULLPOT"><div class="st"><b>${esc(d.partner.helper ? d.partner.name : d.store.name)}</b></div>
+      ${needSound ? `<button class="tb on" data-act="sound">${SPK}</button>` : ""}
+      <button class="tb lang" data-act="menu" aria-label="Language and settings">${esc(V.langs[S.lang] || "Twi")} ▾</button></header>
+    <main class="wrap ewrap">
+      ${d.partner.helper ? `<nav class="shops"><button data-shop="all" aria-pressed="${S.shop === "all"}">All shops</button>${d.stores.map(s => { const n = d.orders.filter(o => o.store.id === s.id && !o.seen && !["picked", "cancelled"].includes(o.status)).length; return `<button data-shop="${esc(s.id)}" aria-pressed="${S.shop === s.id}">${esc(s.name)}${n ? `<i>${n}</i>` : ""}</button>`; }).join("")}</nav>` : ""}
+      <div class="etoday">${I("momo", "")}<span><small>Today</small><b>${cedi(todayPay)}</b></span>${spk("money")}</div>
+      ${act.length ? `<div class="egrid">${act.map(eCard).join("")}</div>`
+        : `<div class="eempty">${I("bag", "")}<b>No orders now</b>${spk("no_orders", "lg")}</div>`}
+      ${old.length ? `<button class="oldt" data-act="old">${IC("done")} ${old.length} ${S.showOld ? "▴" : "▾"}</button>${S.showOld ? `<div class="egrid">${old.map(eCard).join("")}</div>` : ""}` : ""}
+      ${k.phone || wa ? `<section class="ehelp">${spk("help", "lg")}${k.phone ? `<a class="big" href="tel:${esc(k.phone)}">${I("call", "")}FULLPOT</a>` : ""}${wa ? `<a class="big g" href="https://wa.me/${wa}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 2a8 8 0 1 1-4.1 14.9l-.3-.2-2.9.8.8-2.8-.2-.3A8 8 0 0 1 12 4zm-3.2 4c-.2 0-.5 0-.7.3-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3 2.4.9 2.9.8 3.4.7.6 0 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4l-.5-.3-1.7-.8c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3v-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5z"/></svg>WhatsApp</a>` : ""}</section>` : ""}
+    </main>
+    ${unseen.length ? eAlert(unseen[0], unseen.length) : ""}${S.ask ? eAsk() : ""}${S.menu ? eMenu() : ""}`;
+  }
+  function eAlert(o, n) {
+    return `<div class="alert ealert" role="alertdialog" aria-label="New order"><div class="card">
+      <div class="big0">${I("bag", "")}</div><h3>${n > 1 ? n + " × " : ""}NEW ORDER</h3>${S.data.partner.helper ? `<p class="eshop">${esc(o.store.name)}</p>` : ""}
+      <div class="strip">${o.items.slice(0, 8).map(i => `<span><img src="img/p-${encodeURIComponent(i.pid)}.webp" alt=""><i>${i.qty}</i></span>`).join("")}</div>
+      <div class="arow">${spk("new_order", "lg")}<button class="big g" data-act="seen" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}">${IC("done")}OK</button></div></div></div>`;
+  }
+  function eAsk() {
+    const a = S.ask, o = S.data.orders.find(x => x.id === a.id && x.store.id === a.store), i = o && o.items.find(x => x.pid === a.pid);
+    if (!i) { S.ask = null; return ""; }
+    return `<div class="alert"><div class="card eask">
+      <div class="pic"><img src="img/p-${encodeURIComponent(i.pid)}.webp" alt=""><span class="xmark">${IC("close")}</span></div><h3>${esc(i.name)}</h3>
+      <div class="arow">${spk("finished_sure", "lg")}</div>
+      <button class="big r" data-act="oos" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}">${IC("close")}Finished</button>
+      <button class="big o" data-act="noask">← I have it</button></div></div>`;
+  }
+  function eMenu() {
+    return `<div class="alert" data-act="menu"><div class="card emenu">
+      <h3>Language</h3><div class="langs">${Object.entries(V.langs).map(([k, t]) => `<button data-lang="${k}" aria-pressed="${k === S.lang}">${esc(t)}</button>`).join("")}</div>
+      <button class="big o" data-act="sound">${SPK}Sound ${S.sound ? "on" : "off"}</button>
+      <button class="big o" data-act="words">Aa · Words view</button>
+      <button class="big o" data-act="logout">Log out</button>
+      <button class="lnk" data-act="menu">Close</button></div></div>`;
+  }
+
+  /* ---------- Words view ---------- */
   const ST = {
     waiting: ["p-wait", "Waiting for a rider", "", "A rider hasn't taken this trip yet. Start packing so it's ready."],
     on_way: ["p-way", "Rider on the way", "way", ""],
@@ -97,45 +221,47 @@
     refund: ["Left out, customer refunded", "Leave it out. We took it off the order and the customer gets their money back."],
   };
   function itemRow(o, i, active) {
-    const m = (o.missing || {})[i.pid], canMark = active && !m;
-    const right = !active ? "" : m ? (m.choice === "refund" ? "" : `<button class="lnk" style="font-size:12.5px" data-act="instock" data-id="${esc(o.id)}" data-pid="${esc(i.pid)}">Found it? Undo</button>`)
-      : canMark ? `<button class="oos" data-act="oos" data-id="${esc(o.id)}" data-pid="${esc(i.pid)}" data-name="${esc(i.name)}">Out of stock</button>` : "";
+    const m = (o.missing || {})[i.pid], canMark = active && !m, ds = `data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}"`;
+    const right = !active ? "" : m ? (m.choice === "refund" ? "" : `<button class="lnk" style="font-size:12.5px" data-act="instock" ${ds}>Found it? Undo</button>`)
+      : canMark ? `<button class="oos" data-act="oos" data-confirm="1" ${ds} data-name="${esc(i.name)}">Out of stock</button>` : "";
     return `<div class="it${m ? " miss" : ""}"><span><b>${esc(i.name)}</b>${i.cold ? `<span class="cold">Keep cold</span>` : ""}<small>${esc(i.unit)}${i.level ? " · " + esc(i.level) : ""}</small>${m ? `<span class="mnote">Out of stock: ${esc((CH[m.choice] || CH.backup)[1])}</span>` : ""}</span><span class="r"><span class="q">× ${i.qty}</span>${right}</span></div>`;
   }
   function card(o) {
-    const s = ST[o.status] || ST.waiting, active = !["picked", "cancelled"].includes(o.status), n = o.items.reduce((a, i) => a + i.qty, 0);
+    const s = ST[o.status] || ST.waiting, active = !["picked", "cancelled"].includes(o.status), n = o.items.reduce((a, i) => a + i.qty, 0), ds = `data-id="${esc(o.id)}" data-store="${esc(o.store.id)}"`;
     const pill = !o.seen && active ? `<span class="pill p-new">New</span>` : o.ready && active ? `<span class="pill p-ok">Packed</span>` : `<span class="pill ${s[0]}">${s[1]}</span>`;
     return `<div class="card${!o.seen && active ? " new" : ""}${active ? "" : " done"}">
-      <div class="ch"><div><b>${esc(o.id)}</b><small>Placed ${day(o.at).toLowerCase()}, ${time(o.at)} · for ${esc(o.slot || "today")}</small></div>${pill}</div>
+      <div class="ch"><div><b>${esc(o.id)}</b><small>${S.data.partner.helper ? esc(o.store.name) + " · " : ""}Placed ${day(o.at).toLowerCase()}, ${time(o.at)} · for ${esc(o.slot || "today")}</small></div>${pill}</div>
       ${riderLine(o)}
       <div class="items">${o.items.map(i => itemRow(o, i, active)).join("")}</div>
       ${(o.removed || []).length ? `<div class="rmv"><b>Don't pack:</b> ${o.removed.map(r => esc(r.name) + (r.reason === "store_out" ? " (out of stock)" : " (customer took it out)")).join(", ")}</div>` : ""}
-      <small style="color:var(--mut);font-weight:600">${n} item${n === 1 ? "" : "s"}${o.stops > 1 ? ` · the rider visits ${o.stops} stores on this trip` : ""}</small>
-      ${!active ? "" : !o.seen ? `<button class="btn" data-act="seen" data-id="${esc(o.id)}">Got it, we'll pack it</button>`
-        : !o.ready ? `<button class="btn g" data-act="ready" data-id="${esc(o.id)}">Packed and ready for the rider</button>`
-        : `<button class="lnk" data-act="unready" data-id="${esc(o.id)}">Not packed yet? Undo</button>`}
+      <small style="color:var(--mut);font-weight:600">${n} item${n === 1 ? "" : "s"} · you get ${cedi(o.pay)}${o.stops > 1 ? ` · the rider visits ${o.stops} stores on this trip` : ""}</small>
+      ${!active ? "" : !o.seen ? `<button class="btn" data-act="seen" ${ds}>Got it, we'll pack it</button>`
+        : !o.ready ? `<button class="btn g" data-act="ready" ${ds}>Packed and ready for the rider</button>`
+        : `<button class="lnk" data-act="unready" ${ds}>Not packed yet? Undo</button>`}
     </div>`;
   }
   function home() {
-    const d = S.data, os = d.orders;
+    const d = S.data, os = shopOrders();
     const act = os.filter(o => !["picked", "cancelled"].includes(o.status)), old = os.filter(o => ["picked", "cancelled"].includes(o.status));
     const today = new Date().toDateString(), got = old.filter(o => o.status === "picked" && new Date(o.picked_at || o.at).toDateString() === today).length;
     const unseen = act.filter(o => !o.seen);
     const needSound = S.sound && (!ac || ac.state !== "running");
-    return `<header class="top"><img src="img/fp-logo.svg" alt="FULLPOT"><div class="st"><b>${esc(d.store.name)}</b><small>${esc(d.partner.name)} · orders update every 10 seconds</small></div>
+    return `<header class="top"><img src="img/fp-logo.svg" alt="FULLPOT"><div class="st"><b>${esc(d.partner.helper ? d.partner.name : d.store.name)}</b><small>${esc(d.partner.helper ? d.stores.length + " shops" : d.partner.name)} · orders update every 10 seconds</small></div>
+      <button class="tb" data-act="pictures">Picture view</button>
       <button class="tb${S.sound && !needSound ? " on" : ""}" data-act="sound">${S.sound ? (needSound ? "Tap to turn on sound" : "Sound on") : "Sound off"}</button>
       <button class="tb" data-act="logout">Log out</button></header>
     <main class="wrap">
+      ${d.partner.helper ? `<nav class="shops"><button data-shop="all" aria-pressed="${S.shop === "all"}">All shops</button>${d.stores.map(s => `<button data-shop="${esc(s.id)}" aria-pressed="${S.shop === s.id}">${esc(s.name)}</button>`).join("")}</nav>` : ""}
       <div class="sum"><div><b>${unseen.length}</b><small>New orders</small></div><div><b>${act.length}</b><small>To pack or hand over</small></div><div><b>${got}</b><small>Collected today</small></div></div>
-      <h2>Orders for your store</h2>
+      <h2>Orders for ${d.partner.helper ? "your shops" : "your store"}</h2>
       ${act.length ? `<div class="grid">${act.map(card).join("")}</div>` : `<div class="empty"><b>No orders to pack right now</b>New orders appear here with a sound, and we also send you a text.</div>`}
       ${old.length ? `<h2>Collected and cancelled · last 7 days <button class="lnk" data-act="old" style="font-size:14px;margin-left:8px">${S.showOld ? "Hide" : "Show " + old.length}</button></h2>${S.showOld ? `<div class="grid">${old.map(card).join("")}</div>` : ""}` : ""}
       ${helpBox(d)}
       <p style="margin-top:26px;color:var(--mut);font-size:13.5px">Texts: ${d.partner.sms ? "on" : "off"} for this number. <button class="lnk" data-act="sms" style="font-size:13.5px">${d.partner.sms ? "Stop texts" : "Send me texts"}</button></p>
     </main>
-    ${unseen.length ? `<div class="alert" role="alertdialog" aria-label="New order"><div class="card"><div class="big">${I("bag", "")}</div>
-      <h3>New order ${esc(unseen[0].id)}</h3><p>${unseen[0].items.reduce((a, i) => a + i.qty, 0)} items to pack for delivery ${esc(unseen[0].slot || "today")}. A FULLPOT rider will come to collect it.</p>
-      <button class="btn" data-act="seen" data-id="${esc(unseen[0].id)}">Got it, we'll pack it</button>${unseen.length > 1 ? `<small style="color:var(--mut)">${unseen.length - 1} more new order${unseen.length > 2 ? "s" : ""} waiting</small>` : ""}</div></div>` : ""}`;
+    ${unseen.length ? `<div class="alert" role="alertdialog" aria-label="New order"><div class="card"><div class="big0">${I("bag", "")}</div>
+      <h3>New order ${esc(unseen[0].id)}</h3><p>${d.partner.helper ? esc(unseen[0].store.name) + ": " : ""}${unseen[0].items.reduce((a, i) => a + i.qty, 0)} items to pack for delivery ${esc(unseen[0].slot || "today")}. A FULLPOT rider will come to collect it.</p>
+      <button class="btn" data-act="seen" data-id="${esc(unseen[0].id)}" data-store="${esc(unseen[0].store.id)}">Got it, we'll pack it</button>${unseen.length > 1 ? `<small style="color:var(--mut)">${unseen.length - 1} more new order${unseen.length > 2 ? "s" : ""} waiting</small>` : ""}</div></div>` : ""}`;
   }
   function helpBox(d) {
     const k = d.contact || {}, wa = k.whatsapp ? String(k.whatsapp).replace(/\D/g, "").replace(/^0/, "233") : "", tk = d.tickets || [];
@@ -143,7 +269,7 @@
     return `<section class="help"><h2>Need FULLPOT?</h2>
       <p style="margin:0;color:var(--mut);font-size:14px">A problem with an order, a rider, or a payment? Call us or send a message and we'll reply here.</p>
       ${k.phone || wa ? `<div class="row">${k.phone ? `<a class="btn" href="tel:${esc(k.phone)}">${I("call", "")}Call FULLPOT</a>` : ""}${wa ? `<a class="btn g" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</div>${k.hours ? `<small style="color:var(--mut)">${esc(k.hours)}</small>` : ""}` : ""}
-      <select id="hx_o" aria-label="Order"><option value="">Not about one order</option>${ords.map(o => `<option value="${esc(o.id)}">${esc(o.id)}</option>`).join("")}</select>
+      <select id="hx_o" aria-label="Order"><option value="">Not about one order</option>${ords.map(o => `<option value="${esc(o.id)}|${esc(o.store.id)}">${esc(o.id)}${d.partner.helper ? " · " + esc(o.store.name) : ""}</option>`).join("")}</select>
       <select id="hx_c" aria-label="Topic">${["Rider didn't come", "Rider problem", "Order problem", "Payment to my store", "Other"].map(c => `<option>${c}</option>`).join("")}</select>
       <textarea id="hx_m" rows="3" maxlength="2000" placeholder="Write your message"></textarea>
       <button class="btn o" data-act="msg">Send message</button>
@@ -152,10 +278,11 @@
   }
   function render() {
     const app = $("app");
+    document.body.classList.toggle("easy", S.screen === "home" && easy());
     if (S.screen === "login") app.innerHTML = login();
     else if (S.screen === "home" && S.data) {
       const keep = ["hx_o", "hx_c", "hx_m"].map(k => $(k) ? $(k).value : null), foc = document.activeElement && document.activeElement.id, y = scrollY;
-      app.innerHTML = home();
+      app.innerHTML = easy() ? eHome() : home();
       ["hx_o", "hx_c", "hx_m"].forEach((k, i) => { if ($(k) && keep[i] !== null) $(k).value = keep[i]; });
       if (foc && $(foc)) $(foc).focus(); scrollTo(0, y);
     }
@@ -165,8 +292,13 @@
 
   /* ---------- actions ---------- */
   document.addEventListener("click", async e => {
+    const sb = e.target.closest("[data-say]"); if (sb) { audio(); if (S.voice === sb.dataset.say) { stopVoice(); S.voice = null; paintVoice(); } else say(sb.dataset.say); return; }
+    const shop = e.target.closest("[data-shop]"); if (shop) { S.shop = shop.dataset.shop; render(); return; }
+    const lg = e.target.closest("[data-lang]");
+    if (lg) { S.lang = lg.dataset.lang; LSet("fpp_lang", S.lang); V.lang = null; await loadVoice(); render(); call("partner/prefs", { lang: S.lang }).catch(() => {}); say("welcome"); return; }
     const b = e.target.closest("[data-act]"); if (!b) return;
-    const a = b.dataset.act, id = b.dataset.id;
+    if (b.classList.contains("alert") && e.target !== b) return; // taps inside a sheet don't close it
+    const a = b.dataset.act, id = b.dataset.id, store = b.dataset.store;
     audio(); // any tap unlocks sound on phones and tablets
     try {
       if (a === "send") {
@@ -179,27 +311,35 @@
         await call("partner/otp/verify", { phone: S.phone, code });
         S.sent = false; S.busy = false; await load(); startPoll(); return;
       } else if (a === "back") { S.sent = false; S.err = ""; }
-      else if (a === "seen") { await call("partner/seen", { id }); toast("Thanks. Pack it when you can."); await load(true); return; }
-      else if (a === "ready") { await call("partner/ready", { id }); toast("Marked packed. The rider can see it."); await load(true); return; }
+      else if (a === "seen") { stopRing(); await call("partner/seen", { id, store }); if (easy()) say("items"); else toast("Thanks. Pack it when you can."); await load(true); return; }
+      else if (a === "ready") { await call("partner/ready", { id, store }); if (easy()) say("ready_done"); else toast("Marked packed. The rider can see it."); await load(true); return; }
+      else if (a === "tick") { const k = tickKey({ id, store: { id: store } }, b.dataset.pid); LSet(k, LS(k) === "1" ? null : "1"); try { navigator.vibrate && navigator.vibrate(40); } catch (er) {} render(); return; }
+      else if (a === "askout") { S.ask = { id, store, pid: b.dataset.pid }; render(); say("finished_sure"); return; }
+      else if (a === "noask") { S.ask = null; stopVoice(); }
       else if (a === "oos") {
-        const o = S.data.orders.find(x => x.id === id), c = CH[(o && o.choice) || "backup"] || CH.backup;
-        if (!confirm(`${b.dataset.name} is out of stock?\n\nWhat happens: ${c[1]}`)) return;
-        const r = await call("partner/missing", { id, pid: b.dataset.pid, missing: true }); toast((CH[r.choice] || c)[0]); await load(true); return;
+        if (b.dataset.confirm) { const o = S.data.orders.find(x => x.id === id), c = CH[(o && o.choice) || "backup"] || CH.backup; if (!confirm(`${b.dataset.name} is out of stock?\n\nWhat happens: ${c[1]}`)) return; }
+        const r = await call("partner/missing", { id, store, pid: b.dataset.pid, missing: true }); S.ask = null;
+        if (easy()) say("marked_out"); else toast((CH[r.choice] || CH.backup)[0]); await load(true); return;
       }
-      else if (a === "instock") { await call("partner/missing", { id, pid: b.dataset.pid, missing: false }); toast("Marked as in stock again"); await load(true); return; }
+      else if (a === "instock") { await call("partner/missing", { id, store, pid: b.dataset.pid, missing: false }); if (!easy()) toast("Marked as in stock again"); await load(true); return; }
       else if (a === "msg") {
         const m = ($("hx_m").value || "").trim(); if (!m) return toast("Write your message first");
-        b.disabled = true; const r = await call("partner/support", { message: m, order_id: $("hx_o").value, category: $("hx_c").value });
+        const [oid, sid] = ($("hx_o").value || "|").split("|");
+        b.disabled = true; const r = await call("partner/support", { message: m, order_id: oid, store: sid, category: $("hx_c").value });
         S.data.tickets = r.tickets; $("hx_m").value = ""; toast("Sent. FULLPOT will get back to you."); render(); return;
       }
-      else if (a === "unready") { await call("partner/ready", { id, ready: false }); await load(true); return; }
-      else if (a === "sound") { S.sound = !S.sound || (ac && ac.state !== "running"); localStorage.setItem("fpp_sound", S.sound ? "on" : "off"); if (S.sound) chime(); }
+      else if (a === "unready") { await call("partner/ready", { id, store, ready: false }); await load(true); return; }
+      else if (a === "sound") { S.sound = !S.sound || (ac && ac.state !== "running"); LSet("fpp_sound", S.sound ? "on" : "off"); if (S.sound) chime(); }
+      else if (a === "menu") S.menu = !S.menu;
+      else if (a === "words" || a === "pictures") { S.menu = false; S.data.partner.easy = a === "pictures"; if (a === "pictures") await loadVoice(); call("partner/prefs", { easy: a === "pictures" }).catch(() => {}); }
       else if (a === "old") S.showOld = !S.showOld;
       else if (a === "sms") { await call("partner/sms", { sms: !S.data.partner.sms }); await load(true); return; }
-      else if (a === "logout") { await call("partner/logout", {}); stopPoll(); stopRing(); S.data = null; S.screen = "login"; }
+      else if (a === "logout") { S.menu = false; await call("partner/logout", {}); stopPoll(); stopRing(); stopVoice(); S.data = null; S.screen = "login"; }
     } catch (err) { S.err = err.message; if (S.screen !== "login") toast(err.message); }
     S.busy = false; render();
   });
+  // A missing product photo shows the bag icon instead.
+  document.addEventListener("error", e => { const t = e.target; if (t.tagName === "IMG" && !t.dataset.f && t.closest(".pic,.strip")) { t.dataset.f = 1; t.replaceWith(Object.assign(document.createElement("span"), { className: "nopic", innerHTML: I("bag", "") })); } }, true);
   document.addEventListener("keydown", e => { if (e.key !== "Enter") return; const b = document.querySelector('[data-act="send"],[data-act="verify"]'); if (b && S.screen === "login") b.click(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.screen === "home") load(true); });
 

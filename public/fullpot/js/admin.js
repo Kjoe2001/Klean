@@ -608,21 +608,58 @@
     const ago = t => { if (!t) return "Never"; const m = Math.round((Date.now() - Date.parse(t)) / 60000); return m < 2 ? "Just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
     main.innerHTML = `<div class="card"><h2>Partner store staff <button class="btn s" id="npt">+ Add staff</button></h2>
       <p class="muted">Staff sign in at <b>zelvoo.app/fullpot/partner</b> with their phone number. They see each paid or cash order for their store, what to pack, and when the rider is coming. They also get a text for each new order, and a text if it's cancelled.</p>
-      <table><tr><th>Name</th><th>Store</th><th>Phone</th><th>Role</th><th>Texts</th><th>Last seen</th><th>Status</th></tr>${r.partners.map((p, i) => `<tr class="click" data-pt="${i}"><td><b>${esc(p.name)}</b></td><td>${esc(sname(p.store_id))}</td><td>0${esc(p.phone)}</td><td>${p.role === "manager" ? "Manager" : "Staff"}</td><td>${p.sms ? "On" : "Off"}</td><td>${ago(p.last_seen)}</td><td>${p.active ? "Active" : "Off"}</td></tr>`).join("") || `<tr><td colspan=7 class="muted">No partner staff yet. Add someone from each store.</td></tr>`}</table></div>
-      <div class="card"><h2>Store response, last 30 days</h2><table><tr><th>Store</th><th>Orders sent</th><th>Seen</th><th>Packed before pickup</th><th>Typical time to see</th><th>Staff</th></tr>${stores.map(s => { const x = r.stats[s.id] || {}; const n = r.partners.filter(p => p.store_id === s.id && p.active).length;
+      <table><tr><th>Name</th><th>Store</th><th>Phone</th><th>Role</th><th>Texts</th><th>Last seen</th><th>Status</th></tr>${r.partners.map((p, i) => `<tr class="click" data-pt="${i}"><td><b>${esc(p.name)}</b><br><span class="muted">${p.easy === false ? "Words view" : "Picture view"} · ${esc(LANGS[p.lang] || "Twi")}</span></td><td>${esc(sname(p.store_id))}${(p.extra_stores || []).length ? `<br><span class="muted">+ ${esc(p.extra_stores.map(sname).join(", "))}</span>` : ""}</td><td>0${esc(p.phone)}</td><td>${p.role === "manager" ? "Manager" : p.role === "helper" ? "Market helper" : "Staff"}</td><td>${p.sms ? "On" : "Off"}</td><td>${ago(p.last_seen)}</td><td>${p.active ? "Active" : "Off"}</td></tr>`).join("") || `<tr><td colspan=7 class="muted">No partner staff yet. Add someone from each store.</td></tr>`}</table></div>
+      <div class="card"><h2>Store response, last 30 days</h2><table><tr><th>Store</th><th>Orders sent</th><th>Seen</th><th>Packed before pickup</th><th>Typical time to see</th><th>Staff</th></tr>${stores.map(s => { const x = r.stats[s.id] || {}; const n = r.partners.filter(p => (p.store_id === s.id || (p.extra_stores || []).includes(s.id)) && p.active).length;
         return `<tr><td><b>${esc(s.name)}</b></td><td>${x.orders || 0}</td><td>${x.seen || 0}</td><td>${x.ready || 0}</td><td>${x.median_seen_min != null ? x.median_seen_min + " min" : "–"}</td><td>${n || `<span class="err">None</span>`}</td></tr>`; }).join("")}</table></div>`;
     main.querySelectorAll("[data-pt]").forEach(t => t.onclick = () => partnerModal(r.partners[+t.dataset.pt], stores));
     $("#npt").onclick = () => partnerModal(null, stores);
+    main.insertAdjacentHTML("beforeend", `<div class="card" id="vg"></div>`);
+    voiceGuide(main.querySelector("#vg"));
+  }
+  const LANGS = { tw: "Twi", ga: "Ga", ee: "Ewe", ha: "Hausa", en: "English" };
+  /* Voice guide: record each short phrase in each language. The partner page plays them in Picture view. */
+  async function voiceGuide(el) {
+    const lang = voiceGuide.lang || "tw";
+    const r = await call("voice/list?lang=" + lang);
+    const done = r.phrases.filter(p => r.have[p.key]).length;
+    el.innerHTML = `<h2>Voice guide for partner stores</h2>
+      <p class="muted">Market staff who don't read tap the speaker buttons on the partner page and hear these in their language. Record each phrase in a calm, clear voice: you, a staff member or a trusted market woman. You can also upload a WhatsApp voice note. Until a phrase is recorded, the page reads the English words aloud.</p>
+      <div class="bar">${Object.entries(r.langs).map(([k, t]) => `<button class="btn ${k === lang ? "g" : "o"} s" data-vl="${k}">${esc(t)}</button>`).join("")}<span class="muted" style="margin-left:6px"><b>${done} of ${r.phrases.length}</b> recorded in ${esc(r.langs[lang])}</span></div>
+      <table class="vt"><tr><th>#</th><th>Say this in ${esc(r.langs[lang])}</th><th>Clip</th><th></th></tr>${r.phrases.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.text)}</td><td>${r.have[p.key] ? `<span class="tag paid">Recorded</span>` : `<span class="tag pending">Not yet</span>`}</td>
+        <td><div class="vbtns"><button class="btn s" data-rec="${p.key}">● Record</button><label class="btn o s">Upload<input type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav" data-up="${p.key}" hidden></label>${r.have[p.key] ? `<button class="btn o s" data-play="${p.key}" data-v="${r.have[p.key]}">▶ Play</button><button class="btn o s" data-del="${p.key}">Delete</button>` : ""}</div></td></tr>`).join("")}</table>`;
+    const save = async (key, audio) => { try { await call("admin/voice", { lang, key, audio }); toast("Saved"); voiceGuide(el); } catch (e) { toast(e.message); } };
+    el.querySelectorAll("[data-vl]").forEach(b => b.onclick = () => { voiceGuide.lang = b.dataset.vl; voiceGuide(el); });
+    el.querySelectorAll("[data-play]").forEach(b => b.onclick = () => new Audio(`${API}voice/clip?lang=${lang}&key=${b.dataset.play}&v=${b.dataset.v}`).play().catch(() => toast("Couldn't play this clip")));
+    el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (!confirm("Delete this recording?")) return; try { await call("admin/voice", { lang, key: b.dataset.del, remove: true }); voiceGuide(el); } catch (e) { toast(e.message); } });
+    el.querySelectorAll("[data-up]").forEach(inp => inp.onchange = () => { const f = inp.files[0]; if (!f) return; if (f.size > 500000) return toast("That file is too big. Keep it under 30 seconds.");
+      const fr = new FileReader(); fr.onload = () => { let d = String(fr.result); if (/^data:(application\/octet-stream|);/.test(d) || /^data:;/.test(d)) d = d.replace(/^data:[^;]*;/, "data:audio/ogg;"); save(inp.dataset.up, d); }; fr.readAsDataURL(f); });
+    el.querySelectorAll("[data-rec]").forEach(b => b.onclick = async () => {
+      if (voiceGuide.rec) { voiceGuide.rec.stop(); return; }
+      if (!navigator.mediaDevices || !window.MediaRecorder) return toast("This browser can't record. Use Upload with a voice note instead.");
+      let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return toast("Allow the microphone to record."); }
+      const rec = voiceGuide.rec = new MediaRecorder(stream), parts = []; let secs = 0;
+      const tick = setInterval(() => { secs++; b.textContent = "■ Stop " + secs + "s"; if (secs >= 25) rec.stop(); }, 1000);
+      b.textContent = "■ Stop 0s"; b.classList.add("rec");
+      rec.ondataavailable = e => parts.push(e.data);
+      rec.onstop = () => { clearInterval(tick); stream.getTracks().forEach(t => t.stop()); voiceGuide.rec = null;
+        const blob = new Blob(parts, { type: rec.mimeType || "audio/webm" }); if (blob.size < 1500) { toast("That was too short. Try again."); voiceGuide(el); return; }
+        const fr = new FileReader(); fr.onload = () => save(b.dataset.rec, String(fr.result)); fr.readAsDataURL(blob); };
+      rec.start();
+    });
   }
   function partnerModal(p, stores) {
-    const n = !p; p = p || { name: "", phone: "", store_id: stores[0] ? stores[0].id : "", role: "staff", sms: true, active: true };
+    const n = !p; p = p || { name: "", phone: "", store_id: stores[0] ? stores[0].id : "", role: "staff", sms: true, active: true, extra_stores: [], lang: "tw", easy: true };
     const m = modal(`<h3>${n ? "Add partner staff" : "Edit " + esc(p.name)}</h3>
       <div class="row2"><div><label>Name</label><input id="f_n" value="${esc(p.name)}"></div><div><label>Phone</label><input id="f_ph" inputmode="tel" placeholder="024 555 0123" value="${p.phone ? "0" + esc(p.phone) : ""}"></div></div>
-      <div class="row2"><div><label>Store</label><select id="f_s">${stores.map(s => `<option value="${esc(s.id)}"${s.id === p.store_id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div><div><label>Role</label><select id="f_r"><option value="staff">Staff</option><option value="manager"${p.role === "manager" ? " selected" : ""}>Manager</option></select></div></div>
+      <div class="row2"><div><label>Store</label><select id="f_s">${stores.map(s => `<option value="${esc(s.id)}"${s.id === p.store_id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div><div><label>Role</label><select id="f_r"><option value="staff">Staff</option><option value="manager"${p.role === "manager" ? " selected" : ""}>Manager</option><option value="helper"${p.role === "helper" ? " selected" : ""}>Market helper (several shops)</option></select></div></div>
+      <div id="f_xw"${p.role === "helper" || (p.extra_stores || []).length ? "" : " hidden"}><label>Also looks after these shops</label><div class="xs">${stores.map(s => `<label><input type="checkbox" value="${esc(s.id)}"${(p.extra_stores || []).includes(s.id) ? " checked" : ""}> ${esc(s.name)}</label>`).join("")}</div>
+        <p class="muted" style="margin:4px 0 0">A helper signs in once and sees orders for every shop ticked here, plus the shop above. Pay them per order outside the app.</p></div>
+      <div class="row2"><div><label>Voice language</label><select id="f_l">${Object.entries(LANGS).map(([k, t]) => `<option value="${k}"${(p.lang || "tw") === k ? " selected" : ""}>${t}</option>`).join("")}</select></div><div><label>Partner page style</label><select id="f_e"><option value="1">Picture view (photos, big buttons, voice)</option><option value="0"${p.easy === false ? " selected" : ""}>Words view (text list)</option></select></div></div>
       ${chk("f_sms", p.sms, "Text them about each new order")}${chk("f_ac", p.active, "Can sign in")}${n ? chk("f_inv", true, "Send them a text with the sign-in link now") : ""}
       <div class="bar" style="margin-top:12px"><button class="btn g" id="sv">Save</button>${n ? "" : `<button class="btn o" id="rm">Remove</button>`}<button class="btn o" data-close>Close</button></div>`);
     m.querySelector("#sv").onclick = async () => { const g = id => m.querySelector(id);
-      try { await call("admin/partner", { partner: { id: p.id, name: g("#f_n").value, phone: g("#f_ph").value, store_id: g("#f_s").value, role: g("#f_r").value, sms: g("#f_sms").checked, active: g("#f_ac").checked, invite: n ? g("#f_inv").checked : false } }); m.remove(); toast("Saved"); go("partners"); } catch (e) { toast(e.message); } };
+      try { await call("admin/partner", { partner: { id: p.id, name: g("#f_n").value, phone: g("#f_ph").value, store_id: g("#f_s").value, role: g("#f_r").value, extra_stores: [...m.querySelectorAll(".xs input:checked")].map(x => x.value), lang: g("#f_l").value, easy: g("#f_e").value === "1", sms: g("#f_sms").checked, active: g("#f_ac").checked, invite: n ? g("#f_inv").checked : false } }); m.remove(); toast("Saved"); go("partners"); } catch (e) { toast(e.message); } };
+    m.querySelector("#f_r").onchange = e => { m.querySelector("#f_xw").hidden = e.target.value !== "helper"; };
     if (!n) m.querySelector("#rm").onclick = async () => { if (!confirm("Remove " + p.name + "? They won't be able to sign in.")) return; try { await call("admin/partner", { remove: p.id }); m.remove(); toast("Removed"); go("partners"); } catch (e) { toast(e.message); } };
   }
   const chk = (id, v, t) => `<label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" id="${id}" style="width:auto"${v ? " checked" : ""}>${t}</label>`;
