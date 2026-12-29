@@ -83,7 +83,7 @@ export function renderMail(m: Mail) {
 const ALERT_TITLE: Record<string, string> = {
   rider_quiet: 'The rider has gone quiet', rider_late: 'A rider is running late', rider_released: 'An order was taken back from a rider',
   rider_waiting: 'A rider is waiting at a store', no_rider: 'No rider has taken an order', store_unseen: "A store hasn't opened an order",
-  store_no_staff: "A store isn't set up to see orders", out_of_stock: 'An item is out of stock',
+  store_no_staff: "A store isn't set up to see orders", out_of_stock: 'An item is out of stock', price_request: 'A store sent new prices',
 };
 // "kwame annor (0206185228)" -> a Call button. Leading words like "then" or "the rider" are dropped.
 function callsIn(msg: string) {

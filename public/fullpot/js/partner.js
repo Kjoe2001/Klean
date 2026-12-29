@@ -9,7 +9,7 @@
   const LS = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const LSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
   const S = { screen: "boot", phone: "", sent: false, busy: false, err: "", data: null, sound: LS("fpp_sound") !== "off", showOld: false, testCode: "",
-    lang: LS("fpp_lang") || "tw", shop: "all", ask: null, menu: false, voice: null };
+    lang: LS("fpp_lang") || "tw", shop: "all", ask: null, menu: false, voice: null, view: "orders", pr: null, prShop: "", pphoto: "", prBusy: false };
   let poll = null, ac = null, ring = null, titleT = null;
 
   async function call(path, body) {
@@ -24,6 +24,8 @@
     return d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }); };
   const cedi = n => "GH₵ " + Number(n || 0).toFixed(2);
   const easy = () => !S.data || S.data.partner.easy !== false;
+  // Two layouts, always one tap away: pictures with words, or the plain list.
+  const switcher = () => `<div class="vsw" role="group" aria-label="Layout"><button data-act="pictures" aria-pressed="${easy()}">${I("bag", "")}<span>Pictures + words</span></button><button data-act="words" aria-pressed="${!easy()}"><b>≡</b><span>List</span></button></div>`;
 
   /* ---------- sound: a two-tone chime that repeats until someone taps Got it ---------- */
   function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) { ac = null; } return ac; }
@@ -115,20 +117,20 @@
 
   /* ---------- Picture view ---------- */
   function stateOf(o) {
-    if (o.status === "cancelled") return { c: "x", ic: "close", t: "Cancelled", v: "cancelled" };
-    if (o.status === "picked") return { c: "done", ic: "done", t: "Collected", v: "collected" };
-    if (!o.seen) return { c: "new", ic: "alerts", t: "New order", v: "new_order" };
-    if (o.status === "at_store") return { c: "here", ic: "delivery", t: "Rider is here", v: "rider_here" };
-    if (o.ready) return { c: "ready", ic: "done", t: "Bags ready", v: o.rider ? "rider_coming" : "ready_done" };
-    return { c: "pack", ic: "bag", t: "Pack the bag", v: "pack" };
+    if (o.status === "cancelled") return { c: "x", ic: "close", t: "Cancelled", v: "cancelled", w: "Don't pack this order. Put the things back on the shelf." };
+    if (o.status === "picked") return { c: "done", ic: "done", t: "Collected", v: "collected", w: "The rider collected the bags. Well done." };
+    if (!o.seen) return { c: "new", ic: "alerts", t: "New order", v: "new_order", w: "A customer wants these things from your shop. Tap OK to start." };
+    if (o.status === "at_store") return { c: "here", ic: "delivery", t: "Rider is here", v: "rider_here", w: "Give the packed bags to the rider." };
+    if (o.ready) return { c: "ready", ic: "done", t: "Bags ready", v: o.rider ? "rider_coming" : "ready_done", w: o.rider ? "The rider is coming to collect the bags." : "We're finding a rider to collect the bags." };
+    return { c: "pack", ic: "bag", t: "Pack the bag", v: "pack", w: "Put each thing in the bag and tap the green tick. Tap the red cross if it's finished." };
   }
   function eItem(o, i, active) {
     const m = (o.missing || {})[i.pid], out = !!m, tk = !out && ticked(o, i.pid);
     return `<div class="ei${out ? " out" : tk ? " tk" : ""}">
       <div class="pic"><img src="img/p-${encodeURIComponent(i.pid)}.webp" alt="" loading="lazy"><span class="qty">${i.qty}</span>${out ? `<span class="xmark">${IC("close")}</span>` : tk ? `<span class="okmark">${IC("done")}</span>` : ""}</div>
-      <b class="nm">${esc(i.name)}</b>${i.cold ? `<span class="cold">Keep cold</span>` : ""}
-      ${!active ? "" : out ? (m.choice === "refund" ? "" : `<button class="eb undo" data-act="instock" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="I have it after all">↺</button>`)
-        : `<div class="ebs"><button class="eb yes${tk ? " on" : ""}" data-act="tick" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="Packed ${esc(i.name)}">${IC("done")}</button><button class="eb no" data-act="askout" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="${esc(i.name)} is finished">${IC("close")}</button></div>`}
+      <b class="nm">${esc(i.name)}</b><small class="nu">${i.qty} × ${esc(i.unit)}${i.level ? " · " + esc(i.level) : ""}</small>${i.cold ? `<span class="cold">Keep cold</span>` : ""}${out ? `<small class="nfin">Finished</small>` : ""}
+      ${!active ? "" : out ? (m.choice === "refund" ? "" : `<button class="eb undo" data-act="instock" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="I have it after all">↺ <small>I have it</small></button>`)
+        : `<div class="ebs"><button class="eb yes${tk ? " on" : ""}" data-act="tick" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="Packed ${esc(i.name)}">${IC("done")}<small>In bag</small></button><button class="eb no" data-act="askout" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="${esc(i.name)} is finished">${IC("close")}<small>Finished</small></button></div>`}
     </div>`;
   }
   function eCard(o) {
@@ -137,8 +139,9 @@
     const rider = o.rider && active ? `<div class="erid">${I("delivery", "")}<span><b>${esc(o.rider.name)}</b>${o.status === "at_store" ? "" : o.eta ? ` · ${o.eta} min` : ""}</span>${o.rider.phone ? `<a class="rcall" href="tel:+233${esc(o.rider.phone)}" aria-label="Call the rider">${I("call", "")}</a>` : ""}</div>` : "";
     return `<article class="ec ${st.c}">
       <header class="eh">${IC(st.ic)}<span>${st.t}</span>${spk(st.v)}</header>
+      <p class="ew">${st.w}</p>
       ${S.data.partner.helper ? `<div class="eshop">${I("store", "")}${esc(o.store.name)}</div>` : ""}
-      ${active ? `<div class="emoney">${I("momo", "")}<span><small>You get</small><b>${cedi(o.pay)}</b></span>${spk("money")}</div>` : ""}
+      ${active ? `<div class="emoney">${I("momo", "")}<span><small>You get on Mobile Money</small><b>${cedi(o.pay)}</b></span>${spk("money")}</div>` : ""}
       ${rider}
       ${o.status === "cancelled" ? `<div class="ecx">${IC("close")}</div>` : `<div class="eitems">${o.items.map(i => eItem(o, i, active && o.seen && !o.ready)).join("")}</div>`}
       ${active && o.seen && !o.ready && live.length ? `<div class="eprog">${live.map(i => `<i class="${ticked(o, i.pid) ? "on" : ""}"></i>`).join("")}<span>${nt} / ${live.length}</span>${spk("tick")}</div>` : ""}
@@ -158,11 +161,12 @@
     return `<header class="top etop"><img src="img/fp-logo.svg" alt="FULLPOT"><div class="st"><b>${esc(d.partner.helper ? d.partner.name : d.store.name)}</b></div>
       ${needSound ? `<button class="tb on" data-act="sound">${SPK}</button>` : ""}
       <button class="tb lang" data-act="menu" aria-label="Language and settings">${esc(V.langs[S.lang] || "Twi")} ▾</button></header>
+    <div class="subbar">${switcher()}<button class="prb" data-act="prices">GH₵ <span>My prices</span></button></div>
     <main class="wrap ewrap">
       ${d.partner.helper ? `<nav class="shops"><button data-shop="all" aria-pressed="${S.shop === "all"}">All shops</button>${d.stores.map(s => { const n = d.orders.filter(o => o.store.id === s.id && !o.seen && !["picked", "cancelled"].includes(o.status)).length; return `<button data-shop="${esc(s.id)}" aria-pressed="${S.shop === s.id}">${esc(s.name)}${n ? `<i>${n}</i>` : ""}</button>`; }).join("")}</nav>` : ""}
-      <div class="etoday">${I("momo", "")}<span><small>Today</small><b>${cedi(todayPay)}</b></span>${spk("money")}</div>
+      <div class="etoday">${I("momo", "")}<span><small>Money today, collected orders</small><b>${cedi(todayPay)}</b></span>${spk("money")}</div>
       ${act.length ? `<div class="egrid">${act.map(eCard).join("")}</div>`
-        : `<div class="eempty">${I("bag", "")}<b>No orders now</b>${spk("no_orders", "lg")}</div>`}
+        : `<div class="eempty">${I("bag", "")}<b>No orders now</b><small>When an order comes, this phone rings. Keep this page open.</small>${spk("no_orders", "lg")}</div>`}
       ${old.length ? `<button class="oldt" data-act="old">${IC("done")} ${old.length} ${S.showOld ? "▴" : "▾"}</button>${S.showOld ? `<div class="egrid">${old.map(eCard).join("")}</div>` : ""}` : ""}
       ${k.phone || wa ? `<section class="ehelp">${spk("help", "lg")}${k.phone ? `<a class="big" href="tel:${esc(k.phone)}">${I("call", "")}FULLPOT</a>` : ""}${wa ? `<a class="big g" href="https://wa.me/${wa}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 2a8 8 0 1 1-4.1 14.9l-.3-.2-2.9.8.8-2.8-.2-.3A8 8 0 0 1 12 4zm-3.2 4c-.2 0-.5 0-.7.3-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3 2.4.9 2.9.8 3.4.7.6 0 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4l-.5-.3-1.7-.8c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3v-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5z"/></svg>WhatsApp</a>` : ""}</section>` : ""}
     </main>
@@ -187,9 +191,42 @@
     return `<div class="alert" data-act="menu"><div class="card emenu">
       <h3>Language</h3><div class="langs">${Object.entries(V.langs).map(([k, t]) => `<button data-lang="${k}" aria-pressed="${k === S.lang}">${esc(t)}</button>`).join("")}</div>
       <button class="big o" data-act="sound">${SPK}Sound ${S.sound ? "on" : "off"}</button>
-      <button class="big o" data-act="words">Aa · Words view</button>
+      <button class="big o" data-act="prices">GH₵ · My prices</button>
       <button class="big o" data-act="logout">Log out</button>
       <button class="lnk" data-act="menu">Close</button></div></div>`;
+  }
+
+  /* ---------- My prices: the store sends new prices (or a photo of its price list); they change after FULLPOT approves ---------- */
+  async function loadPrices() {
+    const d = S.data, sid = S.prShop || (S.shop !== "all" ? S.shop : d.store.id);
+    S.prShop = sid; S.prBusy = true; render();
+    try { S.pr = await call("partner/prices?store=" + encodeURIComponent(sid)); } catch (e) { toast(e.message); S.pr = null; }
+    S.prBusy = false; render();
+  }
+  const RQ = { pending: ["p-way", "Waiting for FULLPOT"], approved: ["p-done", "Approved, live now"], partial: ["p-done", "Partly approved"], rejected: ["p-x", "Not approved"] };
+  function pricesView() {
+    const d = S.data, P = S.pr, pend = {};
+    (P && P.requests || []).filter(x => x.status === "pending").forEach(x => (x.lines || []).forEach(l => { pend[l.pid + ":" + l.tier] = l.price; }));
+    const head = `<header class="top"><button class="tb" data-act="orders">← Orders</button><div class="st"><b>My prices</b><small>${esc(P ? P.store.name : "")}</small></div>${easy() ? spk("prices") : ""}</header>`;
+    if (!P) return head + `<main class="wrap"><p>${S.prBusy ? "Loading…" : "Couldn't load prices."}</p></main>`;
+    const shops = d.partner.helper ? `<nav class="shops">${d.stores.map(s => `<button data-prshop="${esc(s.id)}" aria-pressed="${S.prShop === s.id}">${esc(s.name)}</button>`).join("")}</nav>` : "";
+    if (P.store.market) return head + `<main class="wrap">${shops}<div class="empty"><b>FULLPOT sets these prices</b>Pot pack prices come from the market cost.</div></main>`;
+    const newOrder = S.data.orders.some(o => !o.seen && !["cancelled", "picked"].includes(o.status));
+    return head + `<main class="wrap pwrap">${shops}
+      <p class="pintro">Type a new price only where it changed, then tap <b>Send to FULLPOT</b>. Customers see the new prices after FULLPOT approves them. You can also send a photo of your price list.</p>
+      <label class="pphoto">${S.pphoto ? `<img src="${S.pphoto}" alt="Your price list photo">` : `<span class="cam">📷</span>`}<span><b>${S.pphoto ? "Photo added" : "Photo of your price list"}</b><small>${S.pphoto ? "Tap to take it again" : "Optional. FULLPOT types the prices for you."}</small></span><input type="file" accept="image/*" capture="environment" id="pp_photo" hidden></label>
+      <div class="plist">${P.items.map(it => `<div class="prow"><div class="pic sm"><img src="img/p-${encodeURIComponent(it.pid)}.webp" alt="" loading="lazy"></div><div class="pin"><b>${esc(it.name)}</b><small>${esc(it.unit)}</small>
+        ${[0, 1, 2].map(t => it.prices[t] == null ? "" : `<label class="pt"><span>${esc((it.tiers || [])[t] || "Level " + (t + 1))}</span><em>now ${cedi(it.prices[t])}</em><input id="pp_${esc(it.pid)}_${t}" inputmode="decimal" placeholder="New price" data-pid="${esc(it.pid)}" data-tier="${t}">${pend[it.pid + ":" + t] != null ? `<i class="pwait">Waiting: ${cedi(pend[it.pid + ":" + t])}</i>` : ""}</label>`).join("")}</div></div>`).join("")}</div>
+      <textarea id="pp_note" rows="2" maxlength="500" placeholder="Note for FULLPOT (optional)"></textarea>
+      <button class="big g" data-act="sendprices"${S.prBusy ? " disabled" : ""}>${IC("done")}Send to FULLPOT</button>
+      ${(P.requests || []).length ? `<h2>Price lists you sent</h2>${P.requests.map(x => `<div class="tk"><b>${new Date(x.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${(x.lines || []).length} price${(x.lines || []).length === 1 ? "" : "s"}${x.photo ? " + photo" : ""}</b> <span class="pill ${(RQ[x.status] || RQ.pending)[0]}">${(RQ[x.status] || RQ.pending)[1]}</span><small>${(x.lines || []).slice(0, 6).map(l => `${esc(l.name)}${l.level ? " (" + esc(l.level) + ")" : ""}: ${cedi(l.old)} → ${cedi(l.price)}${x.status === "partial" && l.ok === false ? " ✕" : ""}`).join(" · ")}</small>${x.admin_note ? `<small class="rep">FULLPOT: ${esc(x.admin_note)}</small>` : ""}</div>`).join("")}` : ""}
+    </main>${newOrder ? `<button class="newbar" data-act="orders">${I("alerts", "")} New order! Tap to see it</button>` : ""}`;
+  }
+  function shrink(file) {
+    return new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file);
+      img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); let q = 0.8, d = c.toDataURL("image/jpeg", q); while (d.length > 390000 && q > 0.3) { q -= 0.1; d = c.toDataURL("image/jpeg", q); } res(d); };
+      img.onerror = () => rej(new Error("That photo couldn't be opened. Try another.")); img.src = u; });
   }
 
   /* ---------- Words view ---------- */
@@ -247,9 +284,10 @@
     const unseen = act.filter(o => !o.seen);
     const needSound = S.sound && (!ac || ac.state !== "running");
     return `<header class="top"><img src="img/fp-logo.svg" alt="FULLPOT"><div class="st"><b>${esc(d.partner.helper ? d.partner.name : d.store.name)}</b><small>${esc(d.partner.helper ? d.stores.length + " shops" : d.partner.name)} · orders update every 10 seconds</small></div>
-      <button class="tb" data-act="pictures">Picture view</button>
+      <button class="tb" data-act="prices">My prices</button>
       <button class="tb${S.sound && !needSound ? " on" : ""}" data-act="sound">${S.sound ? (needSound ? "Tap to turn on sound" : "Sound on") : "Sound off"}</button>
       <button class="tb" data-act="logout">Log out</button></header>
+    <div class="subbar">${switcher()}</div>
     <main class="wrap">
       ${d.partner.helper ? `<nav class="shops"><button data-shop="all" aria-pressed="${S.shop === "all"}">All shops</button>${d.stores.map(s => `<button data-shop="${esc(s.id)}" aria-pressed="${S.shop === s.id}">${esc(s.name)}</button>`).join("")}</nav>` : ""}
       <div class="sum"><div><b>${unseen.length}</b><small>New orders</small></div><div><b>${act.length}</b><small>To pack or hand over</small></div><div><b>${got}</b><small>Collected today</small></div></div>
@@ -281,9 +319,11 @@
     document.body.classList.toggle("easy", S.screen === "home" && easy());
     if (S.screen === "login") app.innerHTML = login();
     else if (S.screen === "home" && S.data) {
-      const keep = ["hx_o", "hx_c", "hx_m"].map(k => $(k) ? $(k).value : null), foc = document.activeElement && document.activeElement.id, y = scrollY;
-      app.innerHTML = easy() ? eHome() : home();
-      ["hx_o", "hx_c", "hx_m"].forEach((k, i) => { if ($(k) && keep[i] !== null) $(k).value = keep[i]; });
+      // Keep whatever was typed (messages, new prices) when the page refreshes every 10 seconds.
+      const keep = {}; app.querySelectorAll("input[id],select[id],textarea[id]").forEach(x => { if (x.type !== "file") keep[x.id] = x.value; });
+      const foc = document.activeElement && document.activeElement.id, y = scrollY;
+      app.innerHTML = S.view === "prices" ? pricesView() : easy() ? eHome() : home();
+      Object.entries(keep).forEach(([k, v]) => { const x = $(k); if (x && v !== "") x.value = v; });
       if (foc && $(foc)) $(foc).focus(); scrollTo(0, y);
     }
     else app.innerHTML = `<div class="login"><p>Loading…</p></div>`;
@@ -294,6 +334,7 @@
   document.addEventListener("click", async e => {
     const sb = e.target.closest("[data-say]"); if (sb) { audio(); if (S.voice === sb.dataset.say) { stopVoice(); S.voice = null; paintVoice(); } else say(sb.dataset.say); return; }
     const shop = e.target.closest("[data-shop]"); if (shop) { S.shop = shop.dataset.shop; render(); return; }
+    const ps = e.target.closest("[data-prshop]"); if (ps) { S.prShop = ps.dataset.prshop; S.pphoto = ""; loadPrices(); return; }
     const lg = e.target.closest("[data-lang]");
     if (lg) { S.lang = lg.dataset.lang; LSet("fpp_lang", S.lang); V.lang = null; await loadVoice(); render(); call("partner/prefs", { lang: S.lang }).catch(() => {}); say("welcome"); return; }
     const b = e.target.closest("[data-act]"); if (!b) return;
@@ -332,11 +373,26 @@
       else if (a === "sound") { S.sound = !S.sound || (ac && ac.state !== "running"); LSet("fpp_sound", S.sound ? "on" : "off"); if (S.sound) chime(); }
       else if (a === "menu") S.menu = !S.menu;
       else if (a === "words" || a === "pictures") { S.menu = false; S.data.partner.easy = a === "pictures"; if (a === "pictures") await loadVoice(); call("partner/prefs", { easy: a === "pictures" }).catch(() => {}); }
+      else if (a === "prices") { S.menu = false; S.view = "prices"; scrollTo(0, 0); if (easy()) say("prices"); await loadPrices(); return; }
+      else if (a === "orders") { S.view = "orders"; S.pphoto = ""; scrollTo(0, 0); }
+      else if (a === "sendprices") {
+        const lines = [...document.querySelectorAll("[data-pid][data-tier]")].filter(x => x.value.trim()).map(x => ({ pid: x.dataset.pid, tier: +x.dataset.tier, price: Number(x.value.replace(/[^\d.]/g, "")) }));
+        if (lines.some(l => !(l.price > 0))) return toast("Check the prices you typed. Use numbers only, like 12.50");
+        if (!lines.length && !S.pphoto) return toast("Type a new price or add a photo of your price list first");
+        S.prBusy = true; render();
+        await call("partner/prices", { store: S.prShop, lines, photo: S.pphoto || undefined, note: ($("pp_note") || {}).value || "" });
+        document.querySelectorAll("[data-pid][data-tier],#pp_note").forEach(x => { x.value = ""; }); S.pphoto = "";
+        if (easy()) say("prices_sent"); toast("Sent. FULLPOT will check your prices."); await loadPrices(); return;
+      }
       else if (a === "old") S.showOld = !S.showOld;
       else if (a === "sms") { await call("partner/sms", { sms: !S.data.partner.sms }); await load(true); return; }
       else if (a === "logout") { S.menu = false; await call("partner/logout", {}); stopPoll(); stopRing(); stopVoice(); S.data = null; S.screen = "login"; }
     } catch (err) { S.err = err.message; if (S.screen !== "login") toast(err.message); }
-    S.busy = false; render();
+    S.busy = false; S.prBusy = false; render();
+  });
+  document.addEventListener("change", async e => {
+    if (e.target.id !== "pp_photo" || !e.target.files[0]) return;
+    try { S.pphoto = await shrink(e.target.files[0]); render(); } catch (err) { toast(err.message); }
   });
   // A missing product photo shows the bag icon instead.
   document.addEventListener("error", e => { const t = e.target; if (t.tagName === "IMG" && !t.dataset.f && t.closest(".pic,.strip")) { t.dataset.f = 1; t.replaceWith(Object.assign(document.createElement("span"), { className: "nopic", innerHTML: I("bag", "") })); } }, true);

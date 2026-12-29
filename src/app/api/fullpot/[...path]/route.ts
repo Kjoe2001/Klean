@@ -232,6 +232,8 @@ const VOICE_PHRASES: [string, string][] = [
   ['money', 'This is the money you will receive on Mobile Money for this order.'],
   ['cancelled', 'This order is cancelled. Do not pack it. Put the things back.'],
   ['help', 'Need help? Touch the phone to call FULLPOT, or send us a WhatsApp voice note.'],
+  ['prices', 'These are your prices on FULLPOT. Type a new price, or take a photo of your price list. FULLPOT checks and approves them.'],
+  ['prices_sent', 'Thank you. FULLPOT will check your new prices. They change after FULLPOT approves them.'],
 ];
 const AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|x-m4a|m4a|opus)(;\s*codecs=[\w.]+)?;base64,[A-Za-z0-9+/=]+$/;
 const storeIdsOf = (o: Any) => [...new Set((Array.isArray(o.items) ? o.items : []).map((i: Any) => str(i.store, 40)).filter(Boolean))] as string[];
@@ -536,20 +538,28 @@ function serverPrice(store: Any, prod: Any, tier: number, overrides: Map<string,
 }
 
 /* ---------- Revenue model (all set by the admin in Settings → Revenue) ---------- */
-const REV_DEF = { service: 4, slot_min: 10, slot_max: 25, now_min: 25, now_max: 35, extra_store: 5, small_min: 150, small_fee: 10, pot_margin: 18, packing: 5,
+const REV_DEF = { service: 4, slot_min: 10, slot_max: 25, now_min: 25, now_max: 35, extra_store: 6,
+  // Delivery by the rider's real route (each store, then the customer), like Yango or Bolt: booking fee + per km, a minimum, a right-now extra, a cap.
+  del_base: 8, del_km: 2, del_min: 15, del_now: 7, del_max: 90, small_min: 150, small_fee: 10, pot_margin: 18, packing: 5,
   plus_price: 35, plus_slot_off: 5, plus_service_free: true, plus_max_orders: 4, max_km: 20 };
 async function revenueCfg(sb: Any) {
   const { data } = await sb.from('settings').select('value').eq('key', 'revenue').maybeSingle();
   return { ...REV_DEF, ...(data?.value || {}) } as Any;
 }
-const PUBLIC_REV = ['service', 'slot_min', 'slot_max', 'now_min', 'now_max', 'extra_store', 'small_min', 'small_fee', 'plus_price', 'plus_slot_off', 'plus_service_free', 'plus_max_orders', 'max_km'];
+const PUBLIC_REV = ['service', 'del_base', 'del_km', 'del_min', 'del_now', 'del_max', 'slot_min', 'slot_max', 'now_min', 'now_max', 'extra_store', 'small_min', 'small_fee', 'plus_price', 'plus_slot_off', 'plus_service_free', 'plus_max_orders', 'max_km'];
 // Same formula as the app: a set fee inside the slot or right-now range, scaled by the farthest store; the pot pack stop is free.
-function deliveryQuote(rev: Any, kms: number[], asap: boolean, plus: boolean) {
-  if (!kms.length) return { delivery: 0, plus_off: 0 };
-  const lo = asap ? rev.now_min : rev.slot_min, hi = asap ? rev.now_max : rev.slot_max;
-  const raw = Math.round(lo + (hi - lo) * Math.min(1, Math.max(...kms) / rev.max_km) + rev.extra_store * (kms.length - 1));
-  const off = plus && !asap ? Math.min(Number(rev.plus_slot_off) || 0, raw) : 0;
-  return { delivery: raw - off, plus_off: off };
+// Road km for the rider: farthest store first, store to store, then to the customer (hav already adds 30% for roads).
+function routeKm(pts: number[][], cust: number[]) {
+  const st = [...pts].sort((a, b) => hav(b, cust) - hav(a, cust));
+  let d = 0; for (let i = 1; i < st.length; i++) d += hav(st[i - 1], st[i]);
+  return st.length ? d + hav(st[st.length - 1], cust) : 0;
+}
+function deliveryQuote(rev: Any, km: number, stops: number, asap: boolean, plus: boolean) {
+  if (!stops) return { delivery: 0, plus_off: 0, km: 0 };
+  const n = (k: string) => Number(rev[k]) || 0;
+  const raw = Math.round(Math.min(n('del_max') || 999, Math.max(n('del_min'), n('del_base') + n('del_km') * km) + (asap ? n('del_now') : 0) + n('extra_store') * (stops - 1)));
+  const off = plus && !asap ? Math.min(n('plus_slot_off'), raw) : 0;
+  return { delivery: raw - off, plus_off: off, km: Math.round(km * 10) / 10 };
 }
 const gh2 = (n: Any) => 'GH₵' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
 const isPlus = (c: Any) => !!(c?.plus_until && new Date(c.plus_until) > new Date());
@@ -927,14 +937,14 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const used = (stores || []).filter((s: Any) => items.some((it: Any) => it.store === s.id));
     const cust = o.geo && Number(o.geo.lat) ? [Number(o.geo.lat), Number(o.geo.lng)] : null;
     let L = used.filter((s: Any) => s.kind !== 'market'); if (!L.length) L = used;
-    const kms = cust ? L.map((s: Any) => hav([s.lat, s.lng], cust)) : L.map(() => Number(f.km) || 0);
-    const dq = deliveryQuote(rev, kms, asap, plus);
+    const rk = cust ? routeKm(L.map((s: Any) => [Number(s.lat), Number(s.lng)]), cust) : Math.max(3, Math.min(60, Number(f.route ?? f.km) || 0));
+    const dq = deliveryQuote(rev, rk, L.length, asap, plus);
     const service = plus && rev.plus_service_free ? 0 : Number(rev.service), small = sub < rev.small_min ? Number(rev.small_fee) : 0;
     const appDelivery = Number(f.delivery);
     // The app's delivery fee is kept only if it is close to the server's and never more than GH₵1 lower.
     const delivery = Number.isFinite(appDelivery) && Math.abs(appDelivery - dq.delivery) <= Math.max(3, dq.delivery * 0.25) && appDelivery >= dq.delivery - 1 ? appDelivery : dq.delivery;
     const want = Math.round((sub + delivery + service + small) * 100) / 100;
-    const fees = { delivery, service, small, plus_off: dq.plus_off, kind: asap ? 'asap' : 'slot', plus, pot_margin: Math.round(potMargin * 100) / 100, packing: items.some((i: Any) => i.pot) ? Number(rev.packing) : 0, comm };
+    const fees = { delivery, service, small, plus_off: dq.plus_off, route_km: dq.km, kind: asap ? 'asap' : 'slot', plus, pot_margin: Math.round(potMargin * 100) / 100, packing: items.some((i: Any) => i.pot) ? Number(rev.packing) : 0, comm };
     // Security: the customer pays the server's total, never a number sent by the app.
     if (bad || Math.abs(want - total) > 1) {
       await logEvent(sb, { type: 'price_mismatch', customer_id: c.id, data: { app: total, server: want, bad }, ip, ua });
@@ -1153,6 +1163,38 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       }
       await logEvent(sb, { type: 'partner_out_of_stock', customer_id: o.customer_id, data: { order: oid, store: sid, pid, choice, partner: p.id }, ip, ua });
       return json({ ok: true, choice });
+    }
+    if (sub === 'prices') {
+      const wantQ = str(q.get('store'), 40), ps: string = method === 'GET' ? (wantQ && p.sids.includes(wantQ) ? wantQ : p.store_id) : sid;
+      const [{ data: st }, { data: prods }, { data: px }, rev] = await Promise.all([
+        sb.from('stores').select('*').eq('id', ps).maybeSingle(), sb.from('products').select('*').eq('active', true).order('sort'),
+        sb.from('store_prices').select('*').eq('store_id', ps), revenueCfg(sb)]);
+      if (!st) fail(404, 'Store not found');
+      const ov = new Map<string, number>((px || []).map((x: Any) => [x.store_id + ':' + x.product_id + ':' + x.tier, Number(x.price)]));
+      const sells = st.kind === 'market' ? [] : (prods || []).filter((x: Any) => !(st.missing || []).includes(x.id));
+      if (method === 'GET') {
+        const { data: reqs } = await sb.from('price_requests').select('id,lines,note,status,admin_note,created_at,decided_at,photo').eq('store_id', ps).order('created_at', { ascending: false }).limit(10);
+        return json({ store: { id: st.id, name: st.name, market: st.kind === 'market' }, items: sells.map((x: Any) => ({ pid: x.id, name: x.name, unit: x.unit, tiers: x.tiers, prices: [0, 1, 2].map(t => serverPrice(st, x, t, ov, rev)) })),
+          requests: (reqs || []).map((x: Any) => ({ ...x, photo: !!x.photo })) });
+      }
+      if (st.kind === 'market') fail(400, 'FULLPOT sets pot pack prices from the market cost.');
+      if (await countSince(sb, 'price_requests', 'store_id', ps, 60) >= 6) fail(429, 'You sent many price lists in the last hour. Please wait for FULLPOT to check them.');
+      const lines: Any[] = [], seenL = new Set<string>();
+      for (const l of (Array.isArray(body.lines) ? body.lines : []).slice(0, 300)) {
+        const pr = sells.find((x: Any) => x.id === str(l.pid, 30)), tier = Math.floor(Number(l.tier)), price = Math.round(Number(l.price) * 100) / 100;
+        if (!pr || !(tier >= 0 && tier <= 2) || seenL.has(pr.id + ':' + tier)) continue;
+        if (!(price >= 0.5 && price <= 5000)) fail(400, `Check the price for ${pr.name}. It must be between GH₵0.50 and GH₵5,000.`);
+        const old = serverPrice(st, pr, tier, ov, rev);
+        if (old != null && Math.abs(old - price) < 0.01) continue;
+        seenL.add(pr.id + ':' + tier); lines.push({ pid: pr.id, name: pr.name, tier, level: (pr.tiers || [])[tier] || '', old, price });
+      }
+      const photo = imgOk(body.photo, 400000) ? body.photo : null;
+      if (!lines.length && !photo) fail(400, 'Change at least one price, or add a photo of your price list.');
+      const { data: rq, error } = await sb.from('price_requests').insert({ store_id: ps, partner_id: p.id, lines, note: str(body.note, 500) || null, photo }).select('id').single();
+      if (error) fail(500, "We couldn't send your prices. Please try again.");
+      await teamAlert(sb, `prices:${rq.id}`, 'price_request', 'warn', `${p.name} at ${sName(ps)} sent ${lines.length ? `new prices for ${lines.length} item${lines.length === 1 ? '' : 's'}` : 'a photo of their price list'}. Approve or reject them in Admin → Partners.`, { store_id: ps });
+      await logEvent(sb, { type: 'partner_prices', data: { store: ps, partner: p.id, lines: lines.length, photo: !!photo }, ip, ua });
+      return json({ ok: true, id: rq.id });
     }
     if (sub === 'support' && method === 'POST') {
       const message = str(body.message, 2000).trim(); if (!message) fail(400, 'Write your message first.');
@@ -1871,6 +1913,35 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       await audit('product', { id: p.id });
       return json({ ok: true });
     }
+    if (sub === 'prices' && method === 'GET') {
+      const [{ data: pend }, { data: done }] = await Promise.all([
+        sb.from('price_requests').select('*, stores(name), partners(name,phone)').eq('status', 'pending').order('created_at').limit(50),
+        sb.from('price_requests').select('id,store_id,lines,status,admin_note,decided_by,decided_at,created_at,stores(name),partners(name)').neq('status', 'pending').order('decided_at', { ascending: false }).limit(20)]);
+      return json({ pending: pend || [], recent: done || [] });
+    }
+    if (sub === 'prices' && method === 'POST') {
+      const { data: rq } = await sb.from('price_requests').select('*, stores(name), partners(name,phone)').eq('id', Number(body.id) || 0).maybeSingle();
+      if (!rq) fail(404, 'Price list not found');
+      if (rq.status !== 'pending') fail(400, 'This price list was already decided.');
+      const now = new Date().toISOString(), note = str(body.note, 300) || null, store = rq.stores?.name || rq.store_id;
+      if (body.action === 'reject') {
+        await sb.from('price_requests').update({ status: 'rejected', admin_note: note, decided_by: a.u, decided_at: now }).eq('id', rq.id);
+        if (rq.partners?.phone) await sendSms(rq.partners.phone, `FULLPOT didn't approve the new prices for ${store}.${note ? ' ' + note : ''} Your old prices stay. Call FULLPOT if you have questions.`).catch(() => null);
+      } else {
+        const keep: number[] | null = Array.isArray(body.keep) ? body.keep.map(Number) : null;
+        const L = (rq.lines || []).filter((_: Any, i: number) => !keep || keep.includes(i));
+        if (L.length) {
+          const { error } = await sb.from('store_prices').upsert(L.map((l: Any) => ({ store_id: rq.store_id, product_id: l.pid, tier: l.tier, price: Number(l.price), updated_at: now })));
+          if (error) fail(400, error.message);
+        }
+        const all = L.length === (rq.lines || []).length;
+        await sb.from('price_requests').update({ status: all ? 'approved' : 'partial', lines: (rq.lines || []).map((l: Any, i: number) => ({ ...l, ok: !keep || keep.includes(i) })), admin_note: note, decided_by: a.u, decided_at: now }).eq('id', rq.id);
+        if (rq.partners?.phone) await sendSms(rq.partners.phone, L.length ? `FULLPOT approved ${all ? 'your new prices' : L.length + ' of your new prices'} for ${store}. Customers see them now.${note ? ' ' + note : ''}` : `FULLPOT checked the price list for ${store}.${note ? ' ' + note : ''}`).catch(() => null);
+      }
+      await sb.from('alerts').update({ status: 'resolved', resolved_at: now, resolved_by: a.u }).eq('key', `prices:${rq.id}`);
+      await audit('prices_' + (body.action === 'reject' ? 'rejected' : 'approved'), { id: rq.id, store: rq.store_id });
+      return json({ ok: true });
+    }
     if (sub === 'voice' && method === 'POST') {
       const lang = str(body.lang, 4), k = str(body.key, 30);
       if (!VOICE_LANGS[lang] || !VOICE_PHRASES.some(([x]) => x === k)) fail(400, 'Unknown language or phrase');
@@ -2050,10 +2121,11 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     if (sub === 'revenue') {
       const cur = await revenueCfg(sb), v: Any = {};
       const num = (k: string, lo: number, hi: number) => { const n = Number(body[k] ?? cur[k]); if (!(n >= lo && n <= hi)) fail(400, `${k.replace(/_/g, ' ')} must be between ${lo} and ${hi}`); v[k] = Math.round(n * 100) / 100; };
+      num('del_base', 0, 100); num('del_km', 0, 20); num('del_min', 0, 200); num('del_now', 0, 100); num('del_max', 10, 500);
       num('service', 0, 50); num('slot_min', 0, 200); num('slot_max', 0, 200); num('now_min', 0, 300); num('now_max', 0, 300); num('extra_store', 0, 100);
       num('small_min', 0, 2000); num('small_fee', 0, 100); num('pot_margin', 0, 60); num('packing', 0, 100); num('plus_price', 0, 500); num('plus_slot_off', 0, 100); num('plus_max_orders', 0, 60); num('max_km', 3, 60);
       v.plus_service_free = body.plus_service_free == null ? !!cur.plus_service_free : !!body.plus_service_free;
-      if (v.slot_max < v.slot_min || v.now_max < v.now_min) fail(400, 'The top of a delivery range must be at least the bottom.');
+      if (v.del_max < v.del_min) fail(400, 'The most a delivery can cost must be at least the minimum.');
       await sb.from('settings').upsert({ key: 'revenue', value: v, updated_at: new Date().toISOString() });
       await audit('revenue', v);
       return json({ ok: true });

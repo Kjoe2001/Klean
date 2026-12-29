@@ -358,22 +358,29 @@
     };
   }
 
+  // Same delivery formula as the app and server: booking fee + per road km of the rider's route, minimum, right-now extra, each extra store, cap.
+  const delFee = (V, km, stops, asap) => Math.round(Math.min(Number(V.del_max) || 999, Math.max(Number(V.del_min) || 0, (Number(V.del_base) || 0) + (Number(V.del_km) || 0) * km) + (asap ? Number(V.del_now) || 0 : 0) + (Number(V.extra_store) || 0) * Math.max(0, stops - 1)));
   async function revenue(main) {
     const [r, fin] = await Promise.all([call("admin/revenue"), call("admin/finance?from=" + encodeURIComponent(new Date(Date.now() - 29 * 864e5).toISOString()))]);
     const R = r.rev, rp = r.riderPay, card = fin.cfg.card_pct;
     const inp = (k, l, step = 1, hint = "") => `<div><label>${l}</label><input id="rv_${k}" type="number" step="${step}" min="0" value="${esc(R[k])}">${hint ? `<small class="muted">${hint}</small>` : ""}</div>`;
     // A worked example from the PDF: a GH₵350 basket, 5 km, slot delivery, with today's settings.
     const ex = () => { const g = k => Number($("#rv_" + k).value) || 0, items = 350, potShare = 80, potM = potShare - potShare / (1 + g("pot_margin") / 100);
-      const del = Math.round(g("slot_min") + (g("slot_max") - g("slot_min")) * Math.min(1, 5 / (g("max_km") || 18))), rider = Math.max(rp.min_trip || 0, rp.base + rp.km * 5 + rp.stop * 1);
+      const Vf = { del_base: g("del_base"), del_km: g("del_km"), del_min: g("del_min"), del_now: g("del_now"), del_max: g("del_max"), extra_store: g("extra_store") };
+      const del = delFee(Vf, 5, 1, false), rider = Math.max(rp.min_trip || 0, rp.base + rp.km * 5 + rp.stop * 1);
       const comm = (items - potShare) * 0.05, fee = (items + del + g("service")) * card / 100, prof = potM + comm + g("service") + del - rider - g("packing") - fee;
+      const rpay = km => Math.max(rp.min_trip || 0, rp.base + rp.km * km);
+      $("#rvdel").innerHTML = `<table><tr><th>Trip</th><th>Time slot</th><th>Right now</th><th>Rider gets</th></tr>${[[3, 1, "3 km, 1 store"], [5, 1, "5 km, 1 store"], [10, 1, "10 km, 1 store"], [10, 2, "10 km, 2 stores"], [20, 1, "20 km, 1 store"], [25, 2, "25 km, 2 stores"]].map(([k, n, t]) => { const a = delFee(Vf, k, n, false), b = delFee(Vf, k, n, true), c = rpay(k) + rp.stop * (n - 1); return `<tr><td>${t}</td><td>${gh(a)}</td><td>${gh(b)}</td><td class="${a >= c ? "" : "err"}">${gh(c)}</td></tr>`; }).join("")}</table><p class="muted" style="margin:6px 0 0">For comparison, a Yango trip of about 4 km in Spintex costs around GH₵19.</p>`;
       $("#rvex").innerHTML = `<table>${[["Pot pack margin (GH₵80 of fresh produce)", potM], ["Store commission at 5% (once signed)", comm], ["Service fee", g("service")], ["Delivery slot, 5 km", del], ["Rider pay (base + 5 km + pot pack stop)", -rider], ["Packing", -g("packing")], [`Payment fee ${card}%`, -fee]].map(([l, v]) => `<tr><td>${l}</td><td style="text-align:right;color:${v < 0 ? "#a3200f" : "inherit"}">${v < 0 ? "−" : "+"}${gh(Math.abs(v))}</td></tr>`).join("")}<tr><td><b>Profit on this order</b></td><td style="text-align:right;font-weight:800;color:${prof < 0 ? "#a3200f" : "#0b6b3a"}">${gh(prof)}</td></tr></table>
         <p class="${del >= rider ? "ok" : "no"}">${(() => { const save = ($("#rv_plus_service_free").checked ? g("service") : 0) + g("plus_slot_off"), cap = g("plus_max_orders"), most = cap ? save * cap : null; $("#rvplus").innerHTML = `A member saves about ${gh(save)} per slot order. ${cap ? `With the ${cap}-order cap the most a member can save is ${gh(most)} a month against the ${gh(g("plus_price"))} fee: ${most <= g("plus_price") ? "<b class=ok>the fee covers every discount.</b>" : most <= g("plus_price") + 5 ? "<b class=ok>about break-even: the fee covers the discounts, and FullPot still earns its margin and commission on those orders.</b>" : "<b class=no>members can save more than they pay. Lower the cap or the discount, or raise the price.</b>"}` : `<b class=no>No cap: the fee is used up after ${Math.ceil(g("plus_price") / (save || 1))} orders.</b>`}`; return ""; })()}${del >= rider ? "Delivery covers the rider." : `Delivery (${gh(del)}) is less than rider pay (${gh(rider)}). Raise the slot fee or lower rider rates in the Riders tab.`}</p>`; };
     const pname = id => (r.products.find(p => p.id === id) || {}).name || id, mname = id => (r.meals.find(m => m.id === id) || {}).name || id;
     main.innerHTML = `<div class="two"><div>
       <div class="card"><h2>Customer fees</h2><p class="muted">These go straight into the customer app. Store item prices are never marked up.</p>
         <div class="row">${inp("service", "Service fee GH₵", 0.5, "Model: GH₵3–5")}${inp("small_min", "Small basket under GH₵", 5)}${inp("small_fee", "Small basket fee GH₵", 1)}</div>
-        <div class="row">${inp("slot_min", "Delivery slot from GH₵", 1, "Model: GH₵10–15")}${inp("slot_max", "Delivery slot up to GH₵", 1)}${inp("extra_store", "Each extra store GH₵", 1)}</div>
-        <div class="row">${inp("now_min", "Right now from GH₵", 1, "Model: GH₵25–35")}${inp("now_max", "Right now up to GH₵", 1)}${inp("max_km", "Top fee from km", 1, "Fee rises with distance up to this")}</div></div>
+        <h3 style="margin:14px 0 4px">Delivery, by the rider's real route</h3><p class="muted" style="margin:0 0 8px">Road km from the farthest store, store to store, then to the customer. Fee = booking fee + per km, never below the minimum, plus the right-now extra and each extra store, up to the most.</p>
+        <div class="row">${inp("del_base", "Booking fee GH₵", 0.5, "Yango-style base")}${inp("del_km", "Per road km GH₵", 0.1, "Model: GH₵2–2.5")}${inp("del_min", "Minimum delivery GH₵", 1, "Short trips")}</div>
+        <div class="row">${inp("del_now", "Right now extra GH₵", 1, "Rider leaves at once")}${inp("extra_store", "Each extra store GH₵", 1, "Rider stops again")}${inp("del_max", "Most a delivery costs GH₵", 1)}</div>
+        <div id="rvdel"></div></div>
       <div class="card"><h2>Pot packs</h2><p class="muted">Fresh produce FullPot buys at the market and packs. Customers pay market cost + margin. Set each product's market cost in Catalogue → Products.</p>
         <div class="row2">${inp("pot_margin", "Pot pack margin %", 0.5, "Model: 15–20%")}${inp("packing", "Packing cost per order GH₵", 0.5, "Market agent / packing")}</div></div>
       <div class="card"><h2>FullPot Plus</h2>
@@ -389,7 +396,7 @@
       <div class="card"><h2>Coming later</h2><p class="muted"><b>Business contracts</b> (offices, schools, chop bars: month 6+) and <b>Insights</b> reports for brands will plug into Money when they start.</p></div>
       </div></div>`;
     main.querySelectorAll("input[id^=rv_]").forEach(x => x.oninput = ex); ex();
-    $("#rvsv").onclick = async () => { const v = {}; ["service", "slot_min", "slot_max", "now_min", "now_max", "extra_store", "small_min", "small_fee", "pot_margin", "packing", "plus_price", "plus_slot_off", "plus_max_orders", "max_km"].forEach(k => v[k] = Number($("#rv_" + k).value)); v.plus_service_free = $("#rv_plus_service_free").checked;
+    $("#rvsv").onclick = async () => { const v = {}; ["service", "del_base", "del_km", "del_min", "del_now", "del_max", "extra_store", "small_min", "small_fee", "pot_margin", "packing", "plus_price", "plus_slot_off", "plus_max_orders"].forEach(k => v[k] = Number($("#rv_" + k).value)); v.plus_service_free = $("#rv_plus_service_free").checked;
       try { await call("admin/revenue", v); toast("Saved. The app uses the new fees within a minute."); go("revenue"); } catch (e) { toast(e.message); } };
     $("#fsv").onclick = async () => { try { await call("admin/finance-settings", { card_pct: Number($("#fee").value) }); toast("Saved"); } catch (e) { toast(e.message); } };
     $("#nd").onclick = () => dealModal(null, r); main.querySelectorAll("[data-d]").forEach(tr => tr.onclick = () => dealModal(r.deals[+tr.dataset.d], r));
@@ -468,7 +475,7 @@
       const hit = L.filter(x => T >= x[0]), bonus = hit.length ? hit[hit.length - 1][1] : 0, nxt = L.find(x => T < x[0]);
       const hours = T * (12 + km * 3.2) / 60, fuel = T * km * 1.5 * g("#sim_fuel"), day = trip * T + bonus;
       // What the customer pays for delivery on the same trip (farthest store about 80% of the route).
-      const slot = Math.round(V.slot_min + (V.slot_max - V.slot_min) * Math.min(1, km * .8 / V.max_km)), now = Math.round(V.now_min + (V.now_max - V.now_min) * Math.min(1, km * .8 / V.max_km));
+      const slot = delFee(V, km, 1, false), now = delFee(V, km, 1, true);
       const fee = slot * (1 - pc("now")) + now * pc("now"), surplus = fee - trip, fund = T ? bonus / T : 0;
       const row = (a, b, c = "") => `<tr><td>${a}</td><td style="text-align:right" class="${c}">${b}</td></tr>`;
       m.querySelector("#simout").innerHTML = `<table>
@@ -613,8 +620,32 @@
         return `<tr><td><b>${esc(s.name)}</b></td><td>${x.orders || 0}</td><td>${x.seen || 0}</td><td>${x.ready || 0}</td><td>${x.median_seen_min != null ? x.median_seen_min + " min" : "–"}</td><td>${n || `<span class="err">None</span>`}</td></tr>`; }).join("")}</table></div>`;
     main.querySelectorAll("[data-pt]").forEach(t => t.onclick = () => partnerModal(r.partners[+t.dataset.pt], stores));
     $("#npt").onclick = () => partnerModal(null, stores);
+    main.insertAdjacentHTML("afterbegin", `<div class="card" id="pq"></div>`);
+    priceQueue(main.querySelector("#pq"));
     main.insertAdjacentHTML("beforeend", `<div class="card" id="vg"></div>`);
     voiceGuide(main.querySelector("#vg"));
+  }
+  /* Price changes sent by stores. Nothing changes for customers until approved here. */
+  async function priceQueue(el) {
+    let r; try { r = await call("admin/prices"); } catch (e) { el.innerHTML = `<h2>Price changes</h2><p class="err">${esc(e.message)}</p>`; return; }
+    const when = t => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const pct = l => l.old ? Math.round((l.price - l.old) / l.old * 100) : null;
+    const ST = { approved: ["paid", "Approved"], partial: ["paid", "Partly approved"], rejected: ["failed", "Rejected"], pending: ["pending", "Waiting"] };
+    el.innerHTML = `<h2>Price changes waiting ${r.pending.length ? `<span class="tag pending">${r.pending.length}</span>` : ""}</h2>
+      <p class="muted">Stores send new prices from their partner page. Customers keep seeing the old price until you approve. Untick any line you don't accept. Changes above 25% are marked.</p>
+      ${r.pending.map(q => `<div class="pq" data-q="${q.id}"><div class="pqh"><b>${esc((q.stores || {}).name || q.store_id)}</b><span class="muted">${esc((q.partners || {}).name || "Staff")}${(q.partners || {}).phone ? " · 0" + esc(q.partners.phone) : ""} · ${when(q.created_at)}</span></div>
+        ${q.note ? `<p>“${esc(q.note)}”</p>` : ""}${q.photo ? `<a href="${esc(q.photo)}" target="_blank" rel="noopener"><img class="pqimg" src="${esc(q.photo)}" alt="Price list photo"></a>` : ""}
+        ${(q.lines || []).length ? `<table><tr><th></th><th>Item</th><th>Level</th><th>Now</th><th>New</th><th>Change</th></tr>${q.lines.map((l, i) => { const p = pct(l), big = p != null && Math.abs(p) > 25;
+          return `<tr><td><input type="checkbox" data-k="${i}" checked></td><td>${esc(l.name)}</td><td>${esc(l.level || "")}</td><td>${ghc(l.old)}</td><td><b>${ghc(l.price)}</b></td><td class="${big ? "err" : ""}">${p == null ? "–" : (p > 0 ? "+" : "") + p + "%"}${big ? " ⚠" : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Photo only. Type the prices in Catalog → exact price, then approve to tell the store.</p>`}
+        <div class="bar"><input placeholder="Note to the store (optional)" data-n style="flex:1;min-width:180px"><button class="btn g s" data-ap>Approve ticked</button><button class="btn o s" data-rj>Reject</button></div></div>`).join("") || `<p class="muted">Nothing waiting.</p>`}
+      ${r.recent.length ? `<details><summary class="muted">Recent decisions (${r.recent.length})</summary><table><tr><th>When</th><th>Store</th><th>Prices</th><th>Result</th></tr>${r.recent.map(q => `<tr><td>${when(q.decided_at || q.created_at)}</td><td>${esc((q.stores || {}).name || q.store_id)}</td><td>${(q.lines || []).filter(l => l.ok !== false).length} of ${(q.lines || []).length}</td><td><span class="tag ${(ST[q.status] || ST.pending)[0]}">${(ST[q.status] || ST.pending)[1]}</span></td></tr>`).join("")}</table></details>` : ""}`;
+    el.querySelectorAll("[data-q]").forEach(box => {
+      const send = async action => { const keep = [...box.querySelectorAll("[data-k]")].filter(c => c.checked).map(c => +c.dataset.k);
+        if (action === "approve" && box.querySelector("[data-k]") && !keep.length) return toast("Tick at least one price, or press Reject");
+        try { await call("admin/prices", { id: +box.dataset.q, action, keep, note: box.querySelector("[data-n]").value }); toast(action === "approve" ? "Approved. New prices are live." : "Rejected. The store was told."); priceQueue(el); } catch (e) { toast(e.message); } };
+      box.querySelector("[data-ap]").onclick = () => send("approve");
+      box.querySelector("[data-rj]").onclick = () => { if (confirm("Reject this price list?")) send("reject"); };
+    });
   }
   const LANGS = { tw: "Twi", ga: "Ga", ee: "Ewe", ha: "Hausa", en: "English" };
   /* Voice guide: record each short phrase in each language. The partner page plays them in Picture view. */
