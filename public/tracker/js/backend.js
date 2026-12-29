@@ -232,7 +232,7 @@ async function enter(session) {
   }
   launch(cloudStore(sb, me), me, data, signOut, changePassword);
   if (data.role === 'hod') { watchSignins(sb); $('#push-card').hidden = true; }
-  else if (data.role === 'bdm') { watchSignins(sb); setupPush(sb).catch(e => { $('#push-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
+  else if (data.role === 'bdm') { watchSignins(sb, me); setupPush(sb).catch(e => { $('#push-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
   else { $('#cpush-card').hidden = false; setupPush(sb, 'c', 'Get a notification when your BDM messages you, and a reminder when your report is due.', 'Alerts are on for this device. You’ll be notified when your BDM messages you and when your report is due.').catch(e => { $('#cpush-msg').textContent = 'Alerts couldn’t start: ' + e.message; }); }
   window.__petraChat = { sb, me, profile: data };
   // async=false keeps these in order: chat.js removes window.__petraChat, so it must run last.
@@ -312,7 +312,7 @@ async function setupPush(sb, p = '', what = 'Get a notification when someone sig
     test.disabled = true;
     try {
       const { data } = await sb.auth.getSession();
-      const r = await fetch('/api/tracker/push', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token }, body: '{}' });
+      const r = await fetch('/api/petra/push', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token }, body: '{}' });
       const out = await r.json().catch(() => ({}));
       msg(r.ok ? (out.sent ? `Test alert sent to ${out.sent} device${out.sent === 1 ? '' : 's'}. It should appear in a few seconds.` : 'No device has alerts on yet.') : (out.error || 'The test alert failed.'));
     } catch (e) { msg('The test alert failed: ' + e.message); } finally { test.disabled = false; }
@@ -325,7 +325,7 @@ async function setupPush(sb, p = '', what = 'Get a notification when someone sig
 }
 
 /* BDM only: when each staff member last signed in, with an alert when someone signs in. */
-function watchSignins(sb) {
+function watchSignins(sb, resetBy) {
   $('#s-signins').hidden = false; $('#j-signins').hidden = false;
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const hm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -348,8 +348,37 @@ function watchSignins(sb) {
     seen = Object.fromEntries(rows.map(r => [r.email, r.at]));
     const today = rows.filter(r => r.at && isToday(new Date(r.at))).length, never = rows.filter(r => !r.at).length;
     $('#si-sum').textContent = `${today} of ${rows.length} signed in today.` + (never ? ` ${never} ${never === 1 ? 'has' : 'have'} never signed in.` : '');
-    $('#si-tab').innerHTML = `<table class="stack"><thead><tr><th>Name</th><th>Last signed in</th><th>Own password</th></tr></thead><tbody>${rows.map(r =>
-      `<tr><td><b>${esc(r.name)}</b></td><td>${r.at && isToday(new Date(r.at)) ? `<span class="st sent">${esc(when(r.at))}</span>` : esc(when(r.at))}</td><td>${r.password_set ? 'Yes' : '<span class="m">Not yet</span>'}</td></tr>`).join('')}</tbody></table>`;
+    $('#si-tab').innerHTML = `<table class="stack"><thead><tr><th>Name</th><th>Last signed in</th><th>Own password</th>${resetBy ? '<th></th>' : ''}</tr></thead><tbody>${rows.map(r =>
+      `<tr><td><b>${esc(r.name)}</b></td><td>${r.at && isToday(new Date(r.at)) ? `<span class="st sent">${esc(when(r.at))}</span>` : esc(when(r.at))}</td><td>${r.password_set ? 'Yes' : '<span class="m">Not yet</span>'}</td>${resetBy ? `<td>${r.email === resetBy ? '' : `<button class="ghost" type="button" data-reset="${esc(r.email)}" data-name="${esc(r.name)}">Reset password</button>`}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+  }
+  /* BDM: reset anyone's password in two taps. They get a one-time starting password and choose their own when they sign in. */
+  if (resetBy) {
+    const dlg = document.createElement('dialog'); dlg.id = 'rsdlg'; dlg.className = 'rsdlg';
+    document.body.append(dlg);
+    const show = html => { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); };
+    $('#si-tab').addEventListener('click', e => {
+      const b = e.target.closest('[data-reset]'); if (!b) return;
+      const name = b.dataset.name, email = b.dataset.reset;
+      show(`<h3>Reset ${esc(name)}’s password?</h3><p class="sub">${esc(name)} gets a new starting password. Their old password stops working. When they sign in with it, they choose their own password.</p>
+        <p class="m" id="rs-msg" role="alert"></p><div class="btns"><button class="ghost" type="button" data-x>Cancel</button><button class="primary" type="button" id="rs-go">Reset password</button></div>`);
+      dlg.querySelector('[data-x]').onclick = () => dlg.close();
+      dlg.querySelector('#rs-go').onclick = async ev => {
+        ev.target.disabled = true; ev.target.textContent = 'Resetting…';
+        try {
+          const { data: ss } = await sb.auth.getSession();
+          const res = await fetch('/api/petra/reset', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (ss.session?.access_token || '') }, body: JSON.stringify({ email }) });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(out.error || 'Could not reset the password. Try again.');
+          const link = location.origin + '/tracker';
+          const msg = `Hi ${out.name.split(' ')[0]}, your Tracker Homes Unit password has been reset.\nSign in at ${link}\nUsername: ${out.username}\nStarting password: ${out.password}\nYou'll choose your own password when you sign in.`;
+          show(`<h3>New password for ${esc(out.name)}</h3><p class="sub">Give these to ${esc(out.name.split(' ')[0])}. This password is shown only once.</p>
+            <div class="rsbox"><div><small>Username</small><b>${esc(out.username)}</b></div><div><small>Starting password</small><b class="rspw">${esc(out.password)}</b></div></div>
+            <div class="btns"><button class="ghost" type="button" id="rs-copy">Copy message</button><a class="ghost btnlink" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Send on WhatsApp</a><button class="primary" type="button" data-x>Done</button></div>`);
+          dlg.querySelector('[data-x]').onclick = () => { dlg.close(); run(); };
+          dlg.querySelector('#rs-copy').onclick = async c => { try { await navigator.clipboard.writeText(msg); c.target.textContent = 'Copied'; } catch { c.target.textContent = 'Copy failed: write it down'; } };
+        } catch (err) { ev.target.disabled = false; ev.target.textContent = 'Reset password'; const m = dlg.querySelector('#rs-msg'); if (m) m.textContent = err.message; }
+      };
+    });
   }
   const run = () => tick().catch(() => {});
   run(); setInterval(run, POLL_MS);
@@ -413,7 +442,7 @@ $('#su-form').addEventListener('submit', async e => {
   if (a !== b) return say('The two passwords don’t match.');
   $('#su-go').disabled = true; say('');
   try {
-    const r = await fetch('/api/tracker/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: a }) });
+    const r = await fetch('/api/petra/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: a }) });
     const out = await r.json().catch(() => ({}));
     if (!r.ok) { $('#su-go').disabled = false; return say(out.error || 'Could not set up your account. Try again.'); }
     const { data, error } = await sb.auth.signInWithPassword({ email: name + '@' + CFG.loginDomain, password: a });

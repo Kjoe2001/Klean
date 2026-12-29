@@ -17,6 +17,8 @@ const nextConfig = {
       { source: '/access-bank', destination: '/access-bank/index.html' },
       { source: '/tracker', destination: '/tracker/index.html' },
       { source: '/tracker/join', destination: '/tracker/index.html' },
+      // The tracker's API lives under /api/petra; keep /api/tracker working for any older copy of the app.
+      { source: '/api/tracker/:path*', destination: '/api/petra/:path*' },
       { source: '/tracker/download', destination: '/tracker/download/index.html' },
       { source: '/fullpot', destination: '/fullpot/index.html' },
       { source: '/fullpot/admin', destination: '/fullpot/admin/index.html' },
