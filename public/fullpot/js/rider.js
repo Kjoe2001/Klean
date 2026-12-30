@@ -45,7 +45,8 @@ const money=(x,dec=true)=>`GH<span class="ced">₵</span>${(dec?Math.round(x*100
 const mtxt=x=>"GH₵"+(Math.round((Number(x)||0)*100)/100).toFixed(2);
 const img=pid=>`img/p-${encodeURIComponent(pid)}.webp`;
 const LOGO="img/fp-logo.svg";
-const ZONES=["Osu","East Legon","Airport Residential","Cantonments","Spintex","Teshie","Madina","Adenta","Achimota","Lapaz","Kaneshie","Makola","Dansoman","Tema","Kasoa"];
+// FULLPOT launches in Spintex only. Add more zones here (and OPEN_AREAS on the server) as we grow.
+const ZONES=["Spintex"];
 const STAGE_L=["New order","Being picked","Packed and ready"];
 
 async function call(path,body){
@@ -56,7 +57,7 @@ async function call(path,body){
 }
 
 const R={screen:"boot",tab:"jobs",phone:"",code:"",otpSent:false,busy:false,rider:null,stats:null,job:null,offers:[],offer:null,left:0,skipped:{},
-  hcode:"",photo:null,sheet:null,meta:{},geo:{},mapBig:false,done:null,toast:null,apply:{name:"",phone:"",zone:"",bike:"",plate:"",momo:""},me:null,online:false};
+  hcode:"",photo:null,sheet:null,meta:{},geo:{},mapBig:false,done:null,toast:null,apply:{name:"",phone:"",zone:"Spintex",bike:"",plate:"",momo:""},me:null,online:false};
 function set(p){Object.assign(R,p);render()}
 function toast(t){R.toast=t;render();clearTimeout(toast.h);toast.h=setTimeout(()=>{R.toast=null;render()},2600)}
 const fail=e=>{if(e.status===401||e.status===403&&R.screen!=="login"){set({screen:"login",rider:null,job:null,online:false});stopOnline()}toast(e.message)};
@@ -183,14 +184,14 @@ function goalCard(st){const g=st.goal;if(!g||!g.ladder||!g.ladder.length)return 
    <div style="position:relative;height:12px;border-radius:8px;background:var(--line2);margin:12px 0 28px">${`<i style="position:absolute;left:0;top:0;bottom:0;width:${pct}%;background:var(--grn);border-radius:8px"></i>`}${g.ladder.map(([n,v])=>`<span style="position:absolute;left:${Math.min(100,n/top*100)}%;top:-4px;transform:translateX(-100%);text-align:right"><i style="display:block;width:4px;height:20px;margin-left:auto;background:${g.trips>=n?"var(--grn)":"var(--ink)"};border-radius:2px"></i><b style="font-size:11px;white-space:nowrap">${n} · ${money(v,false)}</b></span>`).join("")}</div>
    <div class="small" style="font-weight:700;margin-top:6px">${g.next?`${g.next.left} more trip${g.next.left>1?"s":""} for <b style="color:var(--grn)">+${money(g.next.add,false)}</b>.`:`Top goal reached. Brilliant day!`} Bonuses land in your balance straight away. Missing a goal never takes anything off your trip pay.</div></div>`}
 const peakNow=st=>{const r=st&&st.rates;if(!r||!r.peak_add)return false;const h=new Date().getUTCHours()+new Date().getUTCMinutes()/60;return String(r.peak_hours||"").split(",").some(x=>{const[a,b]=x.split("-").map(Number);return h>=a&&h<b})};
-const areaName=()=>{const a=R.rider&&R.rider.area||"near";return a==="near"?"Near me":a==="all"?"All of Accra":a};
+const areaName=()=>{const a=R.rider&&R.rider.area||"near";return a==="near"?"Near me":ZONES.includes(a)?a:ZONES[0]};
 function sJobs(){
   const on=R.online,st=R.stats||{},first=(R.rider&&R.rider.name||"").split(" ")[0];
   const hr=new Date().getHours(),greet=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   return `<div class="scroll">
    <div class="row" style="margin-top:4px"><div><div class="eb">${greet}, ${esc(first)}</div><h1 style="margin-top:4px">${on?"You're on.":"Ready to ride?"}</h1></div><div class="sp"></div><img src="${LOGO}" alt="" style="width:64px"></div>
    <div class="card row" style="margin-top:14px;background:${on?"var(--grn)":"#fff"};color:${on?"#fff":"var(--ink)"};${on?"border:0":""}">
-     <div style="flex:1"><h3>${on?"Online · "+esc(R.rider.zone||"Accra"):"You're offline"}</h3><div class="small" style="font-weight:700;margin-top:4px;opacity:.85">${on?"Live orders in your area show below":"Go online to get offers near you"}</div></div>
+     <div style="flex:1"><h3>${on?"Online · "+esc(ZONES.includes(R.rider.zone)?R.rider.zone:ZONES[0]):"You're offline"}</h3><div class="small" style="font-weight:700;margin-top:4px;opacity:.85">${on?"Live orders in your area show below":"Go online to get offers near you"}</div></div>
      <button class="toggle ${on?"on":""}" data-act="toggle" aria-label="Online"><i></i></button></div>
    <div class="row" style="margin-top:16px;gap:12px;align-items:stretch">
      <div class="stat"><div class="eb">Today</div><b>${money(st.today||0,false)}</b></div>
@@ -266,8 +267,8 @@ function sPick(){
 function sArea(){
   const cur=R.rider.area||"near",rad=R.rider.radius||8;
   return `<div class="sheet-bg" data-act="closesheet"><div class="sheet"><div class="grab"></div><h2>Where do you want orders?</h2>
-   <p class="small muted" style="font-weight:600;margin-top:4px">You'll see orders with a store or the customer in this area.</p>
-   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:14px">${[["near","Near me"],["all","All of Accra"],...ZONES.map(z=>[z,z])].map(([k,l])=>`<button class="pill ${cur===k?"ink":""}" data-act="setarea" data-a="${esc(k)}">${esc(l)}</button>`).join("")}</div>
+   <p class="small muted" style="font-weight:600;margin-top:4px">FULLPOT runs in ${esc(ZONES.join(", "))} for now. You'll see orders with a store or the customer in this area.</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:14px">${[["near","Near me"],...ZONES.map(z=>[z,z])].map(([k,l])=>`<button class="pill ${cur===k?"ink":""}" data-act="setarea" data-a="${esc(k)}">${esc(l)}</button>`).join("")}</div>
    ${cur!=="all"?`<div class="eb" style="margin-top:16px">Distance</div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${[3,5,8,12,20].map(k=>`<button class="pill ${rad===k?"ink":""}" data-act="setrad" data-r="${k}">${k} km</button>`).join("")}</div>`:""}
    <button class="btn" style="margin-top:18px" data-act="closearea">Done</button></div></div>`;
 }

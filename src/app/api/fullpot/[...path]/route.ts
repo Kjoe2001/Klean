@@ -541,12 +541,18 @@ function serverPrice(store: Any, prod: Any, tier: number, overrides: Map<string,
 const REV_DEF = { service: 4, slot_min: 10, slot_max: 25, now_min: 25, now_max: 35, extra_store: 6,
   // Delivery by the rider's real route (each store, then the customer), like Yango or Bolt: booking fee + per km, a minimum, a right-now extra, a cap.
   del_base: 8, del_km: 2, del_min: 15, del_now: 7, del_max: 90, small_min: 150, small_fee: 10, pot_margin: 18, packing: 5,
-  plus_price: 35, plus_slot_off: 5, plus_service_free: true, plus_max_orders: 4, max_km: 20 };
+  plus_price: 35, plus_slot_off: 5, plus_service_free: true, plus_max_orders: 4, max_km: 20,
+  // Launch area: FULLPOT delivers only to customers within zone_km (straight line) of this point.
+  zone_name: 'Spintex', zone_lat: 5.6283, zone_lng: -0.1103, zone_km: 6 };
+// Rider areas open at launch (RIDER_AREAS keeps the full list for older rider profiles).
+const OPEN_AREAS = ['Spintex'];
+// Straight-line km (no road factor), for the delivery zone check.
+const crowKm = (a: number[], b: number[]) => hav(a, b) / 1.3;
 async function revenueCfg(sb: Any) {
   const { data } = await sb.from('settings').select('value').eq('key', 'revenue').maybeSingle();
   return { ...REV_DEF, ...(data?.value || {}) } as Any;
 }
-const PUBLIC_REV = ['service', 'del_base', 'del_km', 'del_min', 'del_now', 'del_max', 'slot_min', 'slot_max', 'now_min', 'now_max', 'extra_store', 'small_min', 'small_fee', 'plus_price', 'plus_slot_off', 'plus_service_free', 'plus_max_orders', 'max_km'];
+const PUBLIC_REV = ['service', 'del_base', 'del_km', 'del_min', 'del_now', 'del_max', 'slot_min', 'slot_max', 'now_min', 'now_max', 'extra_store', 'small_min', 'small_fee', 'plus_price', 'plus_slot_off', 'plus_service_free', 'plus_max_orders', 'max_km', 'zone_name', 'zone_lat', 'zone_lng', 'zone_km'];
 // Same formula as the app: a set fee inside the slot or right-now range, scaled by the farthest store; the pot pack stop is free.
 // Road km for the rider: farthest store first, store to store, then to the customer (hav already adds 30% for roads).
 function routeKm(pts: number[][], cust: number[]) {
@@ -936,6 +942,15 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const f = o.fees || {}, asap = f.kind === 'asap';
     const used = (stores || []).filter((s: Any) => items.some((it: Any) => it.store === s.id));
     const cust = o.geo && Number(o.geo.lat) ? [Number(o.geo.lat), Number(o.geo.lng)] : null;
+    // Launch area: only deliver inside the zone (Spintex at launch).
+    const zc = [Number(rev.zone_lat), Number(rev.zone_lng)], zkm = Number(rev.zone_km) || 0, zn = String(rev.zone_name || 'our area');
+    if (zkm && zc[0]) {
+      const inside = cust ? crowKm(cust, zc) <= zkm : new RegExp(zn.replace(/[^a-z0-9 ]/gi, ''), 'i').test(String(o.addr || ''));
+      if (!inside) {
+        await logEvent(sb, { type: 'outside_zone', customer_id: c.id, data: { km: cust ? Math.round(crowKm(cust, zc) * 10) / 10 : null }, ip, ua });
+        fail(400, `FULLPOT delivers only in ${zn} for now. Choose or add a delivery address in ${zn}.`);
+      }
+    }
     let L = used.filter((s: Any) => s.kind !== 'market'); if (!L.length) L = used;
     const rk = cust ? routeKm(L.map((s: Any) => [Number(s.lat), Number(s.lng)]), cust) : Math.max(3, Math.min(60, Number(f.route ?? f.km) || 0));
     const dq = deliveryQuote(rev, rk, L.length, asap, plus);
@@ -1212,7 +1227,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     if (await countSince(sb, 'events', 'ip', ip, 60, x => x.eq('type', 'rider_applied')) >= 5) fail(429, 'Too many applications. Try again later.');
     const { data: ex } = await sb.from('riders').select('id,status').eq('phone', phone).maybeSingle();
     if (ex) return json({ ok: true, status: ex.status });
-    const { error } = await sb.from('riders').insert({ phone, name, photo: imgOk(body.photo, 200000) ? body.photo : null, area: RIDER_AREAS[str(body.zone, 60)] ? str(body.zone, 60) : 'near', zone: str(body.zone, 60), bike: str(body.bike, 60), plate: str(body.plate, 30), momo: str(body.momo, 30) || phone });
+    const { error } = await sb.from('riders').insert({ phone, name, photo: imgOk(body.photo, 200000) ? body.photo : null, area: 'near', zone: OPEN_AREAS.includes(str(body.zone, 60)) ? str(body.zone, 60) : OPEN_AREAS[0], bike: str(body.bike, 60), plate: str(body.plate, 30), momo: str(body.momo, 30) || phone });
     if (error) fail(400, "We couldn't save your application. Please try again.");
     await logEvent(sb, { type: 'rider_applied', data: { name, phone: phone.slice(0, 2) + '•••' + phone.slice(-4), zone: str(body.zone, 60) }, ip, ua });
     const { data: ads } = await sb.from('admins').select('email').not('email', 'is', null);
@@ -1277,7 +1292,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     if (sub === 'offers' && method === 'GET') {
       if (await riderJob(sb, r, ctx)) return json({ offers: [] });
       const all = (await offerable(sb)).map(o => jobOf(o, ctx));
-      const me = r.lat ? [r.lat, r.lng] : null, area = q.get('area') || r.area || 'near', rad = Math.max(2, Math.min(40, Number(q.get('radius') || r.radius) || 8));
+      const me = r.lat ? [r.lat, r.lng] : null, area0 = q.get('area') || r.area || 'near', area = area0 === 'near' || OPEN_AREAS.includes(area0) ? area0 : OPEN_AREAS[0], rad = Math.max(2, Math.min(40, Number(q.get('radius') || r.radius) || 8));
       const centre = area === 'near' ? me : RIDER_AREAS[area] || null;
       for (const j of all) {
         if (me) j.away = j.stores[0] ? Math.round(hav(me, [j.stores[0].lat, j.stores[0].lng]) * 10) / 10 : null;
@@ -1385,7 +1400,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     }
     if (sub === 'profile' && method === 'POST') {
       const patch: Any = {};
-      if (body.area != null) { const a = str(body.area, 40); if (a !== 'near' && a !== 'all' && !RIDER_AREAS[a]) fail(400, 'Unknown area'); patch.area = a; }
+      if (body.area != null) { const a = str(body.area, 40); if (a !== 'near' && !OPEN_AREAS.includes(a)) fail(400, `FULLPOT is only in ${OPEN_AREAS.join(', ')} for now.`); patch.area = a; }
       if (body.radius != null) patch.radius = Math.max(2, Math.min(40, Math.round(Number(body.radius) || 8)));
       if (body.photo != null) { if (!imgOk(body.photo, 200000)) fail(400, 'That photo is too large or not an image. Try another.'); patch.photo = body.photo; }
       if (body.doc) {
@@ -2123,7 +2138,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const num = (k: string, lo: number, hi: number) => { const n = Number(body[k] ?? cur[k]); if (!(n >= lo && n <= hi)) fail(400, `${k.replace(/_/g, ' ')} must be between ${lo} and ${hi}`); v[k] = Math.round(n * 100) / 100; };
       num('del_base', 0, 100); num('del_km', 0, 20); num('del_min', 0, 200); num('del_now', 0, 100); num('del_max', 10, 500);
       num('service', 0, 50); num('slot_min', 0, 200); num('slot_max', 0, 200); num('now_min', 0, 300); num('now_max', 0, 300); num('extra_store', 0, 100);
-      num('small_min', 0, 2000); num('small_fee', 0, 100); num('pot_margin', 0, 60); num('packing', 0, 100); num('plus_price', 0, 500); num('plus_slot_off', 0, 100); num('plus_max_orders', 0, 60); num('max_km', 3, 60);
+      num('small_min', 0, 2000); num('small_fee', 0, 100); num('pot_margin', 0, 60); num('packing', 0, 100); num('plus_price', 0, 500); num('plus_slot_off', 0, 100); num('plus_max_orders', 0, 60); num('max_km', 3, 60); num('zone_km', 1, 40);
       v.plus_service_free = body.plus_service_free == null ? !!cur.plus_service_free : !!body.plus_service_free;
       if (v.del_max < v.del_min) fail(400, 'The most a delivery can cost must be at least the minimum.');
       await sb.from('settings').upsert({ key: 'revenue', value: v, updated_at: new Date().toISOString() });

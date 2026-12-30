@@ -380,6 +380,7 @@
         <h3 style="margin:14px 0 4px">Delivery, by the rider's real route</h3><p class="muted" style="margin:0 0 8px">Road km from the farthest store, store to store, then to the customer. Fee = booking fee + per km, never below the minimum, plus the right-now extra and each extra store, up to the most.</p>
         <div class="row">${inp("del_base", "Booking fee GH₵", 0.5, "Yango-style base")}${inp("del_km", "Per road km GH₵", 0.1, "Model: GH₵2–2.5")}${inp("del_min", "Minimum delivery GH₵", 1, "Short trips")}</div>
         <div class="row">${inp("del_now", "Right now extra GH₵", 1, "Rider leaves at once")}${inp("extra_store", "Each extra store GH₵", 1, "Rider stops again")}${inp("del_max", "Most a delivery costs GH₵", 1)}</div>
+        <div class="row">${inp("zone_km", "Delivery area: km from " + esc(R.zone_name || "Spintex"), 0.5, "Customers further away can't order yet")}</div>
         <div id="rvdel"></div></div>
       <div class="card"><h2>Pot packs</h2><p class="muted">Fresh produce FullPot buys at the market and packs. Customers pay market cost + margin. Set each product's market cost in Catalogue → Products.</p>
         <div class="row2">${inp("pot_margin", "Pot pack margin %", 0.5, "Model: 15–20%")}${inp("packing", "Packing cost per order GH₵", 0.5, "Market agent / packing")}</div></div>
@@ -396,7 +397,7 @@
       <div class="card"><h2>Coming later</h2><p class="muted"><b>Business contracts</b> (offices, schools, chop bars: month 6+) and <b>Insights</b> reports for brands will plug into Money when they start.</p></div>
       </div></div>`;
     main.querySelectorAll("input[id^=rv_]").forEach(x => x.oninput = ex); ex();
-    $("#rvsv").onclick = async () => { const v = {}; ["service", "del_base", "del_km", "del_min", "del_now", "del_max", "extra_store", "small_min", "small_fee", "pot_margin", "packing", "plus_price", "plus_slot_off", "plus_max_orders"].forEach(k => v[k] = Number($("#rv_" + k).value)); v.plus_service_free = $("#rv_plus_service_free").checked;
+    $("#rvsv").onclick = async () => { const v = {}; ["service", "del_base", "del_km", "del_min", "del_now", "del_max", "extra_store", "small_min", "small_fee", "pot_margin", "packing", "plus_price", "plus_slot_off", "plus_max_orders", "zone_km"].forEach(k => v[k] = Number($("#rv_" + k).value)); v.plus_service_free = $("#rv_plus_service_free").checked;
       try { await call("admin/revenue", v); toast("Saved. The app uses the new fees within a minute."); go("revenue"); } catch (e) { toast(e.message); } };
     $("#fsv").onclick = async () => { try { await call("admin/finance-settings", { card_pct: Number($("#fee").value) }); toast("Saved"); } catch (e) { toast(e.message); } };
     $("#nd").onclick = () => dealModal(null, r); main.querySelectorAll("[data-d]").forEach(tr => tr.onclick = () => dealModal(r.deals[+tr.dataset.d], r));

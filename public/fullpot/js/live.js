@@ -383,8 +383,10 @@
       document.getElementById("ad_lat").value = lat.toFixed(6); document.getElementById("ad_lng").value = lng.toFixed(6); document.getElementById("ad_acc").value = Math.round(acc);
       // nearest delivery area
       const sel = document.getElementById("ad_area");
-      if (sel && typeof AREAS !== "undefined") { let bi = 0, bd = 1e9; AREAS.forEach((a, i) => { const d = Math.hypot(a[1] - lat, a[2] - lng); if (d < bd) { bd = d; bi = i; } }); sel.value = String(bi); }
+      if (sel && typeof AREAS !== "undefined") { const open = typeof ZOPEN === "function" ? ZOPEN() : AREAS.map((a, i) => i); let bi = open[0], bd = 1e9; open.forEach(i => { const a = AREAS[i], d = Math.hypot(a[1] - lat, a[2] - lng); if (d < bd) { bd = d; bi = i; } }); sel.value = String(bi); }
       box.classList.add("on"); btn.textContent = "Update my location";
+      // Launch area: warn straight away if this pin is outside it (saving is refused too).
+      if (typeof inZone === "function" && !inZone(lat, lng)) { const z = zoneName(); return say(`This spot is about ${Math.round(zoneKm(lat, lng))} km from ${z}. FULLPOT delivers only in ${z} for now, so pin an address in ${z}.`, true); }
       const weak = acc > 100 ? " Accuracy is low: step outside or near a window and tap Update to improve it." : "";
       say(`Pinned your location · accurate to about ${Math.round(acc)} m.${weak}`, false);
       const r = await call("geo?lat=" + lat.toFixed(6) + "&lng=" + lng.toFixed(6));
