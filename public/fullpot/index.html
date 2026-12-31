@@ -705,7 +705,7 @@ const STORES=[
  {id:"hh",n:"Harbour Hypermarket",at:"Spintex",m:{dry:1,fresh:1.05,meat:1},fee:22,eta:60,miss:["waakye","kontomire"]}
 ];
 const AREAS=[["East Legon",5.6357,-0.1606],["Osu",5.5560,-0.1820],["Spintex",5.6283,-0.1103],["Madina",5.6829,-0.1655],["Airport Residential",5.6052,-0.1764],["Dansoman",5.5480,-0.2650],["Tema Comm. 25",5.7228,-0.0384],["Kasoa",5.5340,-0.4240]];
-const SPOS={hh:[5.6300,-0.1150],cm:[5.5570,-0.1830],vd:[5.5660,-0.2370],mf:[5.6370,-0.1550],mk:[5.5480,-0.2080],fpm:[5.6295,-0.1135]};
+const SPOS={hh:[5.6300,-0.1150],fpm:[5.6295,-0.1135]};
 /* Launch area: FULLPOT delivers only in Spintex for now. The server sends the zone (REV.zone_*) and refuses orders outside it. */
 const SPX=AREAS.findIndex(a=>a[0]==="Spintex");
 const zoneName=()=>REV.zone_name||"Spintex";
