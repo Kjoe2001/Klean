@@ -203,7 +203,7 @@ function sJobs(){
    ${on?`<div class="row" style="margin:22px 0 10px"><h2 style="flex:1">Live orders</h2><button class="pill ink" data-act="area">${icon("Location",16)} ${esc(areaName())}${R.rider.area!=="all"?" · "+(R.rider.radius||8)+" km":""} ▾</button></div>
    ${R.rider.area==="near"&&R.meta&&R.meta.located===false?`<div class="card" style="margin-bottom:12px;background:var(--yell)"><b class="small">Allow location to see orders near you, or pick an area.</b></div>`:""}
    ${R.offers.length?R.offers.map(offerCard).join("")+`<p class="small muted" style="text-align:center">Tap a trip to take it. Once you accept, no other rider can.</p>`:`<div class="card" style="text-align:center;padding:26px 16px">${icon("Time",44)}<h3 style="margin-top:10px">No orders in ${esc(areaName())} right now</h3><p class="small muted" style="margin-top:4px;font-weight:600">${R.meta&&R.meta.total?`${R.meta.total} open order${R.meta.total>1?"s":""} elsewhere. Widen your area to see them.`:"Stay online. We check for new orders every 10 seconds."}</p>${R.meta&&R.meta.total?`<button class="btn ghost sm" style="margin-top:12px" data-act="setarea" data-a="all">Show all of Accra</button>`:""}</div>`}`:
-   `<div class="card" style="margin-top:22px;background:var(--yell);border-color:#F3E2B3"><div class="row">${icon("Time",44)}<div><h3>Busy from 18:00</h3><div class="small" style="font-weight:700;margin-top:3px">After-work hauls peak 18:00 to 21:00.</div></div></div></div>`}
+   `<div class="card" style="margin-top:22px;background:var(--yell);border-color:#F3E2B3"><div class="row">${icon("Time",44)}<div><h3>Busy from 18:00</h3><div class="small" style="font-weight:700;margin-top:3px">After-work orders peak 18:00 to 21:00.</div></div></div></div>`}
   </div>${nav()}`;
 }
 function sOffer(){
@@ -312,7 +312,7 @@ function sHandover(){
    <div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>k===""?"<span></span>":`<button data-act="key" data-k="${k}">${k}</button>`).join("")}</div>
    <label class="card row" style="width:100%;margin-top:16px;cursor:pointer">${icon("Camera",34)}<div style="flex:1"><b>${R.photo?"Doorstep photo added":"No answer? Add a doorstep photo"}</b><div class="small muted" style="font-weight:700">Only if no one answers. Leave the bags with a neighbour or security.</div></div>${R.photo?icon("Done",28):""}<input type="file" accept="image/*" capture="environment" id="photo" style="display:none"></label>
    ${callRow(j)}
-   <button class="btn ${ok?"":"ghost"}" style="margin-top:16px;${ok?"":"opacity:.55"}" data-act="${ok?"finish":"needcode"}" ${R.busy?"disabled":""}>${R.busy?"Checking…":"Hand over the haul"}</button></div>`;
+   <button class="btn ${ok?"":"ghost"}" style="margin-top:16px;${ok?"":"opacity:.55"}" data-act="${ok?"finish":"needcode"}" ${R.busy?"disabled":""}>${R.busy?"Checking…":"Hand over the bags"}</button></div>`;
 }
 function sDone(){
   const j=R.done,p=j.pay;

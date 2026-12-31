@@ -1228,9 +1228,9 @@ const unread=()=>S.inbox.filter(n=>!n.read).length;
 const mealAvoid=m=>AVOID.filter(([k])=>S.prefs.avoid.includes(k)&&m.i[k]).map(a=>a[1]);
 
 const SLIDES=[
- ["Akwaaba. Let's stretch that money.","Tell us a budget or a meal. We compare the stores and bring the haul home.",""],
+ ["Akwaaba. Let's stretch that money.","Tell us a budget or a meal. We compare the stores and bring the food to your door.",""],
  ["Made for people who cook.","Jollof, waakye, banku and more. Every ingredient, sized for your pot. Not fast food.",""],
- ["Delivered in your slot.","Pick a delivery time that suits you. Partner stores pick and pack your haul, and you track the rider to your door.",`<svg viewBox="0 0 200 150" aria-hidden="true"><path d="M0 120h200" stroke="#e6ddd0" stroke-width="6"/><g transform="translate(55 52)"><circle cx="14" cy="62" r="13" fill="#17130f"/><circle cx="76" cy="62" r="13" fill="#17130f"/><circle cx="14" cy="62" r="5" fill="#fff"/><circle cx="76" cy="62" r="5" fill="#fff"/><path d="M14 62l18-30h30l14 30" fill="none" stroke="#ef4a23" stroke-width="8" stroke-linejoin="round"/><rect x="0" y="10" width="34" height="30" rx="5" fill="#ef4a23"/><rect x="4" y="16" width="26" height="6" rx="2" fill="#fff" opacity=".6"/><circle cx="58" cy="6" r="10" fill="#ffc83d"/><path d="M52 18h14l6 16H48z" fill="#0f3b2c"/></g></svg>`],
+ ["Delivered in your slot.","Pick a delivery time that suits you. Partner stores pick and pack your food, and you track the rider to your door.",`<svg viewBox="0 0 200 150" aria-hidden="true"><path d="M0 120h200" stroke="#e6ddd0" stroke-width="6"/><g transform="translate(55 52)"><circle cx="14" cy="62" r="13" fill="#17130f"/><circle cx="76" cy="62" r="13" fill="#17130f"/><circle cx="14" cy="62" r="5" fill="#fff"/><circle cx="76" cy="62" r="5" fill="#fff"/><path d="M14 62l18-30h30l14 30" fill="none" stroke="#ef4a23" stroke-width="8" stroke-linejoin="round"/><rect x="0" y="10" width="34" height="30" rx="5" fill="#ef4a23"/><rect x="4" y="16" width="26" height="6" rx="2" fill="#fff" opacity=".6"/><circle cx="58" cy="6" r="10" fill="#ffc83d"/><path d="M52 18h14l6 16H48z" fill="#0f3b2c"/></g></svg>`],
 ];
 function onboard(){
   const i=Math.min(S.onb,2),sl=SLIDES[i];
@@ -1396,7 +1396,7 @@ function invite(){const code="CHOP-"+initials(S.user.name)+S.user.phone.slice(-3
 function rateCard(o){
   if(o.rating)return `<div class="tl"><b>Thanks for rating ${"★".repeat(o.rating.stars)}</b><small style="color:var(--mut)">${o.rating.tip?`You tipped your rider ${gh(o.rating.tip)}.`:"Your feedback helps stores and riders improve."}</small></div>`;
   const r=o.draft||{stars:0,tags:[],tip:0};
-  return `<form id="ratef" class="tl"><b>How was the haul? One tap is enough.</b>
+  return `<form id="ratef" class="tl"><b>How was your order? One tap is enough.</b>
   <div class="stars">${[1,2,3,4,5].map(n=>`<button type="button" data-star="${n}" aria-label="${n} star${n>1?"s":""}" class="${n<=r.stars?"on":""}">★</button>`).join("")}</div>
   <div class="sugs">${["Fresh items","On time","Friendly rider","Good substitutes","Missing item","Late"].map(t=>`<button type="button" class="pill" data-rtag="${t}" aria-pressed="${r.tags.includes(t)}">${t}</button>`).join("")}</div>
   <h3>Tip your rider</h3><div class="seg">${[0,5,10,20].map(v=>`<button type="button" data-tip="${v}" aria-pressed="${r.tip===v}">${v?"GH₵"+v:"No tip"}</button>`).join("")}</div>
@@ -1535,7 +1535,7 @@ scr.addEventListener("click",e=>{
   if(t.id==="stop"){abort?.abort();return}
   if(d.again){const o=S.orders[+d.again];Object.assign(S,{prot:{}},JSON.parse(JSON.stringify(o.plan||{})));return go("basket")}
   if(t.id==="place")return place();
-  if(t.id==="adv"){const o=S.orders[0];o.stage++;const M=[,["Shopper is picking your items","At "+o.stores.join(" and ")],["Your order is packed",`Charged ${gh(o.tot)}. Receipt photo is in the app.`],["Rider is on the way","Your rider will call when they reach your landmark."],["Pot's full! Delivered.","How was the haul? One tap is enough."]][o.stage];note(M[0],M[1]);return render()}
+  if(t.id==="adv"){const o=S.orders[0];o.stage++;const M=[,["Shopper is picking your items","At "+o.stores.join(" and ")],["Your order is packed",`Charged ${gh(o.tot)}. Receipt photo is in the app.`],["Rider is on the way","Your rider will call when they reach your landmark."],["Pot's full! Delivered.","How was your order? One tap is enough."]][o.stage];note(M[0],M[1]);return render()}
   if(d.ord){const o=S.orders.splice(+d.ord,1)[0];S.orders.unshift(o);return go("track")}
   if(t.id==="gps")return locate();
   if(d.ar){S.area=+d.ar;S.loc=null;S.locMsg="";return go("home")}
@@ -1591,9 +1591,9 @@ $("view").innerHTML='<div class="skel" aria-label="Loading FULLPOT"><i style="he
 // a shine sweeps the logo, then the red panel opens like a lens from the middle and the app appears. Tap to skip.
 (function(){
   const scr=document.getElementById("scr");if(!scr)return;
-  const el=document.createElement("div");el.className="intro";el.id="intro";el.setAttribute("role","img");el.setAttribute("aria-label","FULLPOT. Big haul. Small money.");
+  const el=document.createElement("div");el.className="intro";el.id="intro";el.setAttribute("role","img");el.setAttribute("aria-label","FULLPOT. Good food. Small money.");
   const FOOD=["tomato","pepper","chicken","rice","onion","plantain"];
-  el.innerHTML=`<div class="i-glow"></div><div class="i-stage">${[0,1,2].map(i=>`<i class="i-steam" style="left:${36+i*13}%"></i>`).join("")}${FOOD.map(f=>`<img class="i-food" src="img/p-${f}.webp" alt="">`).join("")}<img class="i-logo" src="img/fp-logo.svg" alt=""><div class="i-shine"></div><img class="i-coin" src="img/fp-coin.svg" alt="">${Array.from({length:10},()=>`<i class="i-spark"></i>`).join("")}</div><div class="i-tag">Big haul. Small money.</div><div class="i-sub">Made for people who cook</div><div class="i-bar"><i></i></div><div class="i-skip">Tap to skip</div>`;
+  el.innerHTML=`<div class="i-glow"></div><div class="i-stage">${[0,1,2].map(i=>`<i class="i-steam" style="left:${36+i*13}%"></i>`).join("")}${FOOD.map(f=>`<img class="i-food" src="img/p-${f}.webp" alt="">`).join("")}<img class="i-logo" src="img/fp-logo.svg" alt=""><div class="i-shine"></div><img class="i-coin" src="img/fp-coin.svg" alt="">${Array.from({length:10},()=>`<i class="i-spark"></i>`).join("")}</div><div class="i-tag">Good food. Small money.</div><div class="i-sub">Made for people who cook</div><div class="i-bar"><i></i></div><div class="i-skip">Tap to skip</div>`;
   scr.appendChild(el);
   const q=s=>el.querySelector(s),qa=s=>[...el.querySelectorAll(s)],logo=q(".i-logo"),coin=q(".i-coin"),tag=q(".i-tag"),sub=q(".i-sub"),skip=q(".i-skip"),
     glow=q(".i-glow"),shine=q(".i-shine"),bar=q(".i-bar"),barI=q(".i-bar i"),foods=qa(".i-food"),steams=qa(".i-steam"),sparks=qa(".i-spark");

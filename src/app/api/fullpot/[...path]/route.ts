@@ -1364,7 +1364,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         const next = o.rider_stop + 1, last = next >= j.stores.length;
         await up({ rider_stop: next, rider_status: last ? 'to_customer' : 'accepted', rider_times: { ...(o.rider_times || {}), ['p' + o.rider_stop]: now }, ...(last ? { stage: 3 } : {}) });
         await rlog('picked', { order: o.id, store: st.id }, o.customer_id);
-        if (last) await orderUpdate(sb, o, STAGE_MSG[3][0], `Your rider ${r.name.split(' ')[0]} has your haul (${o.id}). Your pot code is ${o.handover_code}: give it to the rider at the door.`).catch(() => null);
+        if (last) await orderUpdate(sb, o, STAGE_MSG[3][0], `Your rider ${r.name.split(' ')[0]} has your food (${o.id}). Your pot code is ${o.handover_code}: give it to the rider at the door.`).catch(() => null);
       } else if (act === 'outside') {
         await up({ rider_status: 'outside' });
         await orderUpdate(sb, o, 'Your rider is outside', `${r.name.split(' ')[0]} is at your door with order ${o.id}. Your pot code is ${o.handover_code}.`).catch(() => null);
