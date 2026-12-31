@@ -128,7 +128,7 @@
           if (r.orders) { const tmp = { orders: [o] }; mergeOrders(tmp, r.orders); d.orders = tmp.orders; }
           const n = d.orders.find(x => x.id === o.id); if (n) { d.orders = [n, ...d.orders.filter(x => x !== n)]; }
           d.tab = "track";
-          setTimeout(() => ctx.note(n && n.payStatus === "paid" ? "Payment received" : "Payment not confirmed yet", n && n.payStatus === "paid" ? "Thank you. A shopper starts picking within 20 minutes." + (n.riderFee ? ` Your rider fee is GH₵${n.riderFee.toFixed(2)}: pay it to your rider when your food arrives.` : "") : "If you approved it on your phone, it will update in a moment."), 300);
+          setTimeout(() => ctx.note(n && n.payStatus === "paid" ? "Payment received" : "Payment not confirmed yet", n && n.payStatus === "paid" ? "Thank you. A shopper starts picking within 20 minutes." + (n.riderFee ? ` Your rider fee is GH₵${n.riderFee.toFixed(2)}: pay it to your rider when your ingredients arrive.` : "") : "If you approved it on your phone, it will update in a moment."), 300);
         }
         history.replaceState(null, "", location.pathname);
       }

@@ -307,7 +307,7 @@ function sHandover(){
   return `<div class="scroll" style="padding-top:10px">${tripHead()}
    <div class="eb">Handover · ${esc(j.id)}</div>
    <h1 style="font-size:28px;margin-top:6px">Ask ${esc(j.cust.name.split(" ")[0])} for their pot code</h1>
-   <p class="small" style="font-weight:700;margin-top:8px">It's the 4-digit code in their FULLPOT app and texts. Hand over the bags only when it matches.${(j.cash||0)+(j.collect||0)?` Collect <b>${money((j.cash||0)+(j.collect||0))}</b> first${j.cash&&j.collect?` (food ${money(j.cash)} + your rider fee ${money(j.collect)})`:j.collect?" (your rider fee, cash or MoMo)":" cash"}.`:""}</p>
+   <p class="small" style="font-weight:700;margin-top:8px">It's the 4-digit code in their FULLPOT app and texts. Hand over the bags only when it matches.${(j.cash||0)+(j.collect||0)?` Collect <b>${money((j.cash||0)+(j.collect||0))}</b> first${j.cash&&j.collect?` (ingredients ${money(j.cash)} + your rider fee ${money(j.collect)})`:j.collect?" (your rider fee, cash or MoMo)":" cash"}.`:""}</p>
    <div class="code" style="margin-top:18px">${[0,1,2,3].map(i=>`<span class="${i===c.length?"cur":""}">${c[i]||""}</span>`).join("")}</div>
    <div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>k===""?"<span></span>":`<button data-act="key" data-k="${k}">${k}</button>`).join("")}</div>
    <label class="card row" style="width:100%;margin-top:16px;cursor:pointer">${icon("Camera",34)}<div style="flex:1"><b>${R.photo?"Doorstep photo added":"No answer? Add a doorstep photo"}</b><div class="small muted" style="font-weight:700">Only if no one answers. Leave the bags with a neighbour or security.</div></div>${R.photo?icon("Done",28):""}<input type="file" accept="image/*" capture="environment" id="photo" style="display:none"></label>
