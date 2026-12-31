@@ -501,12 +501,19 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
 .ph input{border:0!important;box-shadow:none!important}
 .av{background:var(--yell);color:var(--ink);font-weight:800}
 /* ---- app-open logo sting (brand book p73): coin drops, letters bounce, coin spins once ---- */
-.intro{position:absolute;inset:0;z-index:60;overflow:hidden;background:#E5341D;cursor:pointer;display:grid;place-items:center}
+.intro{position:absolute;inset:0;z-index:60;overflow:hidden;background:radial-gradient(120% 80% at 50% 42%,#F04A2A 0%,#E5341D 45%,#C8260F 100%);cursor:pointer;display:grid;place-items:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.intro .i-glow{position:absolute;left:50%;top:42%;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;background:radial-gradient(circle,rgba(255,150,90,.45),rgba(255,150,90,0) 68%);opacity:0}
 .intro .i-stage{position:relative;width:236px;margin-top:-60px}
 .intro .i-logo{display:block;width:100%;transform-origin:50% 70%}
-.intro .i-coin{position:absolute;width:12.5%;left:42.6%;top:48.7%;transform-origin:50% 50%}
-.intro .i-tag{position:absolute;left:0;right:0;top:calc(50% + 120px);text-align:center;font:800 24px/1.1 CediFix,"Plus Jakarta Sans",sans-serif;letter-spacing:-.02em;color:#fff}
+.intro .i-shine{position:absolute;inset:0;pointer-events:none;-webkit-mask:url(img/fp-logo.svg) center/100% 100% no-repeat;mask:url(img/fp-logo.svg) center/100% 100% no-repeat;
+  background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.95) 50%,transparent 58%) no-repeat;background-size:250% 100%;background-position:150% 0;opacity:0;mix-blend-mode:overlay}
+.intro .i-coin{position:absolute;width:12.5%;left:42.6%;top:48.7%;transform-origin:50% 50%;z-index:2}
+.intro .i-food{position:absolute;width:66px;height:66px;left:50%;top:62%;margin:-33px 0 0 -33px;object-fit:contain;opacity:0;z-index:1;padding:7px;box-sizing:border-box;border-radius:50%;background:#FFF4E0;box-shadow:0 8px 18px rgba(90,15,0,.35),inset 0 0 0 3px #FFC52E}
+.intro .i-steam{position:absolute;width:18px;height:42px;top:30%;border-radius:50%;background:rgba(255,255,255,.75);filter:blur(5px);opacity:0}
+.intro .i-spark{position:absolute;left:50%;top:56%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#FFE08A;opacity:0}
+.intro .i-tag{position:absolute;left:0;right:0;top:calc(50% + 120px);text-align:center;font:800 24px/1.1 CediFix,"Plus Jakarta Sans",sans-serif;letter-spacing:-.02em;color:#fff;text-shadow:0 2px 12px rgba(120,20,0,.25)}
 .intro .i-sub{position:absolute;left:0;right:0;top:calc(50% + 160px);text-align:center;font:700 12px "Plus Jakarta Sans",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#FFC52E}
+.intro .i-bar{position:absolute;left:50%;bottom:76px;width:120px;height:4px;margin-left:-60px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden;opacity:0}.intro .i-bar i{display:block;height:100%;width:0;background:#FFC52E;border-radius:4px}
 .intro .i-skip{position:absolute;left:0;right:0;bottom:40px;text-align:center;font:700 11px "Plus Jakarta Sans",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,244,224,.75)}
 /* Bright home */
 .khero{margin:-8px -18px 0;padding:14px 18px 44px;background:radial-gradient(120% 90% at 100% 0,#ff7a4d 0,transparent 55%),linear-gradient(160deg,#ef4a23,#c9321a);color:#fff}
@@ -619,6 +626,38 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
 .tkt{align-items:flex-start}.tkt small{display:block;margin-top:3px}.tkt .rep{background:#e3f3ea;color:#11573a;border-radius:10px;padding:6px 8px;margin-top:6px}
 .tkt img{width:56px;height:56px;border-radius:10px;object-fit:cover;margin-top:6px}
 .tstat{flex:none;font-size:11.5px;font-weight:800;border-radius:999px;padding:4px 9px;background:#fff3d6;color:#8a5a00}.tstat.ok{background:#e3f3ea;color:#11804d}
+
+/* ===== UI refresh: global app standards, kept direct and clear ===== */
+:focus-visible{outline:3px solid #FFC52E;outline-offset:2px;border-radius:10px}
+button,.opt,.kci,.bprot{-webkit-tap-highlight-color:transparent;transition:transform .12s ease,box-shadow .2s ease}
+button:active:not(:disabled),.opt:active,.kci:active{transform:scale(.97)}
+#view.enter{animation:vin .26s cubic-bezier(.2,.8,.2,1)}@keyframes vin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#view.enter{animation:none}button:active:not(:disabled){transform:none}}
+.fab>span:last-child{white-space:nowrap;flex:none;margin-left:12px}.fab>span:first-child{min-width:0}
+.tabs .badge.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
+/* step progress: Meal, Protein, Basket, Pay */
+.steps{display:flex;gap:6px;margin:4px 0 14px}.steps span{flex:1;text-align:center;font-size:11.5px;font-weight:800;color:#a3968a}
+.steps span i{display:block;height:5px;border-radius:5px;background:#eadfd3;margin-bottom:5px}.steps span.on{color:var(--ink,#17130f)}.steps span.on i{background:var(--red)}.steps span.done i{background:var(--grn)}.steps span.done{color:var(--grn)}
+.msheet .steps{margin-top:2px}
+/* search on home */
+.ksearch{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:0 14px;height:50px;margin:14px 0 2px;box-shadow:0 6px 18px rgba(120,30,10,.18)}
+.ksearch svg{width:20px;height:20px;flex:none;color:#8a7d72}.ksearch input{flex:1;border:0;background:none;font:600 15px "Plus Jakarta Sans",sans-serif;color:#17130f;min-width:0;height:100%;outline:none}
+.ksearch input::placeholder{color:#9a8d82}.ksearch button{border:0;background:#f3ece4;border-radius:10px;width:30px;height:30px;font-size:16px;color:#5b4f46}
+.knone{background:#fff;border-radius:18px;padding:18px;text-align:center;margin-top:10px}.knone b{display:block;font-size:16px}.knone small{color:#7a6f66}
+/* live order card on home */
+.klive{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--grn);color:#fff;border-radius:18px;padding:12px 14px;margin:0 0 14px;box-shadow:0 8px 20px rgba(15,77,51,.25)}
+.klive .lv{width:10px;height:10px;border-radius:50%;background:#7CF2B0;flex:none;box-shadow:0 0 0 0 rgba(124,242,176,.7);animation:lv 1.6s infinite}@keyframes lv{70%{box-shadow:0 0 0 9px rgba(124,242,176,0)}100%{box-shadow:0 0 0 0 rgba(124,242,176,0)}}
+.klive span{flex:1;min-width:0}.klive b{display:block;font-size:15px}.klive small{opacity:.85;font-size:12.5px}.klive em{font-style:normal;font-weight:800;background:rgba(255,255,255,.16);border-radius:10px;padding:7px 10px;white-space:nowrap}
+/* smaller notifications prompt: one line and a button */
+.pushbox{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;padding:10px 40px 10px 14px!important;border-radius:14px!important}
+.pushbox b{font-size:14px;margin-right:0!important;flex:1;line-height:1.25}.pushbox [data-push=hide]{top:50%!important;transform:translateY(-50%)}.pushbox small{display:none!important}.pushbox .cta{margin:0!important;padding:8px 14px!important;font-size:13px!important;width:auto!important}
+/* checkout: trust line and what happens next */
+.trust{display:flex;gap:10px;align-items:center;background:#fff;border-radius:16px;padding:12px 14px;margin-top:14px;font-size:13px;color:#5b4f46}.trust svg{width:22px;height:22px;flex:none;color:var(--grn)}.trust b{color:#17130f}
+.nextup{background:#fff;border-radius:16px;padding:12px 14px;margin-top:10px;font-size:13px;color:#5b4f46}.nextup b{color:#17130f;display:block;margin-bottom:4px;font-size:14px}.nextup ol{margin:0;padding-left:18px;line-height:1.55}
+/* skeleton while loading */
+.skel{padding:20px}.skel i{display:block;border-radius:16px;margin-bottom:14px;background:linear-gradient(90deg,#efe6dc 25%,#f8f2ec 50%,#efe6dc 75%);background-size:300% 100%;animation:sk 1.2s infinite linear}
+@keyframes sk{from{background-position:100% 0}to{background-position:-100% 0}}
+.tabs{padding-bottom:env(safe-area-inset-bottom,0)}
 </style>
 <link rel="stylesheet" href="css/icons.css">
 </head>
@@ -765,6 +804,8 @@ const ppl=id=>Math.min(20,Math.max(1,(S.mserv&&S.mserv[id])||S.servings||4));
    A meal's own protein amount (e.g. 1.5 kg chicken for 4 in jollof) is only used as the suggestion there. */
 const PGROUPS=[["Chicken","Pick soft, hard, drumsticks or breast"],["Beef","Stewing, boneless or prime cut"],["Goat","Fresh or frozen goat meat"],["Cow","Wele, cow foot and tripe"]];
 const isProt=pid=>!!(P[pid]&&P[pid].g);
+// Where the customer is in the journey: 1 Meal, 2 Protein, 3 Basket, 4 Pay.
+const stepsBar=n=>`<div class="steps" aria-label="Step ${n} of 4">${["Meal","Protein","Basket","Pay"].map((t,i)=>`<span class="${i+1<n?"done":i+1===n?"on":""}"${i+1===n?' aria-current="step"':""}><i></i>${i+1<n?"✓ ":""}${t}</span>`).join("")}</div>`;
 const kg=q=>(Math.round(q*10)/10)+" kg";
 function need(){
   const q={};
@@ -801,7 +842,7 @@ function source(lines,mode){
       const sub=lines.reduce((a,l)=>a+price(s,l.pid,l.t)*l.q,0),tot=sub+delivery([s]);
       if(!best||tot<best.tot)best={tot,sub,assign:lines.map(l=>({...l,s,pr:price(s,l.pid,l.t)})),stores:[s]}}
     return best};
-  const split=()=>{const assign=lines.map(l=>{let bs=null,bp=1e9;for(const s of STORES){const p=price(s,l.pid,l.t);if(p!==null&&p<bp){bp=p;bs=s}}return {...l,s:bs,pr:bp}});
+  const split=()=>{const assign=lines.map(l=>{let bs=null,bp=1e9;for(const s of STORES){const p=price(s,l.pid,l.t);if(p!==null&&p<bp){bp=p;bs=s}}return {...l,s:bs,pr:bp}}).filter(a=>a.s); // an item no store sells is left out, never a crash
     // merge small stores into others when the extra delivery costs more than the saving
     let changed=true;while(changed){changed=false;const used=[...new Set(assign.map(a=>a.s))];if(used.length<2)break;
       for(const u of used){const mine=assign.filter(a=>a.s===u);let alt=null;
@@ -884,7 +925,7 @@ function mealView(){
   const words=m.n.split(/[ ,]+/).filter(w=>!/^(and|with)$/i.test(w)).slice(0,2).join(" ").toUpperCase();
   return `<div class="mhero" style="background:${MCOL[m.id]}"><button class="back dk" data-go="home" aria-label="Back">←</button>
    <div class="ghost" aria-hidden="true">${esc(words)}<br>${esc(words)}</div><img src="img/m-${m.id}.webp" alt="${esc(m.n)}"></div>
-  <div class="msheet"><div class="brandln">${icon.assist}FULLPOT recipe</div>
+  <div class="msheet">${stepsBar(1)}<div class="brandln">${icon.assist}FULLPOT recipe</div>
    <div class="mtitle"><h1>${esc(m.n)}</h1><div class="mprice"><b>${gh(add)}</b><small>for ${n} ${n===1?"person":"people"}, delivered</small></div></div>
    <div class="askp"><div><b>How many people are eating?</b><small>${inB?"Change it and your basket updates.":"Ingredients and price change with the number."}</small></div>
     <div class="stp dk"><button data-mp="-1" aria-label="Fewer people">−</button><output>${n}</output><button data-mp="1" aria-label="More people">+</button></div></div>
@@ -911,7 +952,7 @@ function protView(){
      ${q?`<div class="pq">${P[pid].t.map((n,i)=>{const v=protPrice(pid,i);return v==null?"":`<button data-pt="${pid}" data-tv="${i}" aria-pressed="${i===t}"><b>${esc(n)}</b><small>${gh(v)}/kg</small></button>`}).join("")}</div>
      <div class="pline"><span>${kg(q)} × ${gh(pr)}</span><b>${gh(pr*q)}</b></div>`:""}</div>`};
   const groups=PGROUPS.map(([g,sub])=>{const ids=Object.keys(P).filter(k=>P[k].g===g&&protPrice(k,tierOf(k))!=null);return ids.length?`<h3 class="pgh">${esc(g)}<small>${esc(sub)}</small></h3>${ids.map(row).join("")}`:""}).join("");
-  return `${back("home","Step 3: Your protein")}
+  return `${back("home","Choose your protein")}${stepsBar(2)}
   <div class="note good">Your meal ingredients are in the basket <b>without protein</b>. Choose the protein you want and how many kilos, and we add it to your total.</div>
   ${sug.length&&!has?`<div class="psug"><div><b>Our suggestion</b><small>${sug.map(x=>`${kg(x.kg)} ${esc(P[x.pid].n.toLowerCase())} for ${esc(x.meals.join(" and "))}`).join("; ")}${ppl0?` (${ppl0} ${ppl0===1?"person":"people"})`:""}</small></div><button class="btn2" data-psug>Add suggestion</button></div>`:""}
   ${groups||`<div class="note warn">No partner store has protein in stock right now.</div>`}
@@ -936,7 +977,9 @@ function banners(){
 const BUDS=[100,200,300,500,1000],OPEN={};
 function home(c){
   const cat=S.cat||"all",inCat=m=>cat==="all"||(CATS.find(x=>x[0]===cat)||[])[3]?.includes(m.id);
-  const L=MEALS.filter(inCat).map(m=>{const on=S.meals.includes(m.id),n=on?ppl(m.id):S.servings,t=totalWith(m.id,n);return {m,on,n,cost:Math.max(0,t-without(m.id)),fit:t<=S.budget}});
+  const qq=(S.q||"").toLowerCase().trim(),inQ=m=>!qq||(m.n+" "+(INFO[m.id]||["",""])[1]).toLowerCase().includes(qq);
+  const live=S.orders.find(o=>o.stage<4&&!o.cancelled);
+  const L=MEALS.filter(m=>inCat(m)&&inQ(m)).map(m=>{const on=S.meals.includes(m.id),n=on?ppl(m.id):S.servings,t=totalWith(m.id,n);return {m,on,n,cost:Math.max(0,t-without(m.id)),fit:t<=S.budget}});
   const fit=L.filter(x=>x.fit||x.on),over=L.filter(x=>!x.fit&&!x.on),left=S.budget-(c?c.tot:0);
   const last=S.orders.findIndex(o=>o.plan&&!o.cancelled&&!o.draft),first=(S.user&&S.user.name||"").split(" ")[0];
   const hr=new Date().getHours(),hi=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
@@ -947,10 +990,13 @@ function home(c){
   return `<section class="khero"><div class="khr"><img class="klogo" src="img/fp-logo.svg" alt="FULLPOT"><span class="khb">
     <button class="kib" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button><button class="kib" data-go="account" aria-label="Account">${icon.account}</button></span></div>
    <button class="kloc" data-go="where">${pinB}<span>${esc(addrLine())}</span><i class="car"></i></button>
-   <h1 class="khi">${hi}${first?", "+esc(first):""}<small>What are we cooking today?</small></h1></section>
+   <h1 class="khi">${hi}${first?", "+esc(first):""}<small>What are we cooking today?</small></h1>
+   <label class="ksearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="msearch" type="text" enterkeyhint="search" value="${esc(S.q||"")}" placeholder="Search meals, like jollof or soup" aria-label="Search meals" autocomplete="off">${S.q?`<button data-qclr aria-label="Clear search">×</button>`:""}</label></section>
   <div class="ksheet">
+  ${qq?`<h2 class="ks" style="margin-top:0">Results for “${esc(S.q)}”</h2>${L.length?`<div class="kgrid">${L.map(card).join("")}</div>`:`<div class="knone"><b>No meal called “${esc(S.q)}” yet</b><small>Ask FULLPOT AI and it will build the basket for any dish.</small><button class="btn2" data-ask="${esc("I want to cook "+S.q)}" style="margin-top:12px">Ask AI to cook ${esc(S.q)}</button></div>`}`:""}
+  ${live?`<button class="klive" data-trk="${esc(live.id)}"><i class="lv"></i><span><b>${esc(["Order placed","Shopper is picking your items","Your order is packed","Rider is on the way","Delivered"][live.stage]||"Order in progress")}</b><small>Order ${esc(live.id)} · ${esc(live.slot||"")}</small></span><em>Track →</em></button>`:""}
   ${window.FPInstall?FPInstall.card("top",{bg:"var(--red)",icon:"img/icon-192.png",btn:"#ffc52e",margin:"0 0 14px"}):""}
-  ${banners()}
+  ${qq?"":banners()}
   <div class="ktiles">${last>=0?`<button data-again="${last}"><span class="kti" style="background:#fde7df">${BI("bag")}</span><span><b>Order again</b><small>${esc(String(S.orders[last].meals||"Last order").slice(0,22))}</small></span></button>`:""}
    <button data-go="orders"><span class="kti" style="background:#e3f1ea">${BI("delivery")}</span><span><b>My orders</b><small>${S.orders.filter(o=>o.stage<4&&!o.cancelled).length?"Track it live":"See past orders"}</small></span></button>
    <button data-go="assist"><span class="kti" style="background:#fff3cf">${BI("askai")}</span><span><b>Ask AI</b><small>Free cook helper</small></span></button>
@@ -961,8 +1007,8 @@ function home(c){
   <h2 class="ks" id="kstep2"><span class="num">2</span>${S.meals.length?"Add another meal?":"Pick a meal to cook"}</h2>
   <div class="kcats">${CATS.map(([k,t,im])=>`<button data-cat="${k}" aria-pressed="${cat===k}"><span><img src="img/${im}.webp" alt=""></span>${t}</button>`).join("")}</div>
   <p class="khint">${S.meals.length?(left>=0?`You still have <b>${gh(left)}</b> left.`:`You are <b>${gh(-left)}</b> over. Open your order to fix it.`):fit.length?(fit.length>1?`These ${fit.length} meals fit your <b>${gh(S.budget)}</b>. Tap one.`:`This meal fits your <b>${gh(S.budget)}</b>. Tap it.`):`No meal here fits ${gh(S.budget)} yet. Add more money above.`} Price includes delivery.</p>
-  ${fit.length?`<div class="kgrid">${fit.map(card).join("")}</div>`:""}
-  ${over.length?fold("over",(over.length>1?`${over.length} more meals need more money`:"1 more meal needs more money"),"Tap to see them",`<div class="kgrid">${over.map(card).join("")}</div>`):""}
+  ${!qq&&fit.length?`<div class="kgrid">${fit.map(card).join("")}</div>`:""}
+  ${!qq&&over.length?fold("over",(over.length>1?`${over.length} more meals need more money`:"1 more meal needs more money"),"Tap to see them",`<div class="kgrid">${over.map(card).join("")}</div>`):""}
   ${fold("home","Already have some food at home?","Tick it and we won't buy it",`<div class="hs" style="flex-wrap:wrap">${FP.homeItems(S).map(p=>`<button class="pill" data-p="${p}" aria-pressed="${S.pantry.includes(p)}">${S.pantry.includes(p)?"✓ ":""}${esc(P[p].n)}</button>`).join("")}</div>`)}
   <div style="height:16px"></div></div>`;
 }
@@ -977,7 +1023,7 @@ function basket(c){
   if(!c)return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div><div class="empty">${plate(["#ef4a23","#ffc83d","#0f3b2c"])}<p>Your basket is empty.<small>Set your budget on Home and pick a meal to cook.</small></p></div><button class="btn2" data-go="home" style="margin-top:14px">Choose a meal</button>`;
   const over=c.tot>S.budget,left=S.budget-c.tot,swapped=c.notes.find(n=>/cheaper brands/.test(n[1])),other=c.notes.filter(n=>n!==swapped&&n[0]==="warn");
   const shops=c.r.stores.filter(s=>s.kind!=="market").length;
-  return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div>
+  return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Your order</b><span style="width:42px"></span></div>${stepsBar(3)}
   <section class="otot${over?" over":""}"><small>Total, delivered</small><b>${gh(c.tot)}</b>
    <span>${over?`${gh(-left)} more than your ${gh(S.budget)}`:`${gh(left)} left of your ${gh(S.budget)}`}</span>
    ${over?`<button class="btn2 fitb" data-fit>Make it fit ${gh(S.budget)}</button><button class="lnk" data-bd="${Math.ceil(-left/10)*10}">or raise my budget to ${gh(Math.ceil(c.tot/10)*10)}</button>`:""}</section>
@@ -1008,7 +1054,7 @@ function basket(c){
 const PAY=[["MTN MoMo","#ffcb05","MTN"],["Telecel Cash","#e60000","T"],["AirtelTigo Money","#0050a0","AT"],["Card","#17130f","▭"],["Cash on delivery","#14955b","₵"]];
 function checkout(c){
   const slots=S.slot==="asap"?["As soon as possible"]:["Today, 5 to 7 pm","Tomorrow, 8 to 10 am","Tomorrow, 5 to 7 pm"];
-  return `<div class="hdr"><button class="back" data-go="basket" aria-label="Back">←</button><b>Checkout</b><span style="width:42px"></span></div>
+  return `<div class="hdr"><button class="back" data-go="basket" aria-label="Back">←</button><b>Checkout</b><span style="width:42px"></span></div>${stepsBar(4)}
   ${c?`<button class="orec" data-go="basket"><span><b>${S.meals.map(id=>(MEALS.find(m=>m.id===id)||{}).n).filter(Boolean).map(esc).join(", ")||"Your groceries"}</b><small>${c.count} items · tap to change</small></span><b>${gh(c.tot)}</b></button>`:""}
   <form id="cf">
   <h3 class="oh"><span class="num">1</span>Where to? <button type="button" class="ghost2" data-go="addrs">Edit</button></h3>
@@ -1019,7 +1065,10 @@ function checkout(c){
   <label class="opt"><input type="radio" name="pay" value="Card"${S.pays.length?"":" checked"}><i style="background:#17130f">▭</i>Debit or credit card</label>
   <label class="opt"><input type="radio" name="pay" value="Cash on delivery"><i style="background:#14955b">₵</i>Cash on delivery</label></div>
   ${fold("oos","If an item is out of stock","We use a similar item unless you change this. The store tells us right away.",`<div class="opts">${["Use the backup shown in my basket","Call me first","Leave it out and refund me"].map((t,i)=>`<label class="opt"><input type="radio" name="sub" value="${i}"${i===(S.sub||0)?" checked":""}>${esc(["Use a similar item","Call me first","Leave it out and refund me"][i])}</label>`).join("")}</div>`)}
-  </form><div style="height:20px"></div>`;
+  </form>
+  <div class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><b>Secure payment by Paystack.</b> MoMo and cards. You only pay for what we find; anything missing is refunded.</span></div>
+  <div class="nextup"><b>What happens next</b><ol><li>A shopper picks your items at the store.</li><li>A rider brings them to your door${atDoor()?" and you pay the rider fee there":""}.</li><li>Give the rider your pot code to finish.</li></ol></div>
+  <div style="height:20px"></div>`;
 }
 function track(){
   const o=S.orders[0];if(!o)return orders();
@@ -1412,6 +1461,7 @@ function flowClick(e){
   if(d.pdef!==undefined){S.pays.forEach((p,i)=>p.def=i===+d.pdef);render();return true}
   if(d.pdel!==undefined){S.pays.splice(+d.pdel,1);if(S.pays.length&&!S.pays.some(p=>p.def))S.pays[0].def=true;render();return true}
   if(d.cat){S.cat=d.cat;render();return true}
+  if("qclr" in d){S.q="";render();return true}
   if(a==="join"){S.rew=!S.rew;if(S.rew)toast("Welcome to FULLPOT Rewards");render();return true}
   if(d.meal){S.cur=d.meal;S.pick=null;go("meal");return true}
   if(d.av){S.prefs.avoid=S.prefs.avoid.includes(d.av)?S.prefs.avoid.filter(x=>x!==d.av):[...S.prefs.avoid,d.av];render();return true}
@@ -1430,12 +1480,12 @@ function render(){
   const tab=S.tab;
   v.innerHTML=FLOW[tab]?FLOW[tab]():tab==="assist"?assist():tab==="where"?where():tab==="home"?home(c):tab==="basket"?basket(c):tab==="checkout"?checkout(c):tab==="track"?track():orders();
   const over=c&&c.tot>S.budget;
-  f.innerHTML=tab==="home"&&c?`<button class="fab" data-go="protein"><span>Step 3: Choose your protein<small>${S.meals.length} meal${S.meals.length>1?"s":""} · ${c.count} items</small></span><span>${gh(c.tot)} →</span></button>`
+  f.innerHTML=tab==="home"&&c?`<button class="fab" data-go="protein"><span>Next: protein<small>${S.meals.length} meal${S.meals.length>1?"s":""} · ${c.count} items</small></span><span>${gh(c.tot)} →</span></button>`
    :tab==="protein"&&c?`<button class="fab" data-go="basket"><span>Continue to my order<small>${c.pkg?kg(c.pkg)+" protein added":"No protein added"}</small></span><span>${gh(c.tot)} →</span></button>`
    :tab==="basket"&&c?`<button class="fab" data-go="checkout"${over?" disabled":""}><span>${over?"Over your budget":"Continue to checkout"}<small>${over?"Tap “Make it fit” above":"Next: address, time and payment"}</small></span><span>${gh(c.tot)}</span></button>`
    :tab==="meal"?(S.meals.includes(S.cur)?`<button class="fab" data-go="basket"><span>In your basket ✓<small>For ${ppl(S.cur)} ${ppl(S.cur)===1?"person":"people"} · tap to view</small></span><span>${c?gh(c.tot):""}</span></button>`:`<button class="fab" data-addm="${S.cur}"><span>Add to basket<small>For ${S.pick||S.servings} ${(S.pick||S.servings)===1?"person":"people"}</small></span><span>+${gh(mealAdds(S.cur,S.pick||S.servings))}</span></button>`)
    :tab==="assist"?`<form class="askf" id="askf"><input id="q" autocomplete="off" placeholder="Ask about meals, budget or recipes" aria-label="Message FULLPOT AI">${busy?`<button type="button" id="stop" aria-label="Stop">■</button>`:`<button aria-label="Send">↑</button>`}</form>`
-   :tab==="checkout"&&c?`<button class="fab" id="place"><span>Place order<small>MoMo, card or cash at the door</small></span><span>${gh(c.tot)}</span></button>`:"";
+   :tab==="checkout"&&c?(S.addresses.length?`<button class="fab" id="place"><span>Place order<small>MoMo, card or cash at the door</small></span><span>${gh(c.tot)}</span></button>`:`<button class="fab" data-ea="-1"><span>Add your address<small>We need it to deliver</small></span><span>${gh(c.tot)}</span></button>`):"";
   const act=tab==="meal"?"home":tab==="protein"?"basket":tab==="checkout"?"basket":tab==="track"||tab==="change"?"orders":tab==="where"||tab==="notif"||tab==="note"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus"].includes(tab)?"account":tab;
   $("tabs").hidden=AUTH.includes(tab)||(tab==="addrform"&&firstAddr);
   $("tabs").innerHTML=[["home","Home"],["assist","Ask AI"],["basket","Basket"],["orders","Orders"],["account","Account"]].map(([k,t])=>`<button data-go="${k}" aria-label="${t}"${k==="basket"?' class="cart"':""}${act===k?' aria-current="page"':""}>${k==="basket"?icon.cart:icon[k]}<span class="tl2">${t}</span>${k==="basket"&&c?`<span class="badge">${c.count}</span>`:""}</button>`).join("");
@@ -1453,7 +1503,9 @@ function locate(){
     ()=>done("Location isn't available. Allow location for this site in your browser settings, or choose your area below."),{enableHighAccuracy:true,timeout:8000,maximumAge:60000})}
   catch(_){done("Location isn't available. Choose your area below.")}
 }
-function go(t){if(t!=="help")S.helpOrder="";S.tab=t;render();$("view").scrollTop=0}
+function go(t){if(t!=="help")S.helpOrder="";const ch=S.tab!==t;S.tab=t;render();const v=$("view");v.scrollTop=0;if(ch){v.classList.remove("enter");void v.offsetWidth;v.classList.add("enter")}}
+// A short buzz and a badge pop when something goes into the basket (phones that support it).
+function bump(){try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}setTimeout(()=>{const b=document.querySelector(".tabs .badge");if(b){b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop")}},30)}
 function place(){
   const q=n=>document.querySelector(`input[name=${n}]:checked`).value;
   const ai=document.querySelector("input[name=ad]:checked");if(!ai){toast("Add a delivery address first");return}
@@ -1495,11 +1547,11 @@ scr.addEventListener("click",e=>{
     while(g++<80){const k=cur();if(!k||k.tot<=S.budget)break;const big=[...S.meals].sort((x,y)=>ppl(y)-ppl(x))[0];if(!big||ppl(big)<=1)break;S.mserv={...S.mserv,[big]:ppl(big)-1}}
     const k=cur();toast(k&&k.tot<=S.budget?"Done. It now fits your budget.":"Still over. Remove a meal or raise your budget.")}
   else if(d.bp){const n=Math.min(20,Math.max(1,ppl(d.bp)+(+d.d)));S.mserv={...S.mserv,[d.bp]:n};S.servings=n}
-  else if(d.addm){const id=d.addm,n=S.pick||S.servings;if(!S.meals.includes(id)){S.meals=[...S.meals,id];S.mserv={...S.mserv,[id]:n};S.servings=n;S.pick=null;toast(`${MEALS.find(x=>x.id===id).n} for ${n} added. Now choose your protein.`)}return go("protein")}
+  else if(d.addm){const id=d.addm,n=S.pick||S.servings;if(!S.meals.includes(id)){S.meals=[...S.meals,id];S.mserv={...S.mserv,[id]:n};S.servings=n;S.pick=null;bump();toast(`${MEALS.find(x=>x.id===id).n} for ${n} added. Now choose your protein.`)}return go("protein")}
   else if(d.rmm){S.meals=S.meals.filter(x=>x!==d.rmm);const ms={...S.mserv};delete ms[d.rmm];S.mserv=ms;toast("Removed from your basket");if(S.tab==="meal")return go(S.meals.length?"basket":"home")}
   else if(d.m)S.meals=S.meals.includes(d.m)?S.meals.filter(x=>x!==d.m):[...S.meals,d.m];
   else if(d.back){S.pantry=S.pantry.filter(x=>x!==d.back);if((S.adj[d.back]||0)<0)delete S.adj[d.back];toast(P[d.back].n+" is back in your basket")}
-  else if(d.pk){const v=Math.max(0,Math.min(20,(S.prot[d.pk]||0)+.5*(+d.d))),pr={...S.prot};if(v)pr[d.pk]=v;else delete pr[d.pk];S.prot=pr}
+  else if(d.pk){if(+d.d>0)bump();const v=Math.max(0,Math.min(20,(S.prot[d.pk]||0)+.5*(+d.d))),pr={...S.prot};if(v)pr[d.pk]=v;else delete pr[d.pk];S.prot=pr}
   else if(d.pt)S.tier={...S.tier,[d.pt]:+d.tv};
   else if("psug" in d){const pr={...S.prot};protSuggest().forEach(x=>pr[x.pid]=(pr[x.pid]||0)+x.kg);S.prot=pr;toast("Protein added")}
   else if("pnone" in d){S.prot={};return go("basket")}
@@ -1523,6 +1575,7 @@ scr.addEventListener("change",e=>{const t=e.target;
 let rt;scr.addEventListener("input",e=>{const t=e.target;
   if(t.id==="brange"){S.budget=+t.value;$("bv").textContent=S.budget;clearTimeout(rt);rt=setTimeout(()=>{const y=$("view").scrollTop;render();$("view").scrollTop=y;$("brange").focus()},250)}
   if(t.id==="addr")t.setCustomValidity("");
+  if(t.id==="msearch"){S.q=t.value;clearTimeout(rt);rt=setTimeout(()=>{const y=$("view").scrollTop,pos=t.selectionStart;render();$("view").scrollTop=y;const n=$("msearch");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}},220)}
   if(t.id==="search"){const q=t.value.toLowerCase().trim();for(const m of scr.querySelectorAll(".pc"))m.hidden=!!q&&!m.dataset.k.includes(q)}});
 const tick=()=>{const d=new Date();$("clock").textContent=d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")};tick();setInterval(tick,30000);
 const start=d=>{if(d&&d.meals)Object.assign(S,d);const qs=new URLSearchParams(location.search);
@@ -1530,38 +1583,61 @@ const start=d=>{if(d&&d.meals)Object.assign(S,d);const qs=new URLSearchParams(lo
   if(qs.has("help")||qs.has("nid")||qs.has("nt"))history.replaceState(null,"",location.pathname);
   render();
   if(S.user&&qs.get("nid"))openNote({nid:qs.get("nid")});else if(S.user&&qs.get("nt"))openNote({title:qs.get("nt"),body:qs.get("nb")||"",kind:"update"})};
-$("view").innerHTML='<div style="padding:60px 20px;text-align:center;color:#888">Loading FULLPOT…</div>';FP.boot({P,MEALS,STORES,SPOS,STAPLES,PANTRY,INFO,MCOL,SCOL,S,render,go,note,toast,summary,openNote,setChanged:()=>{changed=true}}).then(start,()=>start({}));
+$("view").innerHTML='<div class="skel" aria-label="Loading FULLPOT"><i style="height:150px"></i><i style="height:50px"></i><i style="height:120px"></i><i style="height:180px;width:48%;display:inline-block;margin-right:4%"></i><i style="height:180px;width:48%;display:inline-block"></i></div>';FP.boot({P,MEALS,STORES,SPOS,STAPLES,PANTRY,INFO,MCOL,SCOL,S,render,go,note,toast,summary,openNote,setChanged:()=>{changed=true}}).then(start,()=>start({}));
 }
 </script>
 <script>
-// ---------- App-open logo sting: the coin drops into the pot, letters bounce up, coin spins once, then the red panel lifts away ----------
+// ---------- App-open sting: a soft glow, the coin drops into the pot, the food flies in, the pot bubbles and steams,
+// a shine sweeps the logo, then the red panel opens like a lens from the middle and the app appears. Tap to skip.
 (function(){
   const scr=document.getElementById("scr");if(!scr)return;
   const el=document.createElement("div");el.className="intro";el.id="intro";el.setAttribute("role","img");el.setAttribute("aria-label","FULLPOT. Big haul. Small money.");
-  el.innerHTML=`<div class="i-stage"><img class="i-logo" src="img/fp-logo.svg" alt=""><img class="i-coin" src="img/fp-coin.svg" alt=""></div><div class="i-tag">Big haul. Small money.</div><div class="i-sub">Made for people who cook</div><div class="i-skip">Tap to skip</div>`;
+  const FOOD=["tomato","pepper","chicken","rice","onion","plantain"];
+  el.innerHTML=`<div class="i-glow"></div><div class="i-stage">${[0,1,2].map(i=>`<i class="i-steam" style="left:${36+i*13}%"></i>`).join("")}${FOOD.map(f=>`<img class="i-food" src="img/p-${f}.webp" alt="">`).join("")}<img class="i-logo" src="img/fp-logo.svg" alt=""><div class="i-shine"></div><img class="i-coin" src="img/fp-coin.svg" alt="">${Array.from({length:10},()=>`<i class="i-spark"></i>`).join("")}</div><div class="i-tag">Big haul. Small money.</div><div class="i-sub">Made for people who cook</div><div class="i-bar"><i></i></div><div class="i-skip">Tap to skip</div>`;
   scr.appendChild(el);
-  const q=s=>el.querySelector(s),logo=q(".i-logo"),coin=q(".i-coin"),tag=q(".i-tag"),sub=q(".i-sub"),skip=q(".i-skip");
-  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,END=reduce?1.2:2.9,OUT=.45;
+  const q=s=>el.querySelector(s),qa=s=>[...el.querySelectorAll(s)],logo=q(".i-logo"),coin=q(".i-coin"),tag=q(".i-tag"),sub=q(".i-sub"),skip=q(".i-skip"),
+    glow=q(".i-glow"),shine=q(".i-shine"),bar=q(".i-bar"),barI=q(".i-bar i"),foods=qa(".i-food"),steams=qa(".i-steam"),sparks=qa(".i-spark");
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,END=reduce?1.2:3.1,OUT=.6;
   const cl=x=>Math.min(1,Math.max(0,x)),back=x=>{x=cl(x);const c1=1.9,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)},
-    inq=x=>cl(x)*cl(x),outc=x=>1-Math.pow(1-cl(x),3);
+    inq=x=>cl(x)*cl(x),outc=x=>1-Math.pow(1-cl(x),3),io=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+  // where each food piece starts (px from the pot), as a fan around the screen
+  const FROM=[[-190,-260],[200,-240],[-230,40],[230,60],[-120,-360],[140,-380]];
+  const SPK=sparks.map((_,i)=>{const a=i/sparks.length*Math.PI*2;return [Math.cos(a),Math.sin(a)]});
   function frame(t){
-    if(reduce)t=Math.max(t,2.2);
-    // 0.0 coin drops into the pot (accelerating), small bounce on landing
+    if(reduce)t=Math.max(t,2.6);
+    // a soft warm glow breathes behind the logo
+    glow.style.opacity=outc((t-.35)/.6)*(.85+.15*Math.sin(t*3));
+    // 0.0 coin drops into the pot, small bounce on landing, sparks burst out
     const drop=inq(t/.42),land=t>.42?Math.sin(cl((t-.42)/.22)*Math.PI)*-10:0;
     coin.style.transform=`translateY(${(1-drop)*-420+land}px) rotate(${(1-drop)*-90}deg) scaleX(${t>1.05&&t<1.55?Math.cos((t-1.05)/.5*Math.PI*2):1})`;
     coin.style.opacity=t<0.02?0:1;
-    // 0.4 letters bounce up into the stack (back-out overshoot), 0.7 pot bubbles, 1.0 settle on the tilt
+    const sp=cl((t-.42)/.45);sparks.forEach((e,i)=>{const d=outc(sp)*(46+i%3*14);e.style.opacity=sp>0&&sp<1?1-sp:0;e.style.transform=`translate(${SPK[i][0]*d}px,${SPK[i][1]*d-30}px) scale(${1.4-sp})`});
+    // 0.4 letters bounce up into the stack, 1.0 settle on the tilt
     const up=back((t-.38)/.42);logo.style.opacity=t<.38?0:1;
-    const bub=t>.7&&t<1?Math.sin((t-.7)/.3*Math.PI)*.04:0;
-    logo.style.transform=`translateY(${(1-up)*60}px) scale(${.6+.4*up+bub}) rotate(${-4*outc((t-.95)/.3)}deg)`;
-    coin.parentNode.style.transform=`rotate(${-4*outc((t-.95)/.3)}deg)`;
+    // each food piece landing makes the pot gulp a little
+    let gulp=0;
+    foods.forEach((e,i)=>{const s0=.55+i*.11,k=cl((t-s0)/.42),[fx,fy]=FROM[i];
+      const x=fx*(1-io(k)),y=fy*(1-io(k))-Math.sin(k*Math.PI)*90;
+      e.style.opacity=k<=0||k>=1?0:k<.85?1:1-(k-.85)/.15;e.style.transform=`translate(${x}px,${y}px) rotate(${(1-k)*(i%2?220:-220)}deg) scale(${1.1-.7*k})`;
+      if(t>s0+.42&&t<s0+.6)gulp=Math.max(gulp,Math.sin((t-s0-.42)/.18*Math.PI)*.035)});
+    const bub=t>.7&&t<1?Math.sin((t-.7)/.3*Math.PI)*.04:0,breath=t>2?Math.sin((t-2)*4)*.012:0;
+    logo.style.transform=`translateY(${(1-up)*60}px) scale(${.6+.4*up+bub+gulp+breath}) rotate(${-4*outc((t-.95)/.3)}deg)`;
+    coin.parentNode.style.transform=`rotate(${-4*outc((t-.95)/.3)}deg)`;shine.style.transform=logo.style.transform;shine.style.transformOrigin="50% 70%";
+    // steam curls up out of the pot once it is full
+    steams.forEach((e,i)=>{const k=((t-1.3-i*.28)%1.2+1.2)%1.2/1.2,on=t>1.3+i*.28;e.style.opacity=on?Math.sin(k*Math.PI)*.7:0;e.style.transform=`translate(${Math.sin(k*6+i)*8}px,${-k*70}px) scale(${.6+k*.8})`});
+    // a shine sweeps across the logo
+    const sh=cl((t-1.7)/.55);shine.style.opacity=sh>0&&sh<1?1:0;shine.style.backgroundPosition=`${150-sh*200}% 0`;
     const g=back((t-1.25)/.35);tag.style.transform=`translateY(${(1-g)*24}px) scale(${.85+.15*g})`;tag.style.opacity=t<1.25?0:1;
     sub.style.opacity=t<1.55?0:1;sub.style.transform=`translateY(${(1-back((t-1.55)/.3))*14}px)`;skip.style.opacity=t>.6?1:0;
-    const o=outc((t-END)/OUT);el.style.transform=`translateY(${-o*100}%)`; // lifts away, no fade
+    bar.style.opacity=t>.3?1:0;barI.style.width=Math.min(100,t/END*100)+"%";
+    // the panel opens from the middle like a camera lens and the app shows through
+    const o=io((t-END)/OUT),r=o*120;
+    const m=o>0?`radial-gradient(circle at 50% 42%,transparent ${r}%,#000 ${r+.5}%)`:"none";el.style.webkitMaskImage=m;el.style.maskImage=m;
+    q(".i-stage").style.transform=`scale(${1+o*.35})`;
   }
   window.__introAt=frame;
   let t0=null,done=false,raf;
-  function finish(){if(done)return;done=true;cancelAnimationFrame(raf);el.style.transition="transform .3s cubic-bezier(.5,0,.75,0)";el.style.transform="translateY(-100%)";setTimeout(()=>el.remove(),320)}
+  function finish(){if(done)return;done=true;cancelAnimationFrame(raf);const a=performance.now(),s0=END;(function f(n){const t=s0+(n-a)/1000*1.6;frame(t);if(t<END+OUT)requestAnimationFrame(f);else el.remove()})(a)}
   function loop(ts){if(t0===null)t0=ts;const t=(ts-t0)/1000;frame(t);if(t>END+OUT){done=true;el.remove();return}raf=requestAnimationFrame(loop)}
   el.addEventListener("click",finish);addEventListener("keydown",e=>{if(e.key==="Escape"||e.key===" ")finish()},{once:true});
   window.__introHold=()=>{cancelAnimationFrame(raf);done=true};
