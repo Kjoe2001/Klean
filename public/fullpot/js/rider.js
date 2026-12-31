@@ -176,7 +176,7 @@ function sApply(){
 function offerCard(j){
   return `<button class="card" style="width:100%;text-align:left;margin-bottom:14px;display:block;${j.payable?"":"opacity:.65"}" data-act="${j.payable?"offer":"unpaid"}" data-id="${esc(j.id)}">
     <div class="row" style="flex-wrap:wrap;row-gap:6px"><span class="pill ${j.stage===2?"green":"red"}">${STAGE_L[j.stage]||"Open"}</span><span class="pill">${j.stores.length} store${j.stores.length>1?"s":""} · ${j.n} item${j.n>1?"s":""}</span>${j.cold?`<span class="pill gold">Cold box</span>`:""}${j.pay.peak?`<span class="pill green">Peak +${money(j.pay.peak,false)}</span>`:""}${j.payable?"":`<span class="pill">Waiting for payment</span>`}<b class="t" style="font-size:22px;margin-left:auto">${money(j.pay.total)}</b></div>
-    <div style="font-weight:800;margin-top:10px">${esc(j.stores.map(s=>s.name).join(" + "))}</div>
+    <div style="font-weight:800;margin-top:10px">${esc(j.stores.map(s=>s.name).join(" + "))}</div>${j.collect?`<div class="small" style="font-weight:800;margin-top:4px;color:var(--grn)">Customer pays you ${money(j.collect)} at the door</div>`:""}
     <div class="small muted" style="font-weight:700;margin-top:2px">to ${esc(j.area)} · ${j.dist} km · about ${j.mins} min${j.near!=null&&R.rider.area!=="near"?` · ${j.near} km from ${esc(R.rider.area)}`:j.away!=null?` · ${j.away} km from you`:""}</div></button>`;
 }
 function goalCard(st){const g=st.goal;if(!g||!g.ladder||!g.ladder.length)return "";const top=g.top[0],pct=Math.min(100,g.trips/top*100);
@@ -212,6 +212,7 @@ function sOffer(){
    <div class="row"><span class="pill red">New offer</span><span class="pill">${esc(j.id)}</span><div class="sp"></div>
      <div style="width:52px;height:52px;border-radius:50%;background:conic-gradient(var(--red) 0 ${R.left/30*360}deg,var(--line2) 0);display:flex;align-items:center;justify-content:center"><b style="width:36px;height:36px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">${R.left}s</b></div></div>
    <div style="margin-top:12px"><div class="eb">You earn</div><div class="t" style="font-size:40px;margin-top:4px;color:var(--grn)">${money(j.pay.total)}</div>
+   ${j.collect?`<div class="small" style="font-weight:800;margin-top:4px">The customer pays you ${money(j.collect)} rider fee at the door${j.pay.plus?`, and FULLPOT adds ${money(j.pay.plus)} to your balance`:""}.</div>`:""}
    <div class="small" style="font-weight:800;margin-top:4px">${j.dist} km · about ${j.mins} min · ${j.bags} bag${j.bags>1?"s":""}${j.pay.peak?` · includes +${money(j.pay.peak,false)} peak boost`:""}</div>
    ${(()=>{const g=(R.stats||{}).goal;return g&&g.next?`<div class="small" style="font-weight:700;margin-top:4px;color:var(--grn)">Trip ${g.trips+1} today${g.next.left===1?` · this one unlocks +${money(g.next.add,false)}`:` · ${g.next.left} to your next +${money(g.next.add,false)}`}</div>`:""})()}</div>
    <div class="card" style="margin-top:16px">
@@ -289,7 +290,7 @@ function sToCust(){
   return `${mapTop(j.stores.length+1,j.slot?esc(j.slot):"Drop-off")}
   <div class="scroll" style="padding-top:14px">${tripHead()}
    <div class="eb">Stop ${stopsN()} of ${stopsN()} · drop-off</div>
-   <div class="row" style="margin-top:6px"><h1 style="font-size:28px;flex:1">${esc(j.cust.name)}</h1>${j.cash?`<span class="pill red">Collect ${money(j.cash)}</span>`:`<span class="pill green">Paid</span>`}</div>
+   <div class="row" style="margin-top:6px"><h1 style="font-size:28px;flex:1">${esc(j.cust.name)}</h1>${(j.cash||0)+(j.collect||0)?`<span class="pill red">Collect ${money((j.cash||0)+(j.collect||0))}</span>`:`<span class="pill green">Paid</span>`}</div>
    ${custCard(j)}
    <div class="card row" style="margin-top:14px">${icon("Bag",34)}<div style="flex:1"><b>${j.bags} sealed bag${j.bags>1?"s":""}</b><div class="small muted" style="font-weight:700">${j.stores.length} store${j.stores.length>1?"s":""} · ${j.items.length} items${j.cold?" · cold box":""}</div></div></div>
    <a class="btn ghost sm" style="margin-top:14px" href="${navUrl(j.lat,j.lng,j.addr)}" target="_blank" rel="noopener">${icon("Location",22)} Directions${j.lat?"":" (address search)"}</a>
@@ -306,7 +307,7 @@ function sHandover(){
   return `<div class="scroll" style="padding-top:10px">${tripHead()}
    <div class="eb">Handover · ${esc(j.id)}</div>
    <h1 style="font-size:28px;margin-top:6px">Ask ${esc(j.cust.name.split(" ")[0])} for their pot code</h1>
-   <p class="small" style="font-weight:700;margin-top:8px">It's the 4-digit code in their FULLPOT app and texts. Hand over the bags only when it matches.${j.cash?` Collect <b>${money(j.cash)}</b> cash first.`:""}</p>
+   <p class="small" style="font-weight:700;margin-top:8px">It's the 4-digit code in their FULLPOT app and texts. Hand over the bags only when it matches.${(j.cash||0)+(j.collect||0)?` Collect <b>${money((j.cash||0)+(j.collect||0))}</b> first${j.cash&&j.collect?` (food ${money(j.cash)} + your rider fee ${money(j.collect)})`:j.collect?" (your rider fee, cash or MoMo)":" cash"}.`:""}</p>
    <div class="code" style="margin-top:18px">${[0,1,2,3].map(i=>`<span class="${i===c.length?"cur":""}">${c[i]||""}</span>`).join("")}</div>
    <div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>k===""?"<span></span>":`<button data-act="key" data-k="${k}">${k}</button>`).join("")}</div>
    <label class="card row" style="width:100%;margin-top:16px;cursor:pointer">${icon("Camera",34)}<div style="flex:1"><b>${R.photo?"Doorstep photo added":"No answer? Add a doorstep photo"}</b><div class="small muted" style="font-weight:700">Only if no one answers. Leave the bags with a neighbour or security.</div></div>${R.photo?icon("Done",28):""}<input type="file" accept="image/*" capture="environment" id="photo" style="display:none"></label>
@@ -321,7 +322,7 @@ function sDone(){
      <p class="muted" style="margin-top:6px">${esc((j.cust&&j.cust.name||"The").split(" ")[0])}'s ${esc(String(j.meal).toLowerCase())} is home.</p></div>
     <div class="card" style="margin-top:22px;box-shadow:var(--sh-2)">
      <div class="row"><span class="small muted" style="font-weight:600">You earned</span><div class="sp"></div><b class="t" style="font-size:28px;color:var(--grn)">${money(p.total)}</b></div>
-     <div style="margin-top:10px;font-size:14px">${[["Pickup + drop-off",p.base],[`Distance · ${j.dist} km`,p.dist],["Extra store stop",p.stops],["Cold box",p.cold],["Peak boost",p.peak],["Minimum trip top-up",p.floor],[`Waiting${p.waitMin?" · "+p.waitMin+" min extra":""}`,p.wait]].filter(r=>r[1]).map(([a,b])=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line2)"><span class="muted">${a}</span><div class="sp"></div><b>${mtxt(b)}</b></div>`).join("")}</div>
+     <div style="margin-top:10px;font-size:14px">${[["Rider fee the customer paid you",p.door],["Added by FULLPOT (Plus discount)",p.plus],["Pickup + drop-off",p.base],[`Distance · ${j.dist} km`,p.dist],["Extra store stop",p.stops],["Cold box",p.cold],["Peak boost",p.peak],["Minimum trip top-up",p.floor],[`Waiting${p.waitMin?" · "+p.waitMin+" min extra":""}`,p.wait]].filter(r=>r[1]).map(([a,b])=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line2)"><span class="muted">${a}</span><div class="sp"></div><b>${mtxt(b)}</b></div>`).join("")}</div>
      <p class="small muted" style="margin-top:8px">Tips from the customer's rating go 100% to you and are added to your balance.</p></div>
     ${(j.bonus||[]).length?`<div class="card" style="margin-top:14px;background:var(--grn);color:#fff;border:0;text-align:center"><div class="eb" style="color:rgba(255,255,255,.8)">Goal reached · ${j.bonus[j.bonus.length-1].level} trips</div><div class="t" style="font-size:34px;margin-top:4px">+${money(j.bonus.reduce((a,b)=>a+b.amount,0))}</div><div class="small" style="font-weight:700;margin-top:4px">Bonus added to your balance.</div></div>`:""}
     ${j.goal?goalCard({goal:j.goal}):""}

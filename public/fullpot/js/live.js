@@ -39,6 +39,7 @@
     payStatus: o.pay_status, payRef: o.pay_ref, created: o.created_at,
     code: o.handover_code || null, rider: o.rider ? String(o.rider.name || '').split(' ')[0] : null, riderPhone: o.rider ? o.rider.phone : null, riderStatus: o.rider_status || null,
     items: Array.isArray(o.items) ? o.items : [], removed: Array.isArray(o.removed) ? o.removed : [],
+    riderFee: o.fees && o.fees.rider_at_door ? Number(o.fees.collect) || 0 : 0,
   });
   function mergeOrders(S, list) {
     const cur = S.orders && S.orders[0] && S.orders[0].id;
@@ -126,7 +127,7 @@
           if (r.orders) { const tmp = { orders: [o] }; mergeOrders(tmp, r.orders); d.orders = tmp.orders; }
           const n = d.orders.find(x => x.id === o.id); if (n) { d.orders = [n, ...d.orders.filter(x => x !== n)]; }
           d.tab = "track";
-          setTimeout(() => ctx.note(n && n.payStatus === "paid" ? "Payment received" : "Payment not confirmed yet", n && n.payStatus === "paid" ? "Thank you. A shopper starts picking within 20 minutes." : "If you approved it on your phone, it will update in a moment."), 300);
+          setTimeout(() => ctx.note(n && n.payStatus === "paid" ? "Payment received" : "Payment not confirmed yet", n && n.payStatus === "paid" ? "Thank you. A shopper starts picking within 20 minutes." + (n.riderFee ? ` Your rider fee is GH₵${n.riderFee.toFixed(2)}: pay it to your rider when your food arrives.` : "") : "If you approved it on your phone, it will update in a moment."), 300);
         }
         history.replaceState(null, "", location.pathname);
       }
@@ -135,7 +136,7 @@
         const r = await call("plus/verify", { ref: pref });
         if (r.user) { d.user = r.user; d.known = r.user; }
         d.tab = "plus";
-        setTimeout(() => ctx.note(r.paid ? "Welcome to FULLPOT Plus" : "Payment not confirmed yet", r.paid ? "Your service fee is now free and slot deliveries are cheaper." : "If you approved it on your phone, it will update in a moment."), 300);
+        setTimeout(() => ctx.note(r.paid ? "Welcome to FULLPOT Plus" : "Payment not confirmed yet", r.paid ? "Your time-slot rider fees are now cheaper." : "If you approved it on your phone, it will update in a moment."), 300);
         history.replaceState(null, "", location.pathname);
       }
       const oq = new URLSearchParams(location.search).get("order");

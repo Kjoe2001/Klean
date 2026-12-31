@@ -165,6 +165,9 @@ async function riderCtx(sb: Any) {
     sb.from('stores').select('id,name,area,lat,lng'), sb.from('products').select('id,name,unit,cat,tiers'), sb.from('settings').select('value').eq('key', 'rider_pay').maybeSingle()]);
   return { stores: stores || [], prods: prods || [], rates: { ...RIDER_PAY_DEF, ...(set?.value || {}) } };
 }
+// Orders where the customer pays the rider fee at the door: what the rider collects, and the Plus discount FULLPOT adds.
+function rider_door(o: Any) { const f = o?.fees || {}; return f.rider_at_door ? { collect: Number(f.collect) || 0, off: Number(f.plus_off) || 0 } : null; }
+const collected = (o: Any) => o.stage === 4 && !o.cancelled ? rider_door(o)?.collect || 0 : 0;
 // Route, distance and pay for an order: farthest store first, then the customer.
 function jobOf(o: Any, ctx: Any, full = false) {
   const items = (Array.isArray(o.items) ? o.items : []).map((it: Any) => {
@@ -183,12 +186,15 @@ function jobOf(o: Any, ctx: Any, full = false) {
   const sum = pay.base + pay.dist + pay.stops + pay.cold + pay.peak;
   pay.floor = Math.max(0, Math.round((Number(R.min_trip) - sum) * 2) / 2);
   pay.total = sum + pay.floor;
+  const door = rider_door(o);
+  if (door) { Object.assign(pay, { base: 0, dist: 0, stops: 0, cold: 0, peak: 0, floor: 0, door: door.collect, plus: door.off }); pay.total = door.collect + door.off; }
   if (o.rider_pay != null) { Object.assign(pay, o.rider_parts || {}); pay.total = Number(o.rider_pay); }
   const area = str(o.address, 200).split(',').map(x => x.trim()).filter(Boolean).slice(-1)[0] || 'Accra';
   const j: Any = { id: o.id, stores: st.map((s: Any) => ({ id: s.id, name: s.name, area: s.area, lat: s.lat, lng: s.lng })), n: items.length, cold, dist: Math.round(dist * 10) / 10,
     mins: Math.round(12 + dist * 3.2), pay, area, stage: o.stage, payable: ['paid', 'cash'].includes(o.pay_status), custAt: o.lat ? [Number(o.lat), Number(o.lng)] : null, bags: Math.max(1, Math.ceil(items.length / 4)), meal: o.meals || 'Groceries', serv: o.plan?.servings || null };
   if (full) Object.assign(j, { items, addr: o.address, landmark: o.landmark, lat: o.lat, lng: o.lng, status: o.rider_status, stop: o.rider_stop || 0, checks: o.rider_checks || {},
-    cash: /Cash on delivery/i.test(o.pay_method || '') && o.pay_status !== 'paid' ? Number(o.total) : 0, paid: o.pay_status === 'paid', slot: o.slot });
+    cash: /Cash on delivery/i.test(o.pay_method || '') && o.pay_status !== 'paid' ? Number(o.total) : 0, paid: o.pay_status === 'paid', slot: o.slot,
+    collect: rider_door(o)?.collect || 0 });
   return j;
 }
 async function riderJob(sb: Any, r: Any, ctx?: Any) {
@@ -275,7 +281,7 @@ async function partnerCancel(sb: Any, orderId: string) {
 function storePay(o: Any, sid: string, missing: Any) {
   const comm = Number(o.fees?.comm?.[sid]) || 0;
   const t = (Array.isArray(o.items) ? o.items : []).filter((i: Any) => i.store === sid && !(missing[i.pid] && missing[i.pid].choice === 'refund'))
-    .reduce((a: number, i: Any) => a + (Number(i.qty) || 0) * (i.pot ? Number(i.cost) || 0 : (Number(i.unit) || 0) * (1 - comm / 100)), 0);
+    .reduce((a: number, i: Any) => a + (Number(i.qty) || 0) * (i.pot ? Number(i.cost) || 0 : Number(i.base ?? i.unit ?? 0) * (1 - comm / 100)), 0);
   return Math.round(t * 100) / 100;
 }
 function partnerView(o: Any, row: Any, sid: string, ctx: Any) {
@@ -503,12 +509,13 @@ async function riderStats(sb: Any, r: Any, rates?: Any) {
   const wk = new Date(Date.now() - 6 * DAY * 1000); wk.setHours(0, 0, 0, 0);
   const R = rates || (await riderCtx(sb)).rates;
   const [{ data: done }, { data: pays }, { data: bon }] = await Promise.all([
-    sb.from('orders').select('id,rider_pay,delivered_at,stores,address,rating').eq('rider_id', r.id).eq('stage', 4).order('delivered_at', { ascending: false }).limit(1000),
+    sb.from('orders').select('id,rider_pay,delivered_at,stores,address,rating,fees,stage,cancelled').eq('rider_id', r.id).eq('stage', 4).order('delivered_at', { ascending: false }).limit(1000),
     sb.from('rider_payouts').select('id,amount,status,created_at,paid_at').eq('rider_id', r.id).order('created_at', { ascending: false }).limit(50),
     sb.from('rider_bonuses').select('day,level,trips,amount,created_at').eq('rider_id', r.id).order('created_at', { ascending: false }).limit(500)]);
   const bonuses = bon || [], bonusAll = bonuses.reduce((a: number, b: Any) => a + Number(b.amount), 0);
   const all = done || [], earned = all.reduce((a: number, o: Any) => a + Number(o.rider_pay || 0) + Number(o.rating?.tip || 0), 0) + bonusAll;
-  const out = (pays || []).filter((p: Any) => p.status !== 'rejected').reduce((a: number, p: Any) => a + Number(p.amount), 0);
+  const out = (pays || []).filter((p: Any) => p.status !== 'rejected').reduce((a: number, p: Any) => a + Number(p.amount), 0)
+    + all.reduce((a: number, o: Any) => a + collected(o), 0); // rider fees the customer paid the rider at the door
   const day = (d: Date) => d.toISOString().slice(0, 10), todayK = day(new Date());
   const days: Any[] = [];
   for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * DAY * 1000); days.push({ d: day(d), label: d.toLocaleDateString('en-GB', { weekday: 'short' }), v: 0, n: 0 }); }
@@ -543,7 +550,16 @@ const REV_DEF = { service: 4, slot_min: 10, slot_max: 25, now_min: 25, now_max: 
   del_base: 8, del_km: 2, del_min: 15, del_now: 7, del_max: 90, small_min: 150, small_fee: 10, pot_margin: 18, packing: 5,
   plus_price: 35, plus_slot_off: 5, plus_service_free: true, plus_max_orders: 4, max_km: 20,
   // Launch area: FULLPOT delivers only to customers within zone_km (straight line) of this point.
-  zone_name: 'Spintex', zone_lat: 5.6283, zone_lng: -0.1103, zone_km: 6 };
+  zone_name: 'Spintex', zone_lat: 5.6283, zone_lng: -0.1103, zone_km: 6,
+  // FULLPOT's fee is built into every item price (markup_pct), and so is Paystack's cut (pay_fee_pct), so the customer sees one food price.
+  // rider_at_door: the customer pays the rider fee to the rider when the food arrives; it is shown only after they pay for the food.
+  markup_pct: 5, pay_fee_pct: 1.95, rider_at_door: true };
+// What the customer pays per item: the store's price plus FULLPOT's fee, grossed up so Paystack's cut doesn't come out of it.
+function sellPrice(base: number, rev: Any) {
+  const m = Number(rev?.markup_pct) || 0, f = Math.min(10, Number(rev?.pay_fee_pct) || 0);
+  // Rounded up to the next 50 pesewas (prices are in half-cedi steps), exactly as the app does it.
+  return Math.ceil(base * (1 + m / 100) / (1 - f / 100) * 2 - 1e-9) / 2;
+}
 // Rider areas open at launch (RIDER_AREAS keeps the full list for older rider profiles).
 const OPEN_AREAS = ['Spintex'];
 // Straight-line km (no road factor), for the delivery zone check.
@@ -552,7 +568,7 @@ async function revenueCfg(sb: Any) {
   const { data } = await sb.from('settings').select('value').eq('key', 'revenue').maybeSingle();
   return { ...REV_DEF, ...(data?.value || {}) } as Any;
 }
-const PUBLIC_REV = ['service', 'del_base', 'del_km', 'del_min', 'del_now', 'del_max', 'slot_min', 'slot_max', 'now_min', 'now_max', 'extra_store', 'small_min', 'small_fee', 'plus_price', 'plus_slot_off', 'plus_service_free', 'plus_max_orders', 'max_km', 'zone_name', 'zone_lat', 'zone_lng', 'zone_km'];
+const PUBLIC_REV = ['service', 'del_base', 'del_km', 'del_min', 'del_now', 'del_max', 'slot_min', 'slot_max', 'now_min', 'now_max', 'extra_store', 'small_min', 'small_fee', 'plus_price', 'plus_slot_off', 'plus_service_free', 'plus_max_orders', 'max_km', 'zone_name', 'zone_lat', 'zone_lng', 'zone_km', 'markup_pct', 'pay_fee_pct', 'rider_at_door'];
 // Same formula as the app: a set fee inside the slot or right-now range, scaled by the farthest store; the pot pack stop is free.
 // Road km for the rider: farthest store first, store to store, then to the customer (hav already adds 30% for roads).
 function routeKm(pts: number[][], cust: number[]) {
@@ -928,14 +944,16 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const p = (prods || []).find((x: Any) => x.id === it.pid), s = (stores || []).find((x: Any) => x.id === it.store);
       const qty = Math.max(0, Math.min(50, Math.floor(Number(it.qty) || 0))), tier = Math.max(0, Math.min(2, Math.floor(Number(it.tier) || 0)));
       if (!p || !s || !p.active || !s.active || !qty) { bad++; continue; }
-      const unit = serverPrice(s, p, tier, ov, rev);
-      if (unit == null) { bad++; continue; }
+      const base = serverPrice(s, p, tier, ov, rev);
+      if (base == null) { bad++; continue; }
+      const unit = sellPrice(base, rev);
+      if (Math.abs(unit - Number(it.unit)) > 0.01) bad++;
       sub += unit * qty;
       // Store the checked numbers, never the app's.
-      it.qty = qty; it.tier = tier; it.unit = unit;
-      if (Math.abs(unit - Number(it.unit)) > 0.01) bad++;
+      // base = the store's (or pot pack) price; unit = what the customer pays, with FULLPOT's fee and Paystack's cut built in.
+      it.qty = qty; it.tier = tier; it.unit = unit; it.base = base;
       // Stamp what FullPot pays for this line, so the Money tab stays right if prices or rates change later.
-      if (s.kind === 'market') { it.pot = true; it.cost = Number(p.market_cost[tier]); potMargin += (unit - it.cost) * qty; }
+      if (s.kind === 'market') { it.pot = true; it.cost = Number(p.market_cost[tier]); potMargin += (base - it.cost) * qty; }
       else comm[s.id] = Number(s.commission_pct) || 0;
     }
     // Fees: recompute from the admin's rates and the customer's pin; flag anything the app got wrong.
@@ -954,12 +972,16 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     let L = used.filter((s: Any) => s.kind !== 'market'); if (!L.length) L = used;
     const rk = cust ? routeKm(L.map((s: Any) => [Number(s.lat), Number(s.lng)]), cust) : Math.max(3, Math.min(60, Number(f.route ?? f.km) || 0));
     const dq = deliveryQuote(rev, rk, L.length, asap, plus);
-    const service = plus && rev.plus_service_free ? 0 : Number(rev.service), small = sub < rev.small_min ? Number(rev.small_fee) : 0;
+    const atDoor = rev.rider_at_door !== false;
+    // With the rider fee paid at the door, FULLPOT's fee lives in the item prices: no service or small-basket line.
+    const service = atDoor || (plus && rev.plus_service_free) ? 0 : Number(rev.service), small = !atDoor && sub < rev.small_min ? Number(rev.small_fee) : 0;
     const appDelivery = Number(f.delivery);
     // The app's delivery fee is kept only if it is close to the server's and never more than GH₵1 lower.
-    const delivery = Number.isFinite(appDelivery) && Math.abs(appDelivery - dq.delivery) <= Math.max(3, dq.delivery * 0.25) && appDelivery >= dq.delivery - 1 ? appDelivery : dq.delivery;
+    const delivery = atDoor ? 0 : Number.isFinite(appDelivery) && Math.abs(appDelivery - dq.delivery) <= Math.max(3, dq.delivery * 0.25) && appDelivery >= dq.delivery - 1 ? appDelivery : dq.delivery;
     const want = Math.round((sub + delivery + service + small) * 100) / 100;
-    const fees = { delivery, service, small, plus_off: dq.plus_off, route_km: dq.km, kind: asap ? 'asap' : 'slot', plus, pot_margin: Math.round(potMargin * 100) / 100, packing: items.some((i: Any) => i.pot) ? Number(rev.packing) : 0, comm };
+    // collect = what the customer hands the rider at the door. A Plus discount (plus_off) is paid to the rider by FULLPOT.
+    const fees = { delivery, service, small, collect: atDoor ? dq.delivery : 0, rider_at_door: atDoor, plus_off: dq.plus_off, route_km: dq.km, kind: asap ? 'asap' : 'slot', plus,
+      markup_pct: Number(rev.markup_pct) || 0, pay_fee_pct: Number(rev.pay_fee_pct) || 0, pot_margin: Math.round(potMargin * 100) / 100, packing: items.some((i: Any) => i.pot) ? Number(rev.packing) : 0, comm };
     // Security: the customer pays the server's total, never a number sent by the app.
     if (bad || Math.abs(want - total) > 1) {
       await logEvent(sb, { type: 'price_mismatch', customer_id: c.id, data: { app: total, server: want, bad }, ip, ua });
@@ -1676,7 +1698,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     if (sub === 'riders') {
       const [{ data: rs }, { data: os }, { data: pays }] = await Promise.all([
         sb.from('riders').select('id,name,phone,zone,bike,plate,momo,status,docs,online,lat,lng,loc_at,last_seen,created_at,area,radius').order('created_at', { ascending: false }),
-        sb.from('orders').select('rider_id,rider_pay,stage,cancelled,delivered_at,rating').not('rider_id', 'is', null).limit(20000),
+        sb.from('orders').select('rider_id,rider_pay,stage,cancelled,delivered_at,rating,fees').not('rider_id', 'is', null).limit(20000),
         sb.from('rider_payouts').select('*, riders(name,phone)').order('created_at', { ascending: false }).limit(200)]);
       const { data: bons } = await sb.from('rider_bonuses').select('rider_id,amount,day').limit(20000);
       const today = new Date().toISOString().slice(0, 10);
@@ -1685,7 +1707,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         const myB = (bons || []).filter((b: Any) => b.rider_id === r.id), bonus = myB.reduce((a: number, b: Any) => a + Number(b.amount), 0);
         const tripsToday = done.filter((o: Any) => String(o.delivered_at || '').startsWith(today)).length;
         const earned = done.reduce((a: number, o: Any) => a + Number(o.rider_pay || 0) + Number(o.rating?.tip || 0), 0) + bonus;
-        const out = (pays || []).filter((p: Any) => p.rider_id === r.id && p.status !== 'rejected').reduce((a: number, p: Any) => a + Number(p.amount), 0);
+        const out = (pays || []).filter((p: Any) => p.rider_id === r.id && p.status !== 'rejected').reduce((a: number, p: Any) => a + Number(p.amount), 0)
+          + done.reduce((a: number, o: Any) => a + collected(o), 0);
         const stars = done.map((o: Any) => Number(o.rating?.stars)).filter((n: number) => n > 0);
         return { ...r, trips: done.length, tripsToday, bonus, active: mine.some((o: Any) => !o.cancelled && o.stage < 4), earned, balance: Math.round((earned - out) * 100) / 100, rating: stars.length ? (stars.reduce((a: number, b: number) => a + b, 0) / stars.length).toFixed(2) : null };
       });
@@ -1715,30 +1738,33 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const rows: Any[] = [];
       for (const o of os || []) {
         const items = Array.isArray(o.items) ? o.items : [], checks = o.rider_checks || {}, f = o.fees || {};
-        let sub = 0, refund = 0, storeGross = 0, potSales = 0, potCost = 0;
+        let sub = 0, refund = 0, storeGross = 0, potSales = 0, potCost = 0, markup = 0;
         const perStore: Record<string, number> = {};
         for (const it of items) {
-          const qty = Number(it.qty) || 0, line = (Number(it.unit) || 0) * qty;
-          sub += line;
-          if (checks[it.pid]?.action === 'refund') { refund += line; continue; }
+          const qty = Number(it.qty) || 0, paid = (Number(it.unit) || 0) * qty, line = it.base != null ? Number(it.base) * qty : paid;
+          sub += paid;
+          if (checks[it.pid]?.action === 'refund') { refund += paid; continue; }
+          markup += paid - line; // FULLPOT's fee (and Paystack's cut) built into the price
           if (it.pot || sRow(it.store)?.kind === 'market') { potSales += line; potCost += (it.cost != null ? Number(it.cost) * qty : line / (1 + rev.pot_margin / 100)); continue; }
           storeGross += line; perStore[it.store] = (perStore[it.store] || 0) + line;
         }
         let commission = 0;
         for (const [sid, v] of Object.entries(perStore)) commission += v * (Number(f.comm?.[sid] ?? sRow(sid)?.commission_pct) || 0) / 100;
         const total = Number(o.total) || 0, rider = Number(o.rider_pay) || 0, tip = Number(o.rating?.tip) || 0;
-        const legacy = f.delivery == null, extra = Math.max(0, total - sub);
+        const legacy = f.delivery == null, extra = legacy ? Math.max(0, total - sub) : 0;
+        // Rider fee paid at the door goes straight to the rider; FULLPOT only pays the part it covers (Plus discount, waiting time).
+        const door = rider_door(o), riderCost = door ? Math.max(0, rider - door.collect) : rider;
         const delivery = legacy ? 0 : Number(f.delivery) || 0, service = legacy ? 0 : Number(f.service) || 0, small = legacy ? 0 : Number(f.small) || 0, legacyFees = legacy ? extra : 0;
         const packing = f.packing != null ? Number(f.packing) : potSales > 0 ? Number(rev.packing) : 0;
         const cash = /cash/i.test(o.pay_method || '') || o.pay_status === 'cash';
         const fee = cash ? 0 : Math.round(total * Number(cfg.card_pct) / 100 * 100) / 100;
         const potMargin = potSales - potCost;
-        const revenue = potMargin + commission + delivery + service + small + legacyFees;
-        const costs = rider + tip + packing + fee;
+        const revenue = potMargin + commission + delivery + service + small + legacyFees + markup;
+        const costs = riderCost + tip + packing + fee;
         const profit = revenue - costs;
         T.orders++; T.sales += total; T.refunds += refund; T.storeGross += storeGross; T.commission += commission; T.stores += storeGross - commission;
         T.potSales += potSales; T.potCost += potCost; T.potMargin += potMargin; T.delivery += delivery; T.service += service; T.small += small; T.legacyFees += legacyFees;
-        T.riders += rider; T.tips += tip; T.packing += packing; T.fees += fee; T.revenue += revenue; T.costs += costs; T.profit += profit;
+        T.riders += riderCost; T.markup = (T.markup || 0) + markup; T.door = (T.door || 0) + (door ? door.collect : 0); T.tips += tip; T.packing += packing; T.fees += fee; T.revenue += revenue; T.costs += costs; T.profit += profit;
         for (const [sid, v] of Object.entries(perStore)) {
           const pct = Number(f.comm?.[sid] ?? sRow(sid)?.commission_pct) || 0;
           const g = byStore[sid] ||= { id: sid, name: sName(sid), pct: Number(sRow(sid)?.commission_pct) || 0, orders: 0, items: 0, gross: 0, commission: 0, amount: 0 };
@@ -1748,7 +1774,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
         if (o.rider_id) { const g = byRider[o.rider_id] ||= { id: o.rider_id, name: (rs || []).find((x: Any) => x.id === o.rider_id)?.name || 'Rider', trips: 0, pay: 0, tips: 0, delivery: 0 }; g.trips++; g.pay += rider; g.tips += tip; g.delivery += delivery + legacyFees; }
         const d = String(o.delivered_at || o.created_at).slice(0, 10), g = byDay[d] ||= { d, orders: 0, sales: 0, profit: 0 }; g.orders++; g.sales += total; g.profit += profit;
         rows.push({ id: o.id, at: o.delivered_at || o.created_at, customer: (o.customers as Any)?.name || '', pay: o.pay_method, total, refund, stores: storeGross - commission, commission, potMargin, potCost,
-          delivery: delivery + legacyFees, service, small, rider, tip, packing, fee, profit, kind: f.kind || '', plus: !!f.plus, storeIds: [...Object.keys(perStore).map(sName), ...(potSales ? ['Pot packs'] : [])].join(' + ') });
+          delivery: delivery + legacyFees, service, small, markup, door: door ? door.collect : 0, rider: riderCost, tip, packing, fee, profit, kind: f.kind || '', plus: !!f.plus, storeIds: [...Object.keys(perStore).map(sName), ...(potSales ? ['Pot packs'] : [])].join(' + ') });
       }
       // Plus memberships paid in the period, and brand deals counted day by day across the period.
       T.plus = (plusP || []).reduce((x: number, pp: Any) => x + Number(pp.amount), 0); T.plusCount = (plusP || []).length;
@@ -1768,11 +1794,12 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const r2c = (n: number) => Math.round(n * 100) / 100;
       Object.keys(T).forEach(k => { if (!['orders', 'plusCount'].includes(k)) T[k] = r2c(T[k]); });
       const streams = [
+        ['markup', 'FULLPOT fee in prices', T.markup || 0, `${rev.markup_pct}% on every item, plus ${rev.pay_fee_pct}% to cover Paystack`],
         ['pot', 'Pot pack margin', T.potMargin, `${rev.pot_margin}% on fresh produce FullPot packs`], ['commission', 'Store commission', T.commission, 'Share of store item sales'],
         ['service', 'Service fee', T.service, `${gh2(rev.service)} per order`], ['delivery', 'Delivery fees', T.delivery + T.legacyFees, 'Slot and right-now fees (should cover riders)'],
         ['small', 'Small basket fee', T.small, `Under ${gh2(rev.small_min)}`], ['plus', 'FullPot Plus', T.plus, `${T.plusCount} membership payment${T.plusCount === 1 ? '' : 's'}`], ['deals', 'FullPot Deals (brands)', r2c(T.deals), `${dealRows.length} deal${dealRows.length === 1 ? '' : 's'} running`],
       ].map(([k, l, v, n]) => ({ k, l, v, n }));
-      const costs = [['riders', 'Rider pay', T.riders], ['bonuses', 'Rider goal bonuses', T.bonuses], ['tips', 'Rider tips', T.tips], ['packing', 'Pot pack packing', T.packing], ['fees', `Payment fees (${cfg.card_pct}%)`, T.fees]].map(([k, l, v]) => ({ k, l, v }));
+      const costs = [['riders', 'Rider pay (FULLPOT part)', T.riders], ['bonuses', 'Rider goal bonuses', T.bonuses], ['tips', 'Rider tips', T.tips], ['packing', 'Pot pack packing', T.packing], ['fees', `Payment fees (${cfg.card_pct}%)`, T.fees]].map(([k, l, v]) => ({ k, l, v }));
       return json({ from: from.toISOString(), to: to.toISOString(), cfg, rev, totals: T, streams, costs, deals: dealRows,
         stores: Object.values(byStore).map((g: Any) => ({ ...g, gross: r2c(g.gross), commission: r2c(g.commission), amount: r2c(g.amount) })).sort((a: Any, b: Any) => b.gross - a.gross),
         riders: Object.values(byRider).map((g: Any) => ({ ...g, pay: r2c(g.pay), tips: r2c(g.tips), delivery: r2c(g.delivery), bonus: r2c(g.bonus || 0) })).sort((a: Any, b: Any) => b.pay - a.pay),
@@ -2138,7 +2165,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const num = (k: string, lo: number, hi: number) => { const n = Number(body[k] ?? cur[k]); if (!(n >= lo && n <= hi)) fail(400, `${k.replace(/_/g, ' ')} must be between ${lo} and ${hi}`); v[k] = Math.round(n * 100) / 100; };
       num('del_base', 0, 100); num('del_km', 0, 20); num('del_min', 0, 200); num('del_now', 0, 100); num('del_max', 10, 500);
       num('service', 0, 50); num('slot_min', 0, 200); num('slot_max', 0, 200); num('now_min', 0, 300); num('now_max', 0, 300); num('extra_store', 0, 100);
-      num('small_min', 0, 2000); num('small_fee', 0, 100); num('pot_margin', 0, 60); num('packing', 0, 100); num('plus_price', 0, 500); num('plus_slot_off', 0, 100); num('plus_max_orders', 0, 60); num('max_km', 3, 60); num('zone_km', 1, 40);
+      num('small_min', 0, 2000); num('small_fee', 0, 100); num('pot_margin', 0, 60); num('packing', 0, 100); num('plus_price', 0, 500); num('plus_slot_off', 0, 100); num('plus_max_orders', 0, 60); num('max_km', 3, 60); num('zone_km', 1, 40); num('markup_pct', 0, 40); num('pay_fee_pct', 0, 10);
+      v.rider_at_door = body.rider_at_door == null ? cur.rider_at_door !== false : !!body.rider_at_door;
       v.plus_service_free = body.plus_service_free == null ? !!cur.plus_service_free : !!body.plus_service_free;
       if (v.del_max < v.del_min) fail(400, 'The most a delivery can cost must be at least the minimum.');
       await sb.from('settings').upsert({ key: 'revenue', value: v, updated_at: new Date().toISOString() });
