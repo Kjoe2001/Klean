@@ -172,7 +172,7 @@ const collected = (o: Any) => o.stage === 4 && !o.cancelled ? rider_door(o)?.col
 function jobOf(o: Any, ctx: Any, full = false) {
   const items = (Array.isArray(o.items) ? o.items : []).map((it: Any) => {
     const p = ctx.prods.find((x: Any) => x.id === it.pid) || {};
-    return { pid: it.pid, name: p.name || it.pid, unit: p.unit || '', level: (p.tiers || [])[Number(it.tier) || 0] || '', qty: Number(it.qty) || 1, store: it.store, cold: p.cat === 'meat' };
+    return { pid: it.pid, name: p.name || it.pid, unit: p.unit || '', level: (p.tiers || [])[Number(it.tier) || 0] || '', qty: Number(it.qty) || 1, store: it.store, cold: p.cat === 'meat', kg: !!(it.kg || p.pgroup) };
   });
   const ids = [...new Set(items.map((i: Any) => i.store))];
   const cust = o.lat ? [Number(o.lat), Number(o.lng)] : null;
@@ -267,7 +267,7 @@ async function partnerAlert(sb: Any, o: Any) {
   const { data: fresh } = await sb.from('order_stores').upsert(ids.map(id => ({ order_id: o.id, store_id: id, alerted_at: now })), { onConflict: 'order_id,store_id', ignoreDuplicates: true }).select('store_id');
   const told = (fresh || []).map((r: Any) => r.store_id);
   for (const sid of told) {
-    const n = (o.items || []).filter((i: Any) => i.store === sid).reduce((a: number, i: Any) => a + (Number(i.qty) || 1), 0);
+    const n = (o.items || []).filter((i: Any) => i.store === sid).reduce((a: number, i: Any) => a + (i.kg ? 1 : Number(i.qty) || 1), 0);
     await partnerSms(sb, [sid], name => `FULLPOT order ${o.id} for ${name}: ${n} item${n === 1 ? '' : 's'} to pack. Delivery ${str(o.slot, 40) || 'today'}. A rider will collect it. See the list: zelvoo.app/fullpot/partner`);
   }
 }
@@ -301,7 +301,7 @@ function partnerView(o: Any, row: Any, sid: string, ctx: Any) {
   }
   return {
     id: o.id, at: o.created_at, slot: o.slot, status, eta, stops: j.stores.length, stop_no: idx + 1,
-    items: j.items.filter((i: Any) => i.store === sid).map((i: Any) => ({ pid: i.pid, name: i.name, unit: i.unit, level: i.level, qty: i.qty, cold: i.cold })),
+    items: j.items.filter((i: Any) => i.store === sid).map((i: Any) => ({ pid: i.pid, name: i.name, unit: i.unit, level: i.level, qty: i.qty, cold: i.cold, kg: i.kg })),
     rider: o.rider_id && r ? { name: str(r.name, 80).split(' ')[0], phone: r.phone } : null,
     seen: !!row.seen_at, ready: !!row.ready_at, ready_at: row.ready_at, picked_at: t['p' + idx] || null,
     missing: row.missing || {}, choice: subChoice(o),
@@ -952,7 +952,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       sub += unit * qty;
       // Store the checked numbers, never the app's.
       // base = the store's (or pot pack) price; unit = what the customer pays, with FULLPOT's fee and Paystack's cut built in.
-      it.qty = qty; it.tier = tier; it.unit = unit; it.base = base;
+      it.qty = qty; it.tier = tier; it.unit = unit; it.base = base; it.kg = !!p.pgroup; // kg: a protein line, weighed by the kilo
       // Stamp what FullPot pays for this line, so the Money tab stays right if prices or rates change later.
       if (s.kind === 'market') { it.pot = true; it.cost = Number(p.market_cost[tier]); potMargin += (base - it.cost) * qty; }
       else comm[s.id] = Number(s.commission_pct) || 0;
@@ -1212,7 +1212,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const sells = st.kind === 'market' ? [] : (prods || []).filter((x: Any) => !(st.missing || []).includes(x.id));
       if (method === 'GET') {
         const { data: reqs } = await sb.from('price_requests').select('id,lines,note,status,admin_note,created_at,decided_at,photo').eq('store_id', ps).order('created_at', { ascending: false }).limit(10);
-        return json({ store: { id: st.id, name: st.name, market: st.kind === 'market' }, items: sells.map((x: Any) => ({ pid: x.id, name: x.name, unit: x.unit, tiers: x.tiers, prices: [0, 1, 2].map(t => serverPrice(st, x, t, ov, rev)) })),
+        return json({ store: { id: st.id, name: st.name, market: st.kind === 'market' }, items: sells.map((x: Any) => ({ pid: x.id, name: x.name, unit: x.unit, kg: !!x.pgroup, tiers: x.tiers, prices: [0, 1, 2].map(t => serverPrice(st, x, t, ov, rev)) })),
           requests: (reqs || []).map((x: Any) => ({ ...x, photo: !!x.photo })) });
       }
       if (st.kind === 'market') fail(400, 'FULLPOT sets pot pack prices from the market cost.');
@@ -1733,7 +1733,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const cfg = { card_pct: 1.5, ...(fs?.value || {}) };
       const sRow = (id: string) => (st || []).find((x: Any) => x.id === id);
       const sName = (id: string) => sRow(id)?.name || id;
-      const T: Any = { orders: 0, sales: 0, refunds: 0, storeGross: 0, commission: 0, stores: 0, potSales: 0, potCost: 0, potMargin: 0, delivery: 0, service: 0, small: 0, legacyFees: 0,
+      const T: Any = { protein: 0, proteinKg: 0, proteinFee: 0, orders: 0, sales: 0, refunds: 0, storeGross: 0, commission: 0, stores: 0, potSales: 0, potCost: 0, potMargin: 0, delivery: 0, service: 0, small: 0, legacyFees: 0,
         riders: 0, tips: 0, packing: 0, fees: 0, plus: 0, plusCount: 0, deals: 0, revenue: 0, costs: 0, profit: 0 };
       const byStore: Record<string, Any> = {}, byRider: Record<string, Any> = {}, byDay: Record<string, Any> = {};
       const rows: Any[] = [];
@@ -1746,6 +1746,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
           sub += paid;
           if (checks[it.pid]?.action === 'refund') { refund += paid; continue; }
           markup += paid - line; // FULLPOT's fee (and Paystack's cut) built into the price
+          // Protein (sold by the kilo): sales, kilos, and what FULLPOT earns on it (fee in the price + store commission).
+          if (it.kg) { T.protein += paid; T.proteinKg += qty; T.proteinFee += paid - line + line * (Number(f.comm?.[it.store] ?? sRow(it.store)?.commission_pct) || 0) / 100; }
           if (it.pot || sRow(it.store)?.kind === 'market') { potSales += line; potCost += (it.cost != null ? Number(it.cost) * qty : line / (1 + rev.pot_margin / 100)); continue; }
           storeGross += line; perStore[it.store] = (perStore[it.store] || 0) + line;
         }
@@ -1770,7 +1772,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
           const pct = Number(f.comm?.[sid] ?? sRow(sid)?.commission_pct) || 0;
           const g = byStore[sid] ||= { id: sid, name: sName(sid), pct: Number(sRow(sid)?.commission_pct) || 0, orders: 0, items: 0, gross: 0, commission: 0, amount: 0 };
           g.orders++; g.gross += v; g.commission += v * pct / 100; g.amount += v - v * pct / 100;
-          g.items += items.filter((i: Any) => i.store === sid && checks[i.pid]?.action !== 'refund').reduce((x: number, i: Any) => x + (Number(i.qty) || 0), 0);
+          g.items += items.filter((i: Any) => i.store === sid && checks[i.pid]?.action !== 'refund').reduce((x: number, i: Any) => x + (i.kg ? 1 : Number(i.qty) || 0), 0);
         }
         if (o.rider_id) { const g = byRider[o.rider_id] ||= { id: o.rider_id, name: (rs || []).find((x: Any) => x.id === o.rider_id)?.name || 'Rider', trips: 0, pay: 0, tips: 0, delivery: 0 }; g.trips++; g.pay += rider; g.tips += tip; g.delivery += delivery + legacyFees; }
         const d = String(o.delivered_at || o.created_at).slice(0, 10), g = byDay[d] ||= { d, orders: 0, sales: 0, profit: 0 }; g.orders++; g.sales += total; g.profit += profit;

@@ -127,8 +127,8 @@
   function eItem(o, i, active) {
     const m = (o.missing || {})[i.pid], out = !!m, tk = !out && ticked(o, i.pid);
     return `<div class="ei${out ? " out" : tk ? " tk" : ""}">
-      <div class="pic"><img src="img/p-${encodeURIComponent(i.pid)}.webp" alt="" loading="lazy"><span class="qty">${i.qty}</span>${out ? `<span class="xmark">${IC("close")}</span>` : tk ? `<span class="okmark">${IC("done")}</span>` : ""}</div>
-      <b class="nm">${esc(i.name)}</b><small class="nu">${i.qty} × ${esc(i.unit)}${i.level ? " · " + esc(i.level) : ""}</small>${i.cold ? `<span class="cold">Keep cold</span>` : ""}${out ? `<small class="nfin">Finished</small>` : ""}
+      <div class="pic"><img src="img/p-${encodeURIComponent(i.pid)}.webp" alt="" loading="lazy"><span class="qty">${i.kg ? i.qty + "kg" : i.qty}</span>${out ? `<span class="xmark">${IC("close")}</span>` : tk ? `<span class="okmark">${IC("done")}</span>` : ""}</div>
+      <b class="nm">${esc(i.name)}</b><small class="nu">${i.kg ? `Weigh ${i.qty} kg` : `${i.qty} × ${esc(i.unit)}`}${i.level ? " · " + esc(i.level) : ""}</small>${i.kg ? `<span class="cold weigh">Protein · weigh it</span>` : ""}${i.cold ? `<span class="cold">Keep cold</span>` : ""}${out ? `<small class="nfin">Finished</small>` : ""}
       ${!active ? "" : out ? (m.choice === "refund" ? "" : `<button class="eb undo" data-act="instock" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="I have it after all">↺ <small>I have it</small></button>`)
         : `<div class="ebs"><button class="eb yes${tk ? " on" : ""}" data-act="tick" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="Packed ${esc(i.name)}">${IC("done")}<small>In bag</small></button><button class="eb no" data-act="askout" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}" aria-label="${esc(i.name)} is finished">${IC("close")}<small>Finished</small></button></div>`}
     </div>`;
@@ -175,7 +175,7 @@
   function eAlert(o, n) {
     return `<div class="alert ealert" role="alertdialog" aria-label="New order"><div class="card">
       <div class="big0">${I("bag", "")}</div><h3>${n > 1 ? n + " × " : ""}NEW ORDER</h3>${S.data.partner.helper ? `<p class="eshop">${esc(o.store.name)}</p>` : ""}
-      <div class="strip">${o.items.slice(0, 8).map(i => `<span><img src="img/p-${encodeURIComponent(i.pid)}.webp" alt=""><i>${i.qty}</i></span>`).join("")}</div>
+      <div class="strip">${o.items.slice(0, 8).map(i => `<span><img src="img/p-${encodeURIComponent(i.pid)}.webp" alt=""><i>${i.kg ? i.qty + "kg" : i.qty}</i></span>`).join("")}</div>
       <div class="arow">${spk("new_order", "lg")}<button class="big g" data-act="seen" data-id="${esc(o.id)}" data-store="${esc(o.store.id)}">${IC("done")}OK</button></div></div></div>`;
   }
   function eAsk() {
@@ -215,7 +215,7 @@
     return head + `<main class="wrap pwrap">${shops}
       <p class="pintro">Type a new price only where it changed, then tap <b>Send to FULLPOT</b>. Customers see the new prices after FULLPOT approves them. You can also send a photo of your price list.</p>
       <label class="pphoto">${S.pphoto ? `<img src="${S.pphoto}" alt="Your price list photo">` : `<span class="cam">📷</span>`}<span><b>${S.pphoto ? "Photo added" : "Photo of your price list"}</b><small>${S.pphoto ? "Tap to take it again" : "Optional. FULLPOT types the prices for you."}</small></span><input type="file" accept="image/*" capture="environment" id="pp_photo" hidden></label>
-      <div class="plist">${P.items.map(it => `<div class="prow"><div class="pic sm"><img src="img/p-${encodeURIComponent(it.pid)}.webp" alt="" loading="lazy"></div><div class="pin"><b>${esc(it.name)}</b><small>${esc(it.unit)}</small>
+      <div class="plist">${P.items.map(it => `<div class="prow"><div class="pic sm"><img src="img/p-${encodeURIComponent(it.pid)}.webp" alt="" loading="lazy"></div><div class="pin"><b>${esc(it.name)}</b><small>${it.kg ? "Protein · price for 1 kg" : esc(it.unit)}</small>
         ${[0, 1, 2].map(t => it.prices[t] == null ? "" : `<label class="pt"><span>${esc((it.tiers || [])[t] || "Level " + (t + 1))}</span><em>now ${cedi(it.prices[t])}</em><input id="pp_${esc(it.pid)}_${t}" inputmode="decimal" placeholder="New price" data-pid="${esc(it.pid)}" data-tier="${t}">${pend[it.pid + ":" + t] != null ? `<i class="pwait">Waiting: ${cedi(pend[it.pid + ":" + t])}</i>` : ""}</label>`).join("")}</div></div>`).join("")}</div>
       <textarea id="pp_note" rows="2" maxlength="500" placeholder="Note for FULLPOT (optional)"></textarea>
       <button class="big g" data-act="sendprices"${S.prBusy ? " disabled" : ""}>${IC("done")}Send to FULLPOT</button>
@@ -261,10 +261,10 @@
     const m = (o.missing || {})[i.pid], canMark = active && !m, ds = `data-id="${esc(o.id)}" data-store="${esc(o.store.id)}" data-pid="${esc(i.pid)}"`;
     const right = !active ? "" : m ? (m.choice === "refund" ? "" : `<button class="lnk" style="font-size:12.5px" data-act="instock" ${ds}>Found it? Undo</button>`)
       : canMark ? `<button class="oos" data-act="oos" data-confirm="1" ${ds} data-name="${esc(i.name)}">Out of stock</button>` : "";
-    return `<div class="it${m ? " miss" : ""}"><span><b>${esc(i.name)}</b>${i.cold ? `<span class="cold">Keep cold</span>` : ""}<small>${esc(i.unit)}${i.level ? " · " + esc(i.level) : ""}</small>${m ? `<span class="mnote">Out of stock: ${esc((CH[m.choice] || CH.backup)[1])}</span>` : ""}</span><span class="r"><span class="q">× ${i.qty}</span>${right}</span></div>`;
+    return `<div class="it${m ? " miss" : ""}"><span><b>${esc(i.name)}</b>${i.cold ? `<span class="cold">Keep cold</span>` : ""}<small>${i.kg ? "Protein · weigh on the scale" : esc(i.unit)}${i.level ? " · " + esc(i.level) : ""}</small>${m ? `<span class="mnote">Out of stock: ${esc((CH[m.choice] || CH.backup)[1])}</span>` : ""}</span><span class="r"><span class="q">${i.kg ? i.qty + " kg" : "× " + i.qty}</span>${right}</span></div>`;
   }
   function card(o) {
-    const s = ST[o.status] || ST.waiting, active = !["picked", "cancelled"].includes(o.status), n = o.items.reduce((a, i) => a + i.qty, 0), ds = `data-id="${esc(o.id)}" data-store="${esc(o.store.id)}"`;
+    const s = ST[o.status] || ST.waiting, active = !["picked", "cancelled"].includes(o.status), n = o.items.reduce((a, i) => a + (i.kg ? 1 : i.qty), 0), ds = `data-id="${esc(o.id)}" data-store="${esc(o.store.id)}"`;
     const pill = !o.seen && active ? `<span class="pill p-new">New</span>` : o.ready && active ? `<span class="pill p-ok">Packed</span>` : `<span class="pill ${s[0]}">${s[1]}</span>`;
     return `<div class="card${!o.seen && active ? " new" : ""}${active ? "" : " done"}">
       <div class="ch"><div><b>${esc(o.id)}</b><small>${S.data.partner.helper ? esc(o.store.name) + " · " : ""}Placed ${day(o.at).toLowerCase()}, ${time(o.at)} · for ${esc(o.slot || "today")}</small></div>${pill}</div>
@@ -298,7 +298,7 @@
       <p style="margin-top:26px;color:var(--mut);font-size:13.5px">Texts: ${d.partner.sms ? "on" : "off"} for this number. <button class="lnk" data-act="sms" style="font-size:13.5px">${d.partner.sms ? "Stop texts" : "Send me texts"}</button></p>
     </main>
     ${unseen.length ? `<div class="alert" role="alertdialog" aria-label="New order"><div class="card"><div class="big0">${I("bag", "")}</div>
-      <h3>New order ${esc(unseen[0].id)}</h3><p>${d.partner.helper ? esc(unseen[0].store.name) + ": " : ""}${unseen[0].items.reduce((a, i) => a + i.qty, 0)} items to pack for delivery ${esc(unseen[0].slot || "today")}. A FULLPOT rider will come to collect it.</p>
+      <h3>New order ${esc(unseen[0].id)}</h3><p>${d.partner.helper ? esc(unseen[0].store.name) + ": " : ""}${unseen[0].items.reduce((a, i) => a + (i.kg ? 1 : i.qty), 0)} items to pack for delivery ${esc(unseen[0].slot || "today")}. A FULLPOT rider will come to collect it.</p>
       <button class="btn" data-act="seen" data-id="${esc(unseen[0].id)}" data-store="${esc(unseen[0].store.id)}">Got it, we'll pack it</button>${unseen.length > 1 ? `<small style="color:var(--mut)">${unseen.length - 1} more new order${unseen.length > 2 ? "s" : ""} waiting</small>` : ""}</div></div>` : ""}`;
   }
   function helpBox(d) {
