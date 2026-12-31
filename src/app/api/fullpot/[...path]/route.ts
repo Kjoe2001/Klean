@@ -818,7 +818,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   }
   if (route === 'catalog' && method === 'GET') {
     const [p, m, s, x] = await Promise.all([
-      sb.from('products').select('id,name,unit,cat,prices,tiers,staple,pantry,active,pot,market_cost').order('sort'),
+      sb.from('products').select('id,name,unit,cat,prices,tiers,staple,pantry,active,pot,market_cost,pgroup').order('sort'),
       sb.from('meals').select('id,name,colors,info,from_price,ingredients').eq('active', true).order('sort'),
       sb.from('stores').select('id,name,area,lat,lng,mult,fee,missing,kind').eq('active', true).order('sort'),
       sb.from('store_prices').select('store_id,product_id,tier,price'),
@@ -942,7 +942,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const comm: Record<string, number> = {};
     for (const it of items) {
       const p = (prods || []).find((x: Any) => x.id === it.pid), s = (stores || []).find((x: Any) => x.id === it.store);
-      const qty = Math.max(0, Math.min(50, Math.floor(Number(it.qty) || 0))), tier = Math.max(0, Math.min(2, Math.floor(Number(it.tier) || 0)));
+      // Proteins (pgroup) are sold by the kilo in half-kilo steps; everything else in whole packs.
+      const qty = Math.max(0, Math.min(50, p?.pgroup ? Math.floor((Number(it.qty) || 0) * 2) / 2 : Math.floor(Number(it.qty) || 0))), tier = Math.max(0, Math.min(2, Math.floor(Number(it.tier) || 0)));
       if (!p || !s || !p.active || !s.active || !qty) { bad++; continue; }
       const base = serverPrice(s, p, tier, ov, rev);
       if (base == null) { bad++; continue; }
@@ -1948,7 +1949,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       if (prices.length !== 3 || prices.some((n: number) => !(n >= 0)) || tiers.length !== 3) fail(400, 'Give 3 prices and 3 level names');
       if (!['dry', 'fresh', 'meat'].includes(p.cat)) fail(400, 'Category must be dry, fresh or meat');
       const row = { id: p.id, name: str(p.name, 80), unit: str(p.unit, 40), cat: p.cat, prices, tiers, staple: !!p.staple, pantry: !!p.pantry, active: p.active !== false, sort: Number(p.sort) || 0, updated_at: new Date().toISOString(),
-        pot: !!p.pot, market_cost: Array.isArray(p.market_cost) && p.market_cost.length === 3 && p.market_cost.every((n: Any) => Number(n) >= 0) ? p.market_cost.map(Number) : null };
+        pgroup: ['Chicken', 'Beef', 'Goat', 'Cow'].includes(p.pgroup) ? p.pgroup : null, pot: !!p.pot, market_cost: Array.isArray(p.market_cost) && p.market_cost.length === 3 && p.market_cost.every((n: Any) => Number(n) >= 0) ? p.market_cost.map(Number) : null };
       if (row.pot && !row.market_cost) fail(400, 'A pot pack product needs a market cost for all 3 levels.');
       const { error } = await sb.from('products').upsert(row);
       if (error) fail(400, error.message);

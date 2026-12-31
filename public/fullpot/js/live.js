@@ -88,7 +88,7 @@
       if (cat && cat.products) {
         const inactive = cat.products.filter(p => !p.active).map(p => p.id);
         Object.keys(P).forEach(k => delete P[k]);
-        cat.products.forEach(p => { P[p.id] = { n: p.name, u: p.unit, c: p.cat, p: p.prices.map(Number), t: p.tiers, pot: Array.isArray(p.pot) ? p.pot.map(Number) : null }; });
+        cat.products.forEach(p => { P[p.id] = { n: p.name, u: p.unit, c: p.cat, p: p.prices.map(Number), t: p.tiers, pot: Array.isArray(p.pot) ? p.pot.map(Number) : null, g: p.pgroup || null }; });
         STAPLES.splice(0, STAPLES.length, ...cat.products.filter(p => p.staple && p.active).map(p => p.id));
         PANTRY.splice(0, PANTRY.length, ...cat.products.filter(p => p.pantry && p.active).map(p => p.id));
         MEALS.splice(0, MEALS.length, ...cat.meals.map(m => {
@@ -110,6 +110,7 @@
         const ids = new Set(MEALS.map(m => m.id));
         if (d.meals) d.meals = d.meals.filter(id => ids.has(id));
         if (d.pantry) d.pantry = d.pantry.filter(id => P[id]);
+        if (d.prot) d.prot = Object.fromEntries(Object.entries(d.prot).filter(([k, v]) => P[k] && P[k].g && v > 0));
         if (d.cur && !ids.has(d.cur)) delete d.cur;
       }
       if (!(cat && cat.products)) restoreCustom(d);
@@ -354,7 +355,7 @@
   /* Ingredients of the chosen dishes, for "What do you already have at home?" */
   FP.homeItems = function (S) {
     const { P, MEALS, PANTRY } = FP.ctx, set = new Set();
-    S.meals.forEach(id => { const m = MEALS.find(x => x.id === id); if (m) Object.keys(m.i).forEach(k => P[k] && set.add(k)); });
+    S.meals.forEach(id => { const m = MEALS.find(x => x.id === id); if (m) Object.keys(m.i).forEach(k => P[k] && !P[k].g && set.add(k)); });
     S.pantry.forEach(k => P[k] && set.add(k));
     const list = [...set];
     if (!list.length) return PANTRY.filter(k => P[k]);

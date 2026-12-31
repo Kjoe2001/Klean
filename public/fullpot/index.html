@@ -599,6 +599,15 @@ h2{font-size:26px;line-height:1.15}h3{font-size:17px;margin:24px 0 10px}.hdr b{f
 .orec small{display:block;color:var(--mut);font-size:12.5px;font-weight:600}.orec>b{font-size:18px}
 .rmx{flex:none;border-radius:10px;padding:6px 10px;font-weight:800;font-size:12px;background:#fbe9e5;color:#c4361c;min-height:34px}
 .rmx.add{background:#e3f3ea;color:#11804d}
+.pgh{margin:22px 0 8px;font-size:18px;display:flex;flex-direction:column}.pgh small{font-size:13px;font-weight:600;color:var(--mut,#7a6f66)}
+.prow{background:#fff;border-radius:18px;padding:10px 12px;margin-top:8px;box-shadow:0 1px 0 var(--line)}.prow.on{box-shadow:0 0 0 2px var(--grn) inset}
+.prt{display:flex;align-items:center;gap:10px}.prt img{width:54px;height:54px;object-fit:contain;flex:none}.prt>span{flex:1;min-width:0}.prt b{display:block;font-size:15px}.prt small{color:var(--mut,#7a6f66);font-size:12.5px}
+.pkg{flex:none}.pkg output{min-width:50px;text-align:center}.pkg button:disabled{opacity:.4}
+.pq{display:flex;gap:6px;margin-top:10px}.pq button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:7px 4px;text-align:center}.pq button b{display:block;font-size:12.5px}.pq button small{font-size:11.5px;color:var(--mut,#7a6f66)}
+.pq button[aria-pressed=true]{border-color:var(--grn);background:var(--grnl)}
+.pline{display:flex;justify-content:space-between;margin-top:8px;font-size:14px}
+.psug{display:flex;gap:10px;align-items:center;background:#fff3cf;border-radius:16px;padding:12px 14px;margin-top:12px}.psug>div{flex:1}.psug b{display:block}.psug small{font-size:13px}.psug .btn2{width:auto;padding:10px 14px;margin:0;white-space:nowrap}
+.bprot{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 1px 0 var(--line)}.bprot>span{flex:1;min-width:0}.bprot>b{flex:none;white-space:nowrap}.bprot small{display:block;color:var(--mut,#7a6f66);font-size:12.5px}.bprot .add{color:var(--red)}
 .it2:has(.rmx){grid-template-columns:40px 1fr auto auto 30px;gap:8px}.it2 .rmx{min-height:30px;width:30px;padding:0;font-size:15px}
 .outl{background:var(--card);border-radius:16px;padding:12px 14px;margin-top:12px;box-shadow:0 1px 0 var(--line)}
 .outl p{margin:0 0 8px;font-weight:700;font-size:13.5px}.outl .hs{flex-wrap:wrap;gap:8px}
@@ -655,7 +664,12 @@ new MutationObserver(ms=>ms.forEach(m=>m.type==="attributes"?fix(m.target):m.add
 
 const P={
  rice:{n:"Rice",u:"1 kg bag",c:"dry",p:[28,38,55],t:["Long grain","Perfumed","Premium jasmine"]},
- chicken:{n:"Chicken",u:"1 kg",c:"meat",p:[55,68,90],t:["Frozen drumsticks","Frozen thighs","Fresh local"]},
+ chicken:{n:"Soft chicken (broiler)",u:"1 kg",c:"meat",g:"Chicken",p:[55,68,85],t:["Frozen","Fresh","Fresh premium"]},
+ chicken_hard:{n:"Hard chicken (local, old layer)",u:"1 kg",c:"meat",g:"Chicken",p:[70,85,100],t:["Frozen","Fresh","Fresh premium"]},
+ chicken_drum:{n:"Chicken drumsticks",u:"1 kg",c:"meat",g:"Chicken",p:[55,65,78],t:["Frozen","Fresh","Fresh premium"]},
+ chicken_breast:{n:"Chicken breast",u:"1 kg",c:"meat",g:"Chicken",p:[65,78,95],t:["Frozen","Fresh","Boneless premium"]},
+ beef:{n:"Beef",u:"1 kg",c:"meat",g:"Beef",p:[80,95,115],t:["Stewing beef","Boneless","Prime cut"]},
+ cow:{n:"Cow meat (wele, cow foot, tripe)",u:"1 kg",c:"meat",g:"Cow",p:[45,55,70],t:["Market","Cleaned","Cleaned and cut"]},
  tomato:{n:"Fresh tomatoes",u:"1 kg",c:"fresh",p:[18,25,32],t:["Market","Graded","Premium"]},
  paste:{n:"Tomato paste",u:"210 g tin",c:"dry",p:[7,10,14],t:["Value","Standard","Premium"]},
  onion:{n:"Onions",u:"1 kg",c:"fresh",p:[15,20,26],t:["Market","Graded","Premium"]},
@@ -681,7 +695,7 @@ const P={
  fufu:{n:"Fufu flour",u:"1 kg",c:"dry",p:[25,32,40],t:["Value","Standard","Premium"]},
  fish:{n:"Smoked mackerel",u:"2 pieces",c:"meat",p:[20,26,34],t:["Small","Medium","Large"]},
  gnut:{n:"Groundnut paste",u:"500 g",c:"dry",p:[22,28,36],t:["Value","Standard","Premium"]},
- goat:{n:"Goat meat",u:"1 kg",c:"meat",p:[90,110,140],t:["Frozen","Fresh","Fresh premium"]},
+ goat:{n:"Goat meat",u:"1 kg",c:"meat",g:"Goat",p:[90,110,140],t:["Frozen","Fresh","Fresh premium"]},
  garden:{n:"Garden eggs",u:"500 g",c:"fresh",p:[10,14,18],t:["Market","Graded","Premium"]},
  sugar:{n:"Sugar",u:"1 kg",c:"dry",p:[18,22,28],t:["Value","Standard","Premium"]},
  milk:{n:"Evaporated milk",u:"tin",c:"dry",p:[9,12,15],t:["Value","Standard","Premium"]},
@@ -743,17 +757,29 @@ const ghh=x=>gh(x).replace(/\.00$/,"");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
 
-var S={budget:500,servings:4,mserv:{},area:2,meals:[],pantry:["spice"],src:"auto",slot:"shared",upgrade:false,topup:false,tier:{},adj:{},order:null};
+var S={budget:500,servings:4,mserv:{},prot:{},area:2,meals:[],pantry:["spice"],src:"auto",slot:"shared",upgrade:false,topup:false,tier:{},adj:{},order:null};
 
 // People eating, per meal: chosen on the meal page after picking the food. S.servings is the last number used.
 const ppl=id=>Math.min(20,Math.max(1,(S.mserv&&S.mserv[id])||S.servings||4));
+/* Proteins (chicken, beef, goat, cow) are never bought with the meal: the customer picks them on the protein page, by the kilo.
+   A meal's own protein amount (e.g. 1.5 kg chicken for 4 in jollof) is only used as the suggestion there. */
+const PGROUPS=[["Chicken","Pick soft, hard, drumsticks or breast"],["Beef","Stewing, boneless or prime cut"],["Goat","Fresh or frozen goat meat"],["Cow","Wele, cow foot and tripe"]];
+const isProt=pid=>!!(P[pid]&&P[pid].g);
+const kg=q=>(Math.round(q*10)/10)+" kg";
 function need(){
   const q={};
-  for(const mid of S.meals){const m=MEALS.find(x=>x.id===mid);if(!m)continue;for(const [k,v] of Object.entries(m.i))q[k]=(q[k]||0)+v*ppl(mid)/4}
+  for(const mid of S.meals){const m=MEALS.find(x=>x.id===mid);if(!m)continue;for(const [k,v] of Object.entries(m.i))if(!isProt(k))q[k]=(q[k]||0)+v*ppl(mid)/4}
   const out={};
   for(const [k,v] of Object.entries(q)){if(S.pantry.includes(k))continue;const n=Math.max(0,Math.ceil(v-1e-9)+(S.adj[k]||0));if(n>0)out[k]=n}
+  for(const [k,v] of Object.entries(S.prot||{}))if(isProt(k)&&v>0)out[k]=Math.round(v*2)/2;
   return out;
 }
+// Suggested protein for the meals in the basket: [{pid,kg,meal}] from each recipe, sized for its people, rounded up to half a kilo.
+function protSuggest(){const L=[];for(const mid of S.meals){const m=MEALS.find(x=>x.id===mid);if(!m)continue;
+  for(const [k,v] of Object.entries(m.i))if(isProt(k)){const q=Math.max(.5,Math.ceil(v*ppl(mid)/4*2-1e-9)/2),e=L.find(x=>x.pid===k);if(e){e.kg+=q;e.meals.push(m.n)}else L.push({pid:k,kg:q,meals:[m.n]})}}
+  return L}
+// Cheapest price per kilo (FULLPOT's fee and the payment fee already inside) across the stores that sell it.
+function protPrice(pid,t){let b=null;for(const s of STORES){const p=price(s,pid,t);if(p!=null&&(b==null||p<b))b=p}return b}
 // Delivery by the rider's real route, like Yango or Bolt: farthest store first, store to store, then to you.
 // Booking fee + per km, never below the minimum, extra for right now and for each extra store. The FULLPOT pot pack stop is free.
 function hv(a,b){const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 1.3*2*R*Math.asin(Math.sqrt(x))}
@@ -837,8 +863,8 @@ if(window.FPI)Object.assign(icon,{cart:FPI.svg("basket"),basket:FPI.svg("basket"
 const BI=(n,c)=>window.FPI?FPI.svg(n,c):"";
 
 // Cost of one meal's ingredients for n people (pantry items left out), using the same store picks as the basket.
-function mealPlan(id,n){const keep={meals:S.meals,mserv:S.mserv,tier:S.tier,adj:S.adj,topup:S.topup,upgrade:S.upgrade,budget:S.budget};
-  Object.assign(S,{meals:[id],mserv:{[id]:n||ppl(id)},adj:{},topup:false,upgrade:false,budget:1e6});const {r}=build();Object.assign(S,keep);return r}
+function mealPlan(id,n){const keep={meals:S.meals,mserv:S.mserv,tier:S.tier,adj:S.adj,topup:S.topup,upgrade:S.upgrade,budget:S.budget,prot:S.prot};
+  Object.assign(S,{meals:[id],mserv:{[id]:n||ppl(id)},adj:{},topup:false,upgrade:false,budget:1e6,prot:{}});const {r}=build();Object.assign(S,keep);return r}
 function mealCost(id,n){const r=mealPlan(id,n);return r?r.sub:0}
 // The basket as it would be (items + delivery + fees, brands fitted to the budget) with this meal in it for n people.
 function withMeal(id,n){const keep={meals:S.meals,mserv:S.mserv};S.meals=S.meals.includes(id)?S.meals:[...S.meals,id];S.mserv={...S.mserv,[id]:n};const c=cur();Object.assign(S,keep);return c}
@@ -846,15 +872,15 @@ function without(id){const keep={meals:S.meals,mserv:S.mserv};S.meals=S.meals.fi
 function totalWith(id,n){const c=withMeal(id,n);return c?c.tot:0}
 // What this meal adds to the basket, delivery and fees included: the one price the customer sees everywhere.
 function mealAdds(id,n){return Math.max(0,totalWith(id,n)-without(id))}
-function cur(){const b=build();if(!b.r)return null;const sf=smallFee(b.r.sub),sv=serviceFee(),dl=b.r.tot-b.r.sub,po=plusOff(b.r.stores),tot=(atDoor()?b.r.sub:b.r.tot)+sv+sf;return {...b,sf,sv,dl,po,tot,hold:Math.min(Math.max(S.budget,tot),Math.ceil(tot*1.05)),count:b.r.assign.reduce((x,a)=>x+a.q,0)}}
+function cur(){const b=build();if(!b.r)return null;const sf=smallFee(b.r.sub),sv=serviceFee(),dl=b.r.tot-b.r.sub,po=plusOff(b.r.stores),tot=(atDoor()?b.r.sub:b.r.tot)+sv+sf;return {...b,sf,sv,dl,po,tot,hold:Math.min(Math.max(S.budget,tot),Math.ceil(tot*1.05)),count:b.r.assign.reduce((x,a)=>x+(isProt(a.pid)?1:a.q),0),pkg:b.r.assign.filter(a=>isProt(a.pid)).reduce((x,a)=>x+a.q,0),ptot:b.r.assign.filter(a=>isProt(a.pid)).reduce((x,a)=>x+a.pr*a.q,0)}}
 
 const MCOL={jollof:"#fbd9b4",waakye:"#f6cfc8",banku:"#d6ecc6",fried:"#fbe6a8",redred:"#f9c9ae",light:"#f1dcc3",konto:"#dcebc4",gnut:"#f2d1b0"};
 const pimg=k=>`<img src="img/p-${k}.webp" alt="" loading="lazy">`;
 function mealView(){
   const m=MEALS.find(x=>x.id===S.cur)||MEALS[0],inB=S.meals.includes(m.id),av=mealAvoid(m);
   const n=inB?ppl(m.id):(S.pick||S.servings||4),c=withMeal(m.id,n),all=c?c.tot:0,left=S.budget-all,add=Math.max(0,all-without(m.id));
-  const mine=new Set(Object.keys(m.i)),lines=c?c.r.assign.filter(a=>mine.has(a.pid)):[],swapped=c&&c.notes.some(x=>/cheaper brands/.test(x[1]));
-  const have=Object.keys(m.i).filter(k=>S.pantry.includes(k));
+  const mine=new Set(Object.keys(m.i).filter(k=>!isProt(k))),lines=c?c.r.assign.filter(a=>mine.has(a.pid)):[],swapped=c&&c.notes.some(x=>/cheaper brands/.test(x[1]));
+  const have=Object.keys(m.i).filter(k=>!isProt(k)&&S.pantry.includes(k));
   const words=m.n.split(/[ ,]+/).filter(w=>!/^(and|with)$/i.test(w)).slice(0,2).join(" ").toUpperCase();
   return `<div class="mhero" style="background:${MCOL[m.id]}"><button class="back dk" data-go="home" aria-label="Back">←</button>
    <div class="ghost" aria-hidden="true">${esc(words)}<br>${esc(words)}</div><img src="img/m-${m.id}.webp" alt="${esc(m.n)}"></div>
@@ -870,9 +896,28 @@ function mealView(){
    <div class="ings">${lines.map(a=>`<div class="ingr">${pimg(a.pid)}<span><b>${esc(P[a.pid].n)}</b><small>${a.q} × ${esc(P[a.pid].u)} · ${esc(P[a.pid].t[a.t])}</small></span><span class="ip">${gh(a.pr*a.q)}</span><button class="rmx" data-p="${a.pid}" aria-label="Take ${esc(P[a.pid].n)} out">Remove</button></div>`).join("")}
     ${have.map(k=>`<div class="ingr">${pimg(k)}<span style="opacity:.6"><b>${esc(P[k].n)}</b><small>Taken out · we won't buy it</small></span><span class="ip" style="opacity:.6">GH₵0.00</span><button class="rmx add" data-p="${k}" aria-label="Add ${esc(P[k].n)} back">Add back</button></div>`).join("")}</div>
    ${lines.length?`<p class="demo">Already have something at home? Tap Remove and we won't buy it.</p>`:""}
+   <div class="note good" style="margin-top:12px"><b>Protein is not included.</b> ${inB?`Choose or change it on the protein page.`:`After you add this meal you choose chicken, beef, goat or cow, by the kilo.`}</div>
    <button class="btn2 ai" data-ask="${esc("Give me simple steps to cook "+m.n+" for "+n+" people")}">${icon.assist} How do I cook this?</button>
    ${inB?`<button class="btn2 out" data-rmm="${m.id}" style="margin-top:10px">Remove from basket</button>`:""}
   </div>`;
+}
+// Step 3: protein, picked separately and sold by the kilo (half-kilo steps). Its price already carries FULLPOT's fee and the payment fee.
+function protView(){
+  const c=cur(),sug=protSuggest(),has=Object.values(S.prot||{}).some(v=>v>0),ppl0=S.meals.reduce((x,id)=>x+ppl(id),0);
+  const tierOf=pid=>S.tier[pid]??1;
+  const row=pid=>{const q=S.prot[pid]||0,t=tierOf(pid),pr=protPrice(pid,t);if(pr==null)return "";
+    return `<div class="prow${q?" on":""}"><div class="prt">${pimg(pid)}<span><b>${esc(P[pid].n)}</b><small>${gh(pr)} per kg · ${esc(P[pid].t[t])}</small></span>
+     <div class="stp dk pkg"><button data-pk="${pid}" data-d="-1" aria-label="Half a kilo less ${esc(P[pid].n)}"${q?"":" disabled"}>−</button><output>${q?kg(q):"0 kg"}</output><button data-pk="${pid}" data-d="1" aria-label="Half a kilo more ${esc(P[pid].n)}">+</button></div></div>
+     ${q?`<div class="pq">${P[pid].t.map((n,i)=>{const v=protPrice(pid,i);return v==null?"":`<button data-pt="${pid}" data-tv="${i}" aria-pressed="${i===t}"><b>${esc(n)}</b><small>${gh(v)}/kg</small></button>`}).join("")}</div>
+     <div class="pline"><span>${kg(q)} × ${gh(pr)}</span><b>${gh(pr*q)}</b></div>`:""}</div>`};
+  const groups=PGROUPS.map(([g,sub])=>{const ids=Object.keys(P).filter(k=>P[k].g===g&&protPrice(k,tierOf(k))!=null);return ids.length?`<h3 class="pgh">${esc(g)}<small>${esc(sub)}</small></h3>${ids.map(row).join("")}`:""}).join("");
+  return `${back("home","Step 3: Your protein")}
+  <div class="note good">Your meal ingredients are in the basket <b>without protein</b>. Choose the protein you want and how many kilos, and we add it to your total.</div>
+  ${sug.length&&!has?`<div class="psug"><div><b>Our suggestion</b><small>${sug.map(x=>`${kg(x.kg)} ${esc(P[x.pid].n.toLowerCase())} for ${esc(x.meals.join(" and "))}`).join("; ")}${ppl0?` (${ppl0} ${ppl0===1?"person":"people"})`:""}</small></div><button class="btn2" data-psug>Add suggestion</button></div>`:""}
+  ${groups||`<div class="note warn">No partner store has protein in stock right now.</div>`}
+  ${has?`<div class="sum"><div class="t"><span>Protein (${kg(c?c.pkg:0)})</span><span>${gh(c?c.ptot:0)}</span></div><p>Weighed at the store. Prices include FULLPOT's fee and payment charges.</p></div>`:""}
+  <button class="lnk" data-pnone style="margin:16px auto 0;display:block">${has?"Remove all protein":"No protein, I have mine at home"}</button>
+  <div style="height:20px"></div>`;
 }
 const CATS=[["all","All","m-jollof",null],["rice","Rice","p-rice",["jollof","waakye","fried"]],["soup","Soups","m-light",["light","gnut"]],["stew","Stews","p-tomato",["konto","jollof","redred"]],["beans","Beans","p-beans",["redred","waakye"]],["swallow","Swallow","p-fufu",["banku","light","konto"]]];
 function addrLine(){const a=S.addresses.find(x=>x.def);return a&&(!S.loc||S.loc.src==="addr")?`${a.label} · ${FP.where(a)}, ${AREAS[a.area][0]}`:here().label}
@@ -941,17 +986,19 @@ function basket(c){
   <div class="bmeals">${S.meals.map(id=>{const m=MEALS.find(x=>x.id===id);if(!m)return "";const n=ppl(id);return `<div class="bm"><button class="bmi" data-meal="${id}"><img src="img/m-${id}.webp" alt=""><span><b>${esc(m.n)}</b><small>${n} ${n===1?"person":"people"} eating</small></span></button>
     <div class="stp dk"><button data-bp="${id}" data-d="-1" aria-label="Fewer people for ${esc(m.n)}">−</button><output title="People eating">${n}</output><button data-bp="${id}" data-d="1" aria-label="More people for ${esc(m.n)}">+</button></div><button class="bmx" data-rmm="${id}" aria-label="Remove ${esc(m.n)}">×</button></div>`}).join("")}
     <button class="btn2 out" data-go="home" style="margin-top:8px">+ Add another meal</button></div>
-  <h3 class="oh"><span class="num">2</span>When should it arrive?</h3>
+  <h3 class="oh"><span class="num">2</span>Your protein</h3>
+  <button class="bprot" data-go="protein">${c.pkg?`<span><b>${c.r.assign.filter(a=>isProt(a.pid)).map(a=>`${kg(a.q)} ${esc(P[a.pid].n)}`).join(", ")}</b><small>Tap to change</small></span><b>${gh(c.ptot)}</b>`:`<span><b>No protein yet</b><small>Add chicken, beef, goat or cow, by the kilo</small></span><b class="add">Add →</b>`}</button>
+  <h3 class="oh"><span class="num">3</span>When should it arrive?</h3>
   <div class="when">${(atDoor()?[["shared","Pick a time slot",`Arrives in the slot you choose · ${routeKm(c.r.stores).toFixed(1)} km`],["asap","Right now","About 1 hour · the rider fee is a little higher"]]:[["shared","Pick a time slot",`${gh0(deliveryRaw(c.r.stores,false)-(isPlus()?Math.min(REV.plus_slot_off,deliveryRaw(c.r.stores,false)):0))} delivery · ${routeKm(c.r.stores).toFixed(1)} km route`],["asap","Right now",`${gh0(deliveryRaw(c.r.stores,true))} delivery · about 1 hour`]]).map(([v,t,d])=>`<button data-sl="${v}" aria-pressed="${S.slot===v}"><i></i><span><b>${t}</b><small>${d}</small></span></button>`).join("")}</div>
-  <h3 class="oh"><span class="num">3</span>What you pay</h3>
-  <div class="sum">${atDoor()?`<div><span>Food (${c.count} item${c.count>1?"s":""})</span><span>${gh(c.r.sub)}</span></div><div class="t"><span>Total to pay now</span><span>${gh(c.tot)}</span></div>
+  <h3 class="oh"><span class="num">4</span>What you pay</h3>
+  <div class="sum">${atDoor()?`<div><span>Food (${c.count-(c.r.assign.filter(a=>isProt(a.pid)).length)} item${c.count>1?"s":""})</span><span>${gh(c.r.sub-c.ptot)}</span></div>${c.pkg?`<div><span>Protein (${kg(c.pkg)})</span><span>${gh(c.ptot)}</span></div>`:""}<div class="t"><span>Total to pay now</span><span>${gh(c.tot)}</span></div>
   <p>You only pay for what we find. Anything missing is refunded. Your rider fee is shown after you pay, and you pay it to your rider when the food arrives.</p></div>`:`<div><span>Food (${c.count} item${c.count>1?"s":""})</span><span>${gh(c.r.sub)}</span></div><div><span>Delivery${shops>1?` · ${shops} stores`:""}</span><span>${gh(c.dl+c.po)}</span></div>${c.po?`<div class="save"><span>Plus delivery discount</span><span>−${gh(c.po)}</span></div>`:""}<div><span>Service fee${isPlus()&&REV.plus_service_free?" · free with Plus":""}</span><span>${gh(c.sv)}</span></div>${c.sf?`<div><span>Small basket fee</span><span>${gh(c.sf)}</span></div>`:""}<div class="t"><span>Total</span><span>${gh(c.tot)}</span></div>
   <p>You only pay for what we find. Anything missing is refunded.</p></div>`}
   ${fold("items",`See or remove the ${c.count} item${c.count>1?"s":""} we'll buy`,swapped?"Some use cheaper brands to fit your budget":`From ${c.r.stores.map(s=>esc(s.n)).join(", ")}`,
-   c.r.stores.map(s=>`<div class="gh2">${esc(s.n)}</div>${c.r.assign.filter(a=>a.s===s).map(a=>{const est=fresh(a.pid)&&a.s.kind!=="market";return `<div class="it2">${pimg(a.pid)}<span><b>${esc(P[a.pid].n)}</b><small>${esc(P[a.pid].u)} · ${esc(P[a.pid].t[a.t])}${est?" · market price":""}</small></span>
-    ${a.extra?`<em>× ${a.q}</em>`:`<div class="qs"><button data-q="${a.pid}" data-d="-1" aria-label="One less ${esc(P[a.pid].n)}">−</button><span>${a.q}</span><button data-q="${a.pid}" data-d="1" aria-label="One more ${esc(P[a.pid].n)}">+</button></div>`}<b class="ip">${est?"~":""}${gh(a.pr*a.q)}</b>${a.extra?"":`<button class="rmx" data-p="${a.pid}" aria-label="Take ${esc(P[a.pid].n)} out">×</button>`}</div>`}).join("")}`).join(""))}
+   c.r.stores.map(s=>`<div class="gh2">${esc(s.n)}</div>${c.r.assign.filter(a=>a.s===s).map(a=>{const est=fresh(a.pid)&&a.s.kind!=="market";return `<div class="it2">${pimg(a.pid)}<span><b>${esc(P[a.pid].n)}</b><small>${isProt(a.pid)?gh(a.pr)+" per kg":esc(P[a.pid].u)} · ${esc(P[a.pid].t[a.t])}${est?" · market price":""}</small></span>
+    ${a.extra?`<em>× ${a.q}</em>`:`<div class="qs"><button data-q="${a.pid}" data-d="-1" aria-label="${isProt(a.pid)?"Half a kilo":"One"} less ${esc(P[a.pid].n)}">−</button><span>${isProt(a.pid)?kg(a.q):a.q}</span><button data-q="${a.pid}" data-d="1" aria-label="One more ${esc(P[a.pid].n)}">+</button></div>`}<b class="ip">${est?"~":""}${gh(a.pr*a.q)}</b>${a.extra?"":`<button class="rmx" data-p="${a.pid}" aria-label="Take ${esc(P[a.pid].n)} out">×</button>`}</div>`}).join("")}`).join(""))}
   ${(()=>{const want=new Set(S.meals.flatMap(id=>Object.keys((MEALS.find(m=>m.id===id)||{i:{}}).i))),got=new Set(c.r.assign.map(a=>a.pid));
-    const out=[...want].filter(k=>P[k]&&!got.has(k)&&(S.pantry.includes(k)||(S.adj[k]||0)<0));
+    const out=[...want].filter(k=>P[k]&&!isProt(k)&&!got.has(k)&&(S.pantry.includes(k)||(S.adj[k]||0)<0));
     return out.length?`<div class="outl"><p>Taken out (not charged)</p><div class="hs">${out.map(k=>`<button class="pill" data-back="${k}">${esc(P[k].n)} <span class="rmx add">Add back</span></button>`).join("")}</div></div>`:""})()}
   ${fold("opts","Shopping options","Cheapest stores, brands, extras",`<p class="fl">Where to shop</p><div class="seg">${[["auto","Cheapest"],["single","One store"],["split","Per item"]].map(([v,t])=>`<button data-src="${v}" aria-pressed="${S.src===v}">${t}</button>`).join("")}</div>
    <div class="hs" style="margin-top:12px;flex-wrap:wrap"><button class="pill" data-up aria-pressed="${S.upgrade}">${S.upgrade?"✓ ":""}Better brands if there's room</button><button class="pill" data-tu aria-pressed="${S.topup}">${S.topup?"✓ ":""}Fill the rest with staples</button></div>
@@ -1043,17 +1090,18 @@ function applyPlan(x){
   if(typeof x.upgrade_brands==="boolean")S.upgrade=x.upgrade_brands;
   if(typeof x.fill_with_staples==="boolean")S.topup=x.fill_with_staples;
   if(x.reset_brands)S.tier={};
+  if(x.protein_kg&&typeof x.protein_kg==="object"){const pr={...S.prot};for(const [k,v] of Object.entries(x.protein_kg)){if(!isProt(k))continue;const q=Math.max(0,Math.min(20,Math.round((+v||0)*2)/2));if(q)pr[k]=q;else delete pr[k]}S.prot=pr}
   changed=true;render();return summary();
 }
 const TOOLS=[
  {name:"get_basket",description:"Read the customer's current plan and basket: budget, people, meals, every item with price and store, total and whether it fits the budget.",inputSchema:{type:"object",properties:{}},execute:()=>summary()},
  {name:"get_catalog",description:"List the meals the app can shop for (ids and names) and the item ids that can be marked as already at home.",inputSchema:{type:"object",properties:{}},
-  execute:()=>({meals:MEALS.map(m=>({id:m.id,name:m.n,ingredients:Object.keys(m.i).map(k=>P[k].n)})),products:Object.entries(P).map(([id,p])=>({id,name:p.n,pack:p.u,category:p.c})),home_item_ids:Object.keys(P)})},
+  execute:()=>({meals:MEALS.map(m=>({id:m.id,name:m.n,ingredients:Object.keys(m.i).map(k=>P[k].n)})),products:Object.entries(P).map(([id,p])=>({id,name:p.n,pack:p.u,category:p.c,...(p.g?{protein_group:p.g}:{})})),home_item_ids:Object.keys(P)})},
  {name:"add_dish",description:"Add any dish the customer wants to cook, even if it isn't a catalog meal. Map its ingredients to catalog product ids with pack quantities for 4 people. The app adds it to the basket and returns the new basket.",
   inputSchema:{type:"object",properties:{name:{type:"string",description:"Dish name, e.g. Beef lasagne"},description:{type:"string",description:"One short line about the dish"},ingredients:{type:"array",items:{type:"object",properties:{id:{type:"string",description:"Catalog product id"},qty:{type:"number",description:"Packs for 4 people, e.g. 1 or 0.5"}},required:["id","qty"]}},not_stocked:{type:"array",items:{type:"string"},description:"Ingredients FULLPOT doesn't sell"},replace_meals:{type:"boolean",description:"true to cook only this dish, false to add it to the other meals"},minutes:{type:"integer",description:"Rough cooking time in minutes"}},required:["name","ingredients"]},
   execute:x=>FP.addDish(x)},
  {name:"update_plan",description:"Change the plan. The app then rebuilds the cheapest basket that fits the budget, swapping to cheaper brands if needed. Returns the new basket. Only include fields you want to change.",
-  inputSchema:{type:"object",properties:{budget_ghs:{type:"number"},people:{type:"integer"},meals:{type:"array",items:{type:"string"},description:"Replace all meals with these meal ids"},add_meals:{type:"array",items:{type:"string"}},remove_meals:{type:"array",items:{type:"string"}},already_at_home:{type:"array",items:{type:"string"},description:"Full list of item ids the customer already has at home (any product id from get_catalog)"},shop_mode:{type:"string",enum:["auto","single","split"]},delivery:{type:"string",enum:["shared","asap"]},upgrade_brands:{type:"boolean"},fill_with_staples:{type:"boolean"},reset_brands:{type:"boolean"}}},
+  inputSchema:{type:"object",properties:{budget_ghs:{type:"number"},people:{type:"integer"},meals:{type:"array",items:{type:"string"},description:"Replace all meals with these meal ids"},add_meals:{type:"array",items:{type:"string"}},remove_meals:{type:"array",items:{type:"string"}},already_at_home:{type:"array",items:{type:"string"},description:"Full list of item ids the customer already has at home (any product id from get_catalog)"},shop_mode:{type:"string",enum:["auto","single","split"]},delivery:{type:"string",enum:["shared","asap"]},upgrade_brands:{type:"boolean"},fill_with_staples:{type:"boolean"},reset_brands:{type:"boolean"},protein_kg:{type:"object",description:"Protein to buy, by the kilo in half-kilo steps: {product_id: kg}. 0 removes it. Protein products are the get_catalog products with a protein_group.",additionalProperties:{type:"number"}}}},
   execute:applyPlan},
  {name:"set_item_level",description:"Set one item's brand level (value, standard or premium). Use item ids from get_basket.",inputSchema:{type:"object",properties:{item_id:{type:"string"},level:{type:"string",enum:LVL}},required:["item_id","level"]},
   execute:x=>{if(!P[x.item_id])throw new Error("unknown item");S.tier[x.item_id]=LVL.indexOf(x.level);changed=true;render();return summary()}}
@@ -1064,6 +1112,7 @@ const SYS=`You are FULLPOT AI, the friendly free cooking assistant inside FULLPO
 - After adding or changing meals, ask the customer which ingredients they already have at home, listing the main ones briefly. When they answer, call update_plan with already_at_home (item ids) so those are removed from the basket. Do not ask again if they already answered for these items.
 - When the customer asks for a plan ("feed 6 for GH₵300", "something cheaper"), change it with update_plan, then say what you did with the new total and what is left.
 - If something is over budget, propose concrete fixes (fewer people, a cheaper dish, items at home, shared delivery).
+- Protein (chicken: soft, hard, drumsticks or breast; beef; goat; cow) is never bought with a meal. The customer chooses it separately by the kilo. After meals are set, ask which protein and how many kilos they want (about 0.25 to 0.4 kg per person), then set it with update_plan protein_kg.
 - Give recipes and cooking tips for any dish when asked. Use short numbered steps.
 - Respect the customer's "avoids" list from get_basket: never suggest dishes containing those ingredients.
 - Reply in plain text, warm and brief: under 120 words, no markdown headings or tables.`;
@@ -1373,7 +1422,7 @@ function flowClick(e){
   if(d.go){if(["addrs","pays"].includes(d.go)&&S.tab==="checkout")ret="checkout";else if(["addrs","pays","notif"].includes(d.go)&&S.tab==="account")ret="account";else if(d.go==="notif")ret=S.tab;}
   return false;
 }
-const FLOW={note:noteView,meal:mealView,onboard,signup,otp,account,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite,plus,change};
+const FLOW={note:noteView,meal:mealView,protein:protView,onboard,signup,otp,account,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite,plus,change};
 
 function render(){
   const c=cur();const v=$("view"),f=$("float");
@@ -1381,12 +1430,13 @@ function render(){
   const tab=S.tab;
   v.innerHTML=FLOW[tab]?FLOW[tab]():tab==="assist"?assist():tab==="where"?where():tab==="home"?home(c):tab==="basket"?basket(c):tab==="checkout"?checkout(c):tab==="track"?track():orders();
   const over=c&&c.tot>S.budget;
-  f.innerHTML=tab==="home"&&c?`<button class="fab" data-go="basket"><span>Step 3: See my order<small>${S.meals.length} meal${S.meals.length>1?"s":""} · ${c.count} items</small></span><span>${gh(c.tot)} →</span></button>`
+  f.innerHTML=tab==="home"&&c?`<button class="fab" data-go="protein"><span>Step 3: Choose your protein<small>${S.meals.length} meal${S.meals.length>1?"s":""} · ${c.count} items</small></span><span>${gh(c.tot)} →</span></button>`
+   :tab==="protein"&&c?`<button class="fab" data-go="basket"><span>Continue to my order<small>${c.pkg?kg(c.pkg)+" protein added":"No protein added"}</small></span><span>${gh(c.tot)} →</span></button>`
    :tab==="basket"&&c?`<button class="fab" data-go="checkout"${over?" disabled":""}><span>${over?"Over your budget":"Continue to checkout"}<small>${over?"Tap “Make it fit” above":"Next: address, time and payment"}</small></span><span>${gh(c.tot)}</span></button>`
    :tab==="meal"?(S.meals.includes(S.cur)?`<button class="fab" data-go="basket"><span>In your basket ✓<small>For ${ppl(S.cur)} ${ppl(S.cur)===1?"person":"people"} · tap to view</small></span><span>${c?gh(c.tot):""}</span></button>`:`<button class="fab" data-addm="${S.cur}"><span>Add to basket<small>For ${S.pick||S.servings} ${(S.pick||S.servings)===1?"person":"people"}</small></span><span>+${gh(mealAdds(S.cur,S.pick||S.servings))}</span></button>`)
    :tab==="assist"?`<form class="askf" id="askf"><input id="q" autocomplete="off" placeholder="Ask about meals, budget or recipes" aria-label="Message FULLPOT AI">${busy?`<button type="button" id="stop" aria-label="Stop">■</button>`:`<button aria-label="Send">↑</button>`}</form>`
    :tab==="checkout"&&c?`<button class="fab" id="place"><span>Place order<small>MoMo, card or cash at the door</small></span><span>${gh(c.tot)}</span></button>`:"";
-  const act=tab==="meal"?"home":tab==="checkout"?"basket":tab==="track"||tab==="change"?"orders":tab==="where"||tab==="notif"||tab==="note"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus"].includes(tab)?"account":tab;
+  const act=tab==="meal"?"home":tab==="protein"?"basket":tab==="checkout"?"basket":tab==="track"||tab==="change"?"orders":tab==="where"||tab==="notif"||tab==="note"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus"].includes(tab)?"account":tab;
   $("tabs").hidden=AUTH.includes(tab)||(tab==="addrform"&&firstAddr);
   $("tabs").innerHTML=[["home","Home"],["assist","Ask AI"],["basket","Basket"],["orders","Orders"],["account","Account"]].map(([k,t])=>`<button data-go="${k}" aria-label="${t}"${k==="basket"?' class="cart"':""}${act===k?' aria-current="page"':""}>${k==="basket"?icon.cart:icon[k]}<span class="tl2">${t}</span>${k==="basket"&&c?`<span class="badge">${c.count}</span>`:""}</button>`).join("");
   FP.saved(S,tab);
@@ -1412,12 +1462,12 @@ function place(){
   const A=S.addresses[+ai.value],addr=A.label+", "+FP.where(A)+(FP.where(A).includes(AREAS[A.area][0])?"":", "+AREAS[A.area][0]);S.lm=A.lm;if(A.lat)S.loc={lat:A.lat,lng:A.lng,acc:A.acc,src:"addr",label:A.street||A.label};else if(!S.loc)S.area=A.area;
   // Delivery is priced from this address. If it changes the total, show the new total before taking money.
   const c=cur();if(Math.abs(c.tot-before)>0.01){render();toast("Delivery updated for this address. New total "+gh(c.tot)+". Tap Place order again.");return}
-  const o={geo:A.lat?{lat:A.lat,lng:A.lng,acc:A.acc}:null,fees:{delivery:c.dl,service:c.sv,small:c.sf,plus_off:c.po,kind:S.slot,km:Math.max(0,...dStores(c.r.stores).map(km)),route:Math.round(routeKm(c.r.stores)*10)/10},tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:S.meals.map(id=>MEALS.find(m=>m.id===id).n+" for "+ppl(id)).join(", "),plan:{meals:S.meals,servings:S.servings,mserv:Object.fromEntries(S.meals.map(id=>[id,ppl(id)])),budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj,sub:Math.max(0,[...document.querySelectorAll('input[name=sub]')].findIndex(x=>x.checked))}};
+  const o={geo:A.lat?{lat:A.lat,lng:A.lng,acc:A.acc}:null,fees:{delivery:c.dl,service:c.sv,small:c.sf,plus_off:c.po,kind:S.slot,km:Math.max(0,...dStores(c.r.stores).map(km)),route:Math.round(routeKm(c.r.stores)*10)/10},tot:c.tot,hold:c.hold,pay:q("pay"),slot:q("slot"),addr,lm:S.lm,stores:c.r.stores.map(s=>s.n),km:Math.max(...c.r.stores.map(km)),meals:[...S.meals.map(id=>MEALS.find(m=>m.id===id).n+" for "+ppl(id)),...c.r.assign.filter(a=>isProt(a.pid)).map(a=>kg(a.q)+" "+P[a.pid].n)].join(", "),plan:{meals:S.meals,servings:S.servings,mserv:Object.fromEntries(S.meals.map(id=>[id,ppl(id)])),budget:S.budget,pantry:S.pantry,tier:S.tier,adj:S.adj,prot:S.prot,sub:Math.max(0,[...document.querySelectorAll('input[name=sub]')].findIndex(x=>x.checked))}};
   const b=$("place");if(b){if(b.disabled)return;b.disabled=true}toast("Placing your order…");
   FP.place(o,c).then(r=>{if(b)b.disabled=false;if(r.error)return toast(r.error);
     S.orders.unshift(r.order);
     // The order is placed: empty the basket so the next shop starts fresh (the order keeps its own copy of the plan).
-    S.meals=[];S.mserv={};S.tier={};S.adj={};S.topup=false;S.upgrade=false;S.pick=null;
+    S.meals=[];S.mserv={};S.prot={};S.tier={};S.adj={};S.topup=false;S.upgrade=false;S.pick=null;
     if(r.pay_url){toast("Opening secure payment…");location.href=r.pay_url;return}
     note("Pot's on. Order "+r.order.id+" placed",(r.notice||"A shopper starts picking within 20 min.")+(r.order.riderFee?" Your rider fee is "+gh(r.order.riderFee)+": pay it to your rider when your food arrives.":""));go("track")});
 }
@@ -1431,7 +1481,7 @@ scr.addEventListener("click",e=>{
   if(d.ask)return ask(d.ask);
   if(t.id==="clr"){S.chat=[];return render()}
   if(t.id==="stop"){abort?.abort();return}
-  if(d.again){const o=S.orders[+d.again];Object.assign(S,JSON.parse(JSON.stringify(o.plan||{})));return go("basket")}
+  if(d.again){const o=S.orders[+d.again];Object.assign(S,{prot:{}},JSON.parse(JSON.stringify(o.plan||{})));return go("basket")}
   if(t.id==="place")return place();
   if(t.id==="adv"){const o=S.orders[0];o.stage++;const M=[,["Shopper is picking your items","At "+o.stores.join(" and ")],["Your order is packed",`Charged ${gh(o.tot)}. Receipt photo is in the app.`],["Rider is on the way","Your rider will call when they reach your landmark."],["Pot's full! Delivered.","How was the haul? One tap is enough."]][o.stage];note(M[0],M[1]);return render()}
   if(d.ord){const o=S.orders.splice(+d.ord,1)[0];S.orders.unshift(o);return go("track")}
@@ -1445,10 +1495,16 @@ scr.addEventListener("click",e=>{
     while(g++<80){const k=cur();if(!k||k.tot<=S.budget)break;const big=[...S.meals].sort((x,y)=>ppl(y)-ppl(x))[0];if(!big||ppl(big)<=1)break;S.mserv={...S.mserv,[big]:ppl(big)-1}}
     const k=cur();toast(k&&k.tot<=S.budget?"Done. It now fits your budget.":"Still over. Remove a meal or raise your budget.")}
   else if(d.bp){const n=Math.min(20,Math.max(1,ppl(d.bp)+(+d.d)));S.mserv={...S.mserv,[d.bp]:n};S.servings=n}
-  else if(d.addm){const id=d.addm,n=S.pick||S.servings;if(!S.meals.includes(id)){S.meals=[...S.meals,id];S.mserv={...S.mserv,[id]:n};S.servings=n;S.pick=null;toast(`${MEALS.find(x=>x.id===id).n} for ${n} added`)}return go("basket")}
+  else if(d.addm){const id=d.addm,n=S.pick||S.servings;if(!S.meals.includes(id)){S.meals=[...S.meals,id];S.mserv={...S.mserv,[id]:n};S.servings=n;S.pick=null;toast(`${MEALS.find(x=>x.id===id).n} for ${n} added. Now choose your protein.`)}return go("protein")}
   else if(d.rmm){S.meals=S.meals.filter(x=>x!==d.rmm);const ms={...S.mserv};delete ms[d.rmm];S.mserv=ms;toast("Removed from your basket");if(S.tab==="meal")return go(S.meals.length?"basket":"home")}
   else if(d.m)S.meals=S.meals.includes(d.m)?S.meals.filter(x=>x!==d.m):[...S.meals,d.m];
   else if(d.back){S.pantry=S.pantry.filter(x=>x!==d.back);if((S.adj[d.back]||0)<0)delete S.adj[d.back];toast(P[d.back].n+" is back in your basket")}
+  else if(d.pk){const v=Math.max(0,Math.min(20,(S.prot[d.pk]||0)+.5*(+d.d))),pr={...S.prot};if(v)pr[d.pk]=v;else delete pr[d.pk];S.prot=pr}
+  else if(d.pt)S.tier={...S.tier,[d.pt]:+d.tv};
+  else if("psug" in d){const pr={...S.prot};protSuggest().forEach(x=>pr[x.pid]=(pr[x.pid]||0)+x.kg);S.prot=pr;toast("Protein added")}
+  else if("pnone" in d){S.prot={};return go("basket")}
+  else if(d.p&&isProt(d.p)){const pr={...S.prot};delete pr[d.p];S.prot=pr;toast(P[d.p].n+" taken out")}
+  else if(d.q&&isProt(d.q)){const v=Math.max(0,(S.prot[d.q]||0)+.5*(+d.d)),pr={...S.prot};if(v)pr[d.q]=v;else delete pr[d.q];S.prot=pr}
   else if(d.p)S.pantry=S.pantry.includes(d.p)?S.pantry.filter(x=>x!==d.p):[...S.pantry,d.p];
   else if(d.src)S.src=d.src;
   else if(d.sl)S.slot=d.sl;
