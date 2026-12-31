@@ -78,7 +78,9 @@
   /* ---------------- Staff: check in, stay locked, check out ---------------- */
   if (profile.role === 'staff') {
     const wrap = $('#ci-wrap'), card = $('#ci-card');
-    let st = { shift: null, office: null, ci: null, pings: [], refused: 0 }, locked = false, busy = false, pingTimer = null, blockedNow = false;
+    let st = { shift: null, office: null, ci: null, pings: [], refused: 0 }, locked = false, busy = false, pingTimer = null, blockedNow = false, reminded = false;
+    // Same rule as the server (shift_end_hm): empty or unlikely end times count as 17:00.
+    const endHM = e => /^\d\d:\d\d$/.test(e || '') && e >= '12:00' && e <= '18:00' ? e : '17:00';
     watchPerm(() => { if (perm === 'granted') blockedNow = false; if (!busy) render(); });
 
     const onToday = () => $('#d-back')?.hidden !== false;
@@ -119,6 +121,13 @@
         h = `<h2>Check in at the office</h2>
           <p class="sub">You’re on an office shift today${hrs ? ` (${esc(hrs)})` : ''}. When you arrive, tap the button: your phone’s location must be within ${st.office?.radius_m || RADIUS} m of the office at 113 Airport West, and your check-in is then locked for your shift. You need to check in before you can log activities or send your report.</p>
           <div class="btns" style="justify-content:flex-start"><button class="primary" id="ci-go" type="button"${busy ? ' disabled' : ''}>${busy ? 'Finding your location…' : '📍 Check in at the office'}</button></div>`;
+      } else if (!ci.out_at && nowHM() >= endHM(shift.end_time)) {
+        // Closing time: remind them to check out; the server checks everyone out at 18:00.
+        card.className = 'card ci need';
+        h = `<h2>⏰ Time to check out</h2>
+          <p class="sub">Your shift ${nowHM() > endHM(shift.end_time) ? 'ended' : 'ends'} at <b>${esc(endHM(shift.end_time))}</b>. Tap <b>Check out</b> before you leave the office. If you don’t, you’ll be checked out automatically at <b>18:00</b>.</p>
+          <div class="btns" style="justify-content:flex-start"><button class="primary" id="ci-out" type="button"${busy ? ' disabled' : ''}>${busy ? 'Checking out…' : 'Check out now'}</button></div>`;
+        if (!reminded) { reminded = true; setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }
       } else if (!ci.out_at) {
         card.className = 'card ci ok';
         const n = st.pings.length, inside = st.pings.filter(x => x.inside).length;
@@ -127,7 +136,9 @@
           <div class="btns" style="justify-content:flex-start"><button class="ghost" id="ci-out" type="button"${busy ? ' disabled' : ''}>${busy ? 'Checking out…' : 'Check out'}</button></div>`;
       } else {
         card.className = 'card ci ok';
-        h = `<h2>✓ Office day recorded</h2><p class="sub">Checked in at ${esc(hm(ci.in_at))}, checked out at ${esc(hm(ci.out_at))}${ci.left_early ? ' (before your shift ended)' : ''}. This record is locked.</p>`;
+        h = ci.auto_out
+          ? `<h2>Office day recorded</h2><p class="sub">Checked in at ${esc(hm(ci.in_at))}. You didn’t check out, so you were <b>checked out automatically at 18:00</b>. Remember to tap Check out when you leave. This record is locked.</p>`
+          : `<h2>✓ Office day recorded</h2><p class="sub">Checked in at ${esc(hm(ci.in_at))}, checked out at ${esc(hm(ci.out_at))}${ci.left_early ? ' (before your shift ended)' : ''}. This record is locked.</p>`;
       }
       let help = '';
       if (!ci) {
@@ -213,6 +224,7 @@
 
     load().catch(() => {});
     setInterval(() => load().catch(() => {}), 5 * 60 * 1000);
+    setInterval(() => { if (!busy && st.ci && !st.ci.out_at) render(); }, 60 * 1000);
     return;
   }
 
@@ -249,7 +261,7 @@
       const late = ci && sh?.start_time && /^\d\d:\d\d$/.test(sh.start_time) && hm(ci.in_at) > sh.start_time;
       const due = sh?.start_time && /^\d\d:\d\d$/.test(sh.start_time) ? sh.start_time : '08:00';
       let status;
-      if (ci) status = ci.out_at ? (ci.left_early ? '<span class="st miss">Left early</span>' : '<span class="st sent">Checked out</span>')
+      if (ci) status = ci.out_at ? (ci.auto_out ? '<span class="st prog">Auto check-out 18:00</span>' : ci.left_early ? '<span class="st miss">Left early</span>' : '<span class="st sent">Checked out</span>')
         : isToday ? `<span class="st sent">At office</span>` : '<span class="st none">No check-out</span>';
       else status = (past || (isToday && nowHM() > due)) ? '<span class="st miss">Not checked in</span>' : '<span class="st none">Not yet</span>';
       if (late) status += ' <span class="st prog">Late</span>';
