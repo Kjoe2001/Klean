@@ -23,7 +23,7 @@
     const done = localStorage.getItem(key() + "_done");
     if (where === "top" && (!MOBILE || I.hidden() || done)) return "";
     if (done && !bip) return `<div class="fpi" style="margin:${o.margin || "14px 0"};padding:12px 16px;border-radius:18px;background:#fff;border:1px solid #e8e0d4;font-weight:600;font-size:13px">✓ ${I.app} is installed. Open it from your home screen.</div>`;
-    const bg = o.bg || "#0F4D33", icon = o.icon || "img/icon-192.png";
+    const bg = o.bg || "#E5341D", icon = o.icon || "img/icon-192.png";
     let steps, btn = "";
     if (INAPP) { steps = `This page is open inside another app. To install, open it in ${IOS ? "Safari" : "Chrome"}: tap <b>⋯</b> or <b>⋮</b> and choose <b>Open in ${IOS ? "Safari" : "browser"}</b>.`; btn = `<button data-ins="copy" style="${B(o)}">Copy link</button>`; }
     else if (bip) { steps = "Put it on your home screen. It opens full screen, like any app."; btn = `<button data-ins="install" style="${B(o)}">Install app</button>`; }
