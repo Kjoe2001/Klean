@@ -1,7 +1,7 @@
 {
-  "name": "FullPot",
-  "short_name": "FullPot",
-  "description": "Fill the pot for less. Budget grocery delivery for people who love to cook.",
+  "name": "FULLPOT",
+  "short_name": "FULLPOT",
+  "description": "Fresh ingredients. Small money. Tell us your budget and the meal you want to cook, and we deliver every ingredient.",
   "start_url": "/fullpot",
   "scope": "/fullpot",
   "display": "standalone",
