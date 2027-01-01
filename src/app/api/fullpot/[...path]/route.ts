@@ -557,8 +557,9 @@ const REV_DEF = { service: 4, slot_min: 10, slot_max: 25, now_min: 25, now_max: 
   // rider_at_door: the customer pays the rider fee to the rider when the food arrives; it is shown only after they pay for the food.
   markup_pct: 5, pay_fee_pct: 1.95, rider_at_door: true };
 // What the customer pays per item: the store's price plus FULLPOT's fee, grossed up so Paystack's cut doesn't come out of it.
-function sellPrice(base: number, rev: Any) {
-  const m = Number(rev?.markup_pct) || 0, f = Math.min(10, Number(rev?.pay_fee_pct) || 0);
+// Plus members (with Plus orders left) pay no FULLPOT fee: only the store's price grossed up for Paystack.
+function sellPrice(base: number, rev: Any, plus = false) {
+  const m = plus ? 0 : Number(rev?.markup_pct) || 0, f = Math.min(10, Number(rev?.pay_fee_pct) || 0);
   // Rounded up to the next 50 pesewas (prices are in half-cedi steps), exactly as the app does it.
   return Math.ceil(base * (1 + m / 100) / (1 - f / 100) * 2 - 1e-9) / 2;
 }
@@ -983,7 +984,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     ]);
     const ov = new Map<string, number>((px || []).map((r: Any) => [r.store_id + ':' + r.product_id + ':' + r.tier, Number(r.price)]));
     const rev = await revenueCfg(sb), plus = (await plusLeft(sb, c, rev)) > 0;
-    let sub = 0, bad = 0, potMargin = 0;
+    let sub = 0, bad = 0, potMargin = 0, plusSaved = 0;
     const comm: Record<string, number> = {};
     for (const it of items) {
       const p = (prods || []).find((x: Any) => x.id === it.pid), s = (stores || []).find((x: Any) => x.id === it.store);
@@ -992,7 +993,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       if (!p || !s || !p.active || !s.active || !qty) { bad++; continue; }
       const base = serverPrice(s, p, tier, ov, rev);
       if (base == null) { bad++; continue; }
-      const unit = sellPrice(base, rev);
+      const unit = sellPrice(base, rev, plus);
+      plusSaved += (sellPrice(base, rev) - unit) * qty;
       if (Math.abs(unit - Number(it.unit)) > 0.01) bad++;
       sub += unit * qty;
       // Store the checked numbers, never the app's.
@@ -1017,7 +1019,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     }
     let L = used.filter((s: Any) => s.kind !== 'market'); if (!L.length) L = used;
     const rk = cust ? routeKm(L.map((s: Any) => [Number(s.lat), Number(s.lng)]), cust) : Math.max(3, Math.min(60, Number(f.route ?? f.km) || 0));
-    const dq = deliveryQuote(rev, rk, L.length, asap, plus);
+    // FULLPOT does not pay riders: Plus never discounts the rider fee.
+    const dq = deliveryQuote(rev, rk, L.length, asap, false);
     const atDoor = rev.rider_at_door !== false;
     // With the rider fee paid at the door, FULLPOT's fee lives in the item prices: no service or small-basket line.
     const service = atDoor || (plus && rev.plus_service_free) ? 0 : Number(rev.service), small = !atDoor && sub < rev.small_min ? Number(rev.small_fee) : 0;
@@ -1025,8 +1028,8 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     // The app's delivery fee is kept only if it is close to the server's and never more than GH₵1 lower.
     const delivery = atDoor ? 0 : Number.isFinite(appDelivery) && Math.abs(appDelivery - dq.delivery) <= Math.max(3, dq.delivery * 0.25) && appDelivery >= dq.delivery - 1 ? appDelivery : dq.delivery;
     const want = Math.round((sub + delivery + service + small) * 100) / 100;
-    // collect = what the customer hands the rider at the door. A Plus discount (plus_off) is paid to the rider by FULLPOT.
-    const fees = { delivery, service, small, collect: atDoor ? dq.delivery : 0, rider_at_door: atDoor, plus_off: dq.plus_off, route_km: dq.km, kind: asap ? 'asap' : 'slot', plus,
+    // collect = what the customer hands the rider at the door. The rider keeps all of it.
+    const fees = { delivery, service, small, collect: atDoor ? dq.delivery : 0, rider_at_door: atDoor, plus_off: dq.plus_off, route_km: dq.km, kind: asap ? 'asap' : 'slot', plus, plus_saved: Math.round(plusSaved * 100) / 100,
       markup_pct: Number(rev.markup_pct) || 0, pay_fee_pct: Number(rev.pay_fee_pct) || 0, pot_margin: Math.round(potMargin * 100) / 100, packing: items.some((i: Any) => i.pot) ? Number(rev.packing) : 0, comm };
     // Security: the customer pays the server's total, never a number sent by the app.
     if (bad || Math.abs(want - total) > 1) {
