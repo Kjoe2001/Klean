@@ -750,6 +750,11 @@ button:active:not(:disabled),.opt:active,.kci:active{transform:scale(.97)}
 .tabs [data-go=deals] .tl2{color:var(--red)!important;font-weight:800}
 .tabs [data-go=deals] svg{width:30px;height:30px}
 .hoffs.dl{margin-top:4px}.hoffs.dl .hof{border:0}.hoffs.dl .hof:not(.r):not(.y):not(.c){background:var(--red);color:#fff}
+.hplus{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-top:20px;border:0;border-radius:22px;padding:18px 0 18px 18px;min-height:132px;overflow:hidden;color:#fff;background:radial-gradient(60% 90% at 100% 100%,rgba(229,52,29,.55),rgba(229,52,29,0)),radial-gradient(50% 60% at 0% 0%,rgba(255,197,46,.18),rgba(255,197,46,0)),#121212}
+.hplus span{flex:1;min-width:0}.hplus small{font-size:11.5px;font-weight:800;letter-spacing:.07em;color:var(--yel)}
+.hplus b{display:block;font-size:19px;font-weight:800;line-height:1.15;margin-top:4px}.hplus em{display:block;font-style:normal;font-size:13px;color:#E8E1D8;margin-top:5px}
+.hplus i{display:inline-block;font-style:normal;margin-top:10px;background:var(--yel);color:#121212;font-weight:800;font-size:13px;padding:7px 14px;border-radius:99px}
+.hplus img{width:120px;height:120px;object-fit:contain;margin-right:-26px;flex:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.35))}
 </style>
 <link rel="stylesheet" href="css/icons.css">
 </head>
@@ -1112,6 +1117,7 @@ function home(c){
   ${list.length?`<div class="hrow">${list.map(mc).join("")}</div>`:""}
   ${hs==="fit"&&over.length?fold("over",(over.length>1?`${over.length} more meals need more money`:"1 more meal needs more money"),"Tap to see them",`<div class="hrow in">${over.map(mc).join("")}</div>`):""}
   ${fold("home","Already have some food at home?","Tick it and we won't buy it",`<div class="hs" style="flex-wrap:wrap">${FP.homeItems(S).map(p=>`<button class="pill" data-p="${p}" aria-pressed="${S.pantry.includes(p)}">${S.pantry.includes(p)?"✓ ":""}${esc(P[p].n)}</button>`).join("")}</div>`)}
+  ${(()=>{const cap=Number(REV.plus_max_orders)||0,on=isMember(),left=on?Math.min(cap||99,S.user.plusLeft??cap):0;return `<button class="hplus" data-go="plus"><span><small>FULLPOT PLUS</small><b>${on?(left?`You have ${left} Plus order${left===1?"":"s"} left`:"Your Plus orders are used up"):"No FULLPOT fee on your ingredients"}</b><em>${on?(left?"No FULLPOT fee on these orders. Your rider fee stays the same.":"Normal prices until your 30 days move on."):`${gh0(REV.plus_price)} a month${cap?` · ${cap} orders every 30 days`:""} · save about ${gh0(plusSave())} on a GH₵300 basket`}</em><i>${on?"See my Plus":"Join Plus"} →</i></span><img src="img/m-waakye.webp" alt=""></button>`})()}
   <div style="height:16px"></div></div>`;
 }
 const MBG=["linear-gradient(160deg,#FFD98A,#E5341D)","linear-gradient(160deg,#FFF4E0,#FFC52E)","linear-gradient(160deg,#FFE3C2,#F07A3A)"],bg=m=>MBG[Math.max(0,MEALS.indexOf(m))%3];
