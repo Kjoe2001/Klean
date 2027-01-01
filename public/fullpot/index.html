@@ -1079,17 +1079,15 @@ function home(c){
     <button class="kci" data-meal="${m.id}" aria-label="${esc(m.n)}, ${gh(x.cost)}"><span class="kim"><img src="img/m-${m.id}.webp" alt="" loading="lazy">
      <span class="kbg ${x.on?"g":x.fit?"y":"n"}">${x.on?"✓ In basket":x.fit?"Fits ✓":"Needs more"}</span>${dl?`<span class="kbg s">Sponsored</span>`:""}<span class="kpl" aria-hidden="true">${BI(x.on?"done":"add")}</span></span>
      <b>${esc(m.n)}</b><small>${av.length?`Has ${esc(av.join(", ").toLowerCase())}`:`${BI("time","tmi")}${INFO[m.id][0]} min · ${x.n} people`}</small><span class="kp">${x.on?"Change":gh(x.cost)}</span></button></div>`};
-  const hs=S.hs==="quick"?"quick":"fit",kind=id=>((CATS.slice(1).find(x=>x[3].includes(id))||[])[1]||"Meal").replace(/s$/,"");
+  const hs="fit",kind=id=>((CATS.slice(1).find(x=>x[3].includes(id))||[])[1]||"Meal").replace(/s$/,"");
   const from=L.filter(x=>x.cost>0).map(x=>x.cost).sort((x,y)=>x-y)[0];
-  const FAM=6,fam=MEALS.filter(m=>inCat(m)&&inQ(m)&&!S.meals.includes(m.id)).map(m=>({m,on:false,n:FAM,cost:Math.max(0,totalWith(m.id,FAM)-without(m.id)),fit:true,fam:1}));
   
   const mc=x=>mcard(x);
 
   const sp=x=>deal("meal",x.m.id)?0:1,list=(hs==="quick"?[...L].sort((x,y)=>INFO[x.m.id][0]-INFO[y.m.id][0]):[...fit]).sort((x,y)=>sp(x)-sp(y));
   return `<section class="hh">
-   <div class="hh1"><span class="hlg"><img src="img/fp-logo.svg" alt="FULLPOT"></span><span class="hh1r"><span class="hst"><i></i>${esc(zoneName())} · Open now</span><button class="hib" data-go="basket" aria-label="Basket${c?", "+c.count+" items":""}">${icon.basket}${c?`<span class="badge">${c.count}</span>`:""}</button><button class="hib" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button></span></div>
-   <div class="hloc"><button class="hl" data-go="where"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 2.3a1 1 0 0 0-1.05-.23l-18 7a1 1 0 0 0 .1 1.9l7.55 2.02 2.02 7.55a1 1 0 0 0 1.9.1l7-18a1 1 0 0 0-.22-1.05z"/></svg><span>${esc(hlab())}</span><i class="car"></i></b><small>${esc(addrLine()===hlab()?"Tap to set your delivery address":addrLine())}</small></button>
-    <button class="hav" data-go="account" aria-label="Account">${icon.account}</button></div>
+   <div class="hh1"><span class="hlg"><img src="img/fp-logo.svg" alt="FULLPOT"></span><span class="hh1r"><button class="hib" data-go="basket" aria-label="Basket${c?", "+c.count+" items":""}">${icon.basket}${c?`<span class="badge">${c.count}</span>`:""}</button><button class="hib" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button><button class="hib" data-go="account" aria-label="Account">${icon.account}</button></span></div>
+   <div class="hloc"><button class="hl" data-go="where"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 2.3a1 1 0 0 0-1.05-.23l-18 7a1 1 0 0 0 .1 1.9l7.55 2.02 2.02 7.55a1 1 0 0 0 1.9.1l7-18a1 1 0 0 0-.22-1.05z"/></svg><span>${esc(hlab())}</span><i class="car"></i></b><small>${esc(addrLine()===hlab()?"Tap to set your delivery address":addrLine())}</small></button></div>
    <div class="hsr"><label class="hsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="msearch" type="text" enterkeyhint="search" value="${esc(S.q||"")}" placeholder="Search for ‘jollof’" aria-label="Search meals" autocomplete="off">${S.q?`<button data-qclr aria-label="Clear search">×</button>`:MIC?`<button class="hmic" data-mic aria-label="Search by voice"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0h-2a5 5 0 0 1-10 0zM11 18h2v4h-2z"/></svg></button>`:""}</label>
     <button class="hbud" data-tobud aria-label="Your budget, ${gh0(S.budget)}"><small>BUDGET</small><b>₵${S.budget}</b></button></div>
    ${qq?"":`<div class="hpromo"><img class="hpl" src="img/m-jollof.webp" alt=""><div><h2>${from?`Cook for ${S.servings}<br>from <em>${gh0(from)}</em>`:`Tell us your money.<br><em>We fill your pot.</em>`}</h2><p>All the ingredients, packed and delivered</p><button data-tomeals>START COOKING</button></div><img class="hpr2" src="img/m-redred.webp" alt=""></div>`}
@@ -1102,15 +1100,11 @@ function home(c){
    <div class="kbud"><button class="kb" data-bd="-10" aria-label="Less money">−</button><div class="kv"><small>GH₵</small><b id="bv">${S.budget}</b></div><button class="kb" data-bd="10" aria-label="More money">+</button></div>
    <div class="kchips">${BUDS.map(v=>`<button data-bset="${v}" aria-pressed="${S.budget===v}">${v}</button>`).join("")}</div></section>
   ${last>=0?`<button class="hagain" data-again="${last}"><span>${BI("bag")}</span><span><b>Order again</b><small>${esc(String(S.orders[last].meals||"Last order").slice(0,40))}</small></span><em>→</em></button>`:""}
-  <div class="hseg" id="kstep2" role="tablist"><button data-hs="fit" aria-pressed="${hs==="fit"}">FITS MY ₵${S.budget}</button><button data-hs="quick" aria-pressed="${hs==="quick"}">QUICK TO COOK</button></div>
-  <h2 class="hh3"><span class="num">2</span>${S.meals.length?"Add another meal?":"Meals you can cook today"}</h2>
-  <p class="khint">${S.meals.length?(left>=0?`You still have <b>${gh(left)}</b> left.`:`You are <b>${gh(-left)}</b> over. Open your order to fix it.`):hs==="quick"?"Quickest meals first. Tap one to see the price for your people.":fit.length?(fit.length>1?`These ${fit.length} meals fit your <b>${gh(S.budget)}</b>. Tap one.`:`This meal fits your <b>${gh(S.budget)}</b>. Tap it.`):`No meal here fits ${gh(S.budget)} yet. Add more money above.`} Price includes delivery.</p>
-  ${list.length?`<div class="hrow">${list.map(mc).join("")}</div>`:""}
-  <h2 class="hh3">What do you feel like?</h2>
+  <h2 class="hh3" id="kstep2"><span class="num">2</span>${S.meals.length?"Add another meal?":"Meals you can cook today"}</h2>
   <div class="kcats">${CATS.map(([k,t,im])=>`<button data-cat="${k}" aria-pressed="${cat===k}"><span><img src="img/${im}.webp" alt=""></span>${t}</button>`).join("")}</div>
+  <p class="khint">${S.meals.length?(left>=0?`You still have <b>${gh(left)}</b> left.`:`You are <b>${gh(-left)}</b> over. Open your order to fix it.`):hs==="quick"?"Quickest meals first. Tap one to see the price for your people.":fit.length?(fit.length>1?`${fit.length} meals fit your <b>${gh0(S.budget)}</b>.`:`1 meal fits your <b>${gh0(S.budget)}</b>.`):`No meal here fits ${gh(S.budget)} yet. Add more money above.`} Price includes delivery.</p>
+  ${list.length?`<div class="hrow">${list.map(mc).join("")}</div>`:""}
   ${hs==="fit"&&over.length?fold("over",(over.length>1?`${over.length} more meals need more money`:"1 more meal needs more money"),"Tap to see them",`<div class="hrow in">${over.map(mc).join("")}</div>`):""}
-  <button class="hpban" data-go="protein"><span><small>STEP 3 · PROTEIN</small><b>Chicken, beef, goat or cow</b><em>Pick it by the half kilo, after your meal</em></span><img src="img/p-chicken_drum.webp" alt=""></button>
-  ${fam.length&&!qq?`<h2 class="hh3">Big family pots</h2><div class="hrow">${fam.map(mc).join("")}</div>`:""}
   ${fold("home","Already have some food at home?","Tick it and we won't buy it",`<div class="hs" style="flex-wrap:wrap">${FP.homeItems(S).map(p=>`<button class="pill" data-p="${p}" aria-pressed="${S.pantry.includes(p)}">${S.pantry.includes(p)?"✓ ":""}${esc(P[p].n)}</button>`).join("")}</div>`)}
   <div style="height:16px"></div></div>`;
 }
