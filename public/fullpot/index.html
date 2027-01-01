@@ -784,6 +784,150 @@ button:active:not(:disabled),.opt:active,.kci:active{transform:scale(.97)}
 .tabs{left:12px!important;right:12px!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;border-radius:26px!important;border:1px solid var(--line)!important;box-shadow:0 10px 30px rgba(18,18,18,.14)!important;padding:4px 4px!important;min-height:64px;overflow:visible}
 .tabs button[aria-current=page]::before{top:auto;bottom:2px;width:6px;height:6px;margin-left:-3px;border-radius:50%}
 .tabs [data-go=deals]{margin:4px 3px!important}
+/* ---------- Opening story (first visit) and logo sting (every visit) ---------- */
+.fps{position:absolute;inset:0;z-index:60;background:#FBF6EE;color:#121212;font-family:var(--f,CediFix,"Plus Jakarta Sans",system-ui,sans-serif);transition:opacity .45s;overflow:hidden}
+.fps.out{opacity:0;pointer-events:none}
+.fps button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+.fps .bi{width:44px;height:44px;flex:none;background:none;padding:0;border-radius:0}
+.fps .sc{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
+.fps .sc.on{opacity:1;visibility:visible;transition:opacity .45s}
+.fps .sc *{animation-play-state:paused}
+.fps .sc.on *{animation-play-state:running}
+/* sting */
+.fps .s0{background:radial-gradient(70% 45% at 50% 42%,#F4582F 0%,#E5341D 55%,#C92A15 100%);color:#fff;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+.fps .pot{position:relative;width:210px;height:210px;display:grid;place-items:center}
+.fps .logo{width:190px;animation:fspop .7s .55s cubic-bezier(.3,1.6,.5,1) both}
+.fps .coin{position:absolute;width:54px;left:78px;top:40px;animation:fsdrop .6s .05s cubic-bezier(.55,0,.85,.35) both,fsflip .5s .7s ease-in-out both}
+.fps .ring{position:absolute;inset:20px;border-radius:50%;border:3px solid rgba(255,197,46,.9);animation:fsring .8s .62s ease-out both}
+.fps .fd{position:absolute;width:56px;height:56px;border-radius:50%;background:#FFF4E0;padding:6px;box-shadow:0 10px 20px rgba(0,0,0,.25);animation:fsfly .7s cubic-bezier(.2,1.3,.4,1) both}
+.fps .fd img{width:100%;height:100%;object-fit:contain}
+.fps .s0 h2{margin:70px 0 0;font-size:28px;font-weight:800;letter-spacing:-.01em;animation:fsup .5s 1.35s both}
+.fps .s0 p{margin:6px 0 0;opacity:.9;font-weight:600;animation:fsup .5s 1.55s both}
+.fps .s0 .tap{position:absolute;bottom:calc(34px + env(safe-area-inset-bottom,0px));left:0;right:0;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7;animation:fsup .4s .8s both}
+@keyframes fsdrop{from{transform:translateY(-360px) rotate(-120deg)}to{transform:translateY(0) rotate(0)}}
+@keyframes fsflip{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
+@keyframes fspop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes fsring{from{transform:scale(.6);opacity:1}to{transform:scale(1.6);opacity:0}}
+@keyframes fsfly{from{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}to{transform:translate(0,0) scale(1);opacity:1}}
+@keyframes fsup{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+/* story frame */
+.fps .bars{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:18px;right:18px;display:flex;gap:6px;z-index:5}
+.fps .bars i{flex:1;height:4px;border-radius:9px;background:rgba(18,18,18,.12);overflow:hidden}
+.fps .bars i b{display:block;height:100%;width:0;background:#E5341D;border-radius:9px}
+.fps .topr{position:absolute;top:calc(32px + env(safe-area-inset-top,0px));right:18px;z-index:6}
+.fps .skip{font-weight:800;font-size:14px;padding:8px 14px;border-radius:99px;background:rgba(18,18,18,.07)}
+.fps .art{position:relative;flex:1;margin:calc(76px + env(safe-area-inset-top,0px)) 0 0;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-bottom:10px}
+.fps .s4 .art{display:block}
+.fps .txt{padding:0 24px}
+.fps .step{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;letter-spacing:.06em;color:#E5341D;text-transform:uppercase}
+.fps .step i{width:24px;height:24px;border-radius:50%;background:#E5341D;color:#fff;font-style:normal;display:grid;place-items:center;letter-spacing:0;font-size:12px}
+.fps .txt h2{font-size:30px;line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:10px 0 8px}
+.fps .txt h2 em{font-style:normal;color:#E5341D}
+.fps .txt p{color:#6b5f55;font-size:15.5px;max-width:330px;margin:0}
+.fps .go{margin:20px 24px calc(24px + env(safe-area-inset-bottom,0px));height:58px;border-radius:18px;background:#121212!important;color:#fff!important;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center}
+.fps .go.y{background:#FFC52E!important;color:#121212!important}
+.fps .on .txt>*{animation:fsup .5s both}.fps .on .txt>*:nth-child(2){animation-delay:.08s}.fps .on .txt>*:nth-child(3){animation-delay:.16s}
+.fps .tapzone{position:absolute;top:60px;bottom:120px;width:32%;z-index:4}.fps .tapzone.l{left:0}.fps .tapzone.r{right:0}
+/* 1 money */
+.fps .money{position:relative;margin:0 24px;background:#121212;color:#fff;border-radius:26px;padding:22px 20px 24px;text-align:center;box-shadow:0 20px 40px rgba(18,18,18,.22);animation:fsup .5s .1s both}
+.fps .money small{font-weight:800;opacity:.6;letter-spacing:.08em;font-size:12px}
+.fps .money .amt{font-size:60px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin-top:2px}
+.fps .money .amt span{color:#FFC52E}
+.fps .chips{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.fps .chips i{font-style:normal;font-weight:800;padding:9px 14px;border-radius:12px;background:#2a2624;color:#fff;font-size:15px;transition:background .25s,color .25s,transform .25s}
+.fps .chips i.on{background:#FFC52E;color:#121212;transform:translateY(-3px)}
+.fps .coins{position:relative;height:96px;margin-top:14px}
+.fps .coins img{position:absolute;width:52px;bottom:0;animation:fscdrop .6s cubic-bezier(.5,0,.75,0) both}
+@keyframes fscdrop{from{transform:translateY(-420px) rotate(-200deg);opacity:0}15%{opacity:1}to{transform:translateY(0) rotate(0);opacity:1}}
+/* 2 meal */
+.fps .meals{position:relative;height:232px;flex:none}
+.fps .mc{position:absolute;left:50%;top:0;width:176px;height:212px;margin-left:-88px;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#FFD778,#F08A3A);box-shadow:0 18px 30px rgba(120,60,20,.22);animation:fsfan .7s cubic-bezier(.2,1.2,.4,1) both}
+.fps .mc img{position:absolute;width:190px;left:-7px;top:-4px}
+.fps .mc b{position:absolute;left:12px;right:12px;bottom:12px;color:#fff;font-size:16px;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.45);line-height:1.15}
+.fps .mc.c1{--r:-14deg;--tx:-96px;background:linear-gradient(160deg,#FFE2A6,#F4A64E)}
+.fps .mc.c3{--r:14deg;--tx:96px;background:linear-gradient(160deg,#FFD3C2,#E5341D)}
+.fps .mc.c2{--r:0deg;--tx:0px;z-index:2}
+@keyframes fsfan{from{transform:translateY(120px) rotate(0) scale(.7);opacity:0}to{transform:translateX(var(--tx)) rotate(var(--r));opacity:1}}
+.fps .on .mc.c2{animation:fsfan .7s .3s cubic-bezier(.2,1.2,.4,1) both,fspick .5s 1.5s ease-in-out both}
+@keyframes fspick{50%{transform:scale(.94)}to{transform:scale(1.06) translateY(-6px);box-shadow:0 0 0 5px #FFC52E,0 24px 36px rgba(120,60,20,.3)}}
+.fps .finger{position:absolute;left:50%;top:150px;width:46px;height:46px;margin-left:10px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.2);z-index:3;animation:fstap 1.1s .8s ease-in-out both}
+@keyframes fstap{0%{opacity:0;transform:translate(60px,60px)}40%{opacity:1;transform:none}60%{transform:scale(.8)}80%{transform:scale(1)}100%{opacity:0}}
+.fps .ppl{position:relative;margin:18px 24px 0;background:#fff;border-radius:20px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(60,40,20,.1);animation:fsup .5s 2s both}
+.fps .ppl b{font-size:15px}
+.fps .ppl .stp{display:flex;align-items:center;gap:10px}
+.fps .ppl .stp i{width:34px;height:34px;border-radius:50%;background:#FFF4E0;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:18px}
+.fps .ppl .stp i.pl{background:#E5341D;color:#fff}
+.fps .ppl .stp span{font-size:24px;font-weight:800;min-width:22px;text-align:center}
+.fps .heads{display:flex;gap:3px;margin-top:4px}
+.fps .heads i{width:14px;height:14px;border-radius:50%;background:#E5341D;opacity:0;transform:scale(0);transition:.3s cubic-bezier(.3,1.6,.5,1)}
+.fps .heads i.on{opacity:1;transform:none}
+/* 3 shop */
+.fps .shop{position:relative;height:290px;flex:none}
+.fps .store{position:absolute;top:18px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:800;animation:fsup .5s both}
+.fps .store .bi{width:58px;height:58px}
+.fps .store.a{left:34px}.fps .store.b{right:34px;animation-delay:.1s}
+.fps .bask{position:absolute;left:50%;top:140px;width:132px;height:132px;margin-left:-66px;border-radius:36px;background:#fff;display:grid;place-items:center;box-shadow:0 18px 34px rgba(60,40,20,.14);animation:fspop .5s .2s cubic-bezier(.3,1.6,.5,1) both}
+.fps .bask .bi{width:84px;height:84px}
+.fps .it{position:absolute;width:54px;height:54px;border-radius:50%;background:#FFF4E0;padding:5px;left:50%;top:180px;margin-left:-27px;box-shadow:0 6px 14px rgba(0,0,0,.14);animation:fsinto 1s cubic-bezier(.45,0,.3,1) both;z-index:2}
+.fps .it img{width:100%;height:100%;object-fit:contain}
+@keyframes fsinto{0%{transform:translate(var(--x),-150px) scale(.6);opacity:0}15%{opacity:1;transform:translate(var(--x),-130px) scale(1)}55%{transform:translate(calc(var(--x)*.5),-190px) scale(1.05)}100%{transform:translate(0,0) scale(.35);opacity:0}}
+.fps .rc{position:relative;margin:4px 24px 0;background:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 10px 24px rgba(60,40,20,.1);animation:fsup .5s .4s both}
+.fps .rc .r1{display:flex;justify-content:space-between;font-size:14px;color:#6b5f55;font-weight:700}
+.fps .rc .r2{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.fps .rc .r2>b{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.fps .fits{display:inline-flex;align-items:center;gap:6px;background:#FFC52E;padding:6px 12px;border-radius:99px;font-weight:800;font-size:13px;opacity:0;transform:scale(.6);transition:.35s cubic-bezier(.3,1.6,.5,1)}
+.fps .fits.on{opacity:1;transform:none}
+.fps .fits .bi{width:18px;height:18px}
+/* 4 deliver */
+.fps .map{position:absolute;left:18px;right:18px;top:6px;bottom:96px;border-radius:26px;overflow:hidden;background:#F6E9D3;box-shadow:inset 0 0 0 1px rgba(18,18,18,.05)}
+.fps .map svg.roads{position:absolute;inset:0;width:100%;height:100%}
+.fps .route{stroke-dasharray:6 9;animation:fsdash 1s linear infinite}
+@keyframes fsdash{to{stroke-dashoffset:-15}}
+.fps .pin{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:800}
+.fps .pin .bi{width:46px;height:46px}
+.fps .pin.s{left:14%;top:12%;animation:fsup .4s both}
+.fps .pin.h{right:10%;bottom:10%;animation:fspop .5s .3s cubic-bezier(.3,1.6,.5,1) both}
+.fps .pin.h .bi{animation:fsbob 1.4s 1s ease-in-out infinite}
+@keyframes fsbob{50%{transform:translateY(-6px)}}
+.fps .pin span{background:#fff;padding:3px 9px;border-radius:99px;box-shadow:0 3px 8px rgba(0,0,0,.08)}
+.fps .moto{position:absolute;left:0;top:0;width:58px;height:58px;border-radius:50%;background:#FFC52E;border:3px solid #121212;display:grid;place-items:center;box-shadow:0 10px 20px rgba(0,0,0,.25);offset-rotate:0deg;animation:fsride 3.2s .5s cubic-bezier(.45,0,.35,1) both;z-index:2}
+.fps .moto .bi{width:40px;height:40px}
+@keyframes fsride{from{offset-distance:0%}to{offset-distance:100%}}
+.fps .eta{position:absolute;left:18px;right:18px;bottom:6px;display:flex;gap:10px}
+.fps .eta>div{flex:1;background:#fff;border-radius:18px;padding:12px 14px;box-shadow:0 10px 24px rgba(60,40,20,.08);animation:fsup .5s both}
+.fps .eta>div:nth-child(2){animation-delay:.12s}
+.fps .eta small{display:block;font-size:12px;color:#6b5f55;font-weight:700}.fps .eta b{font-size:15.5px}
+@media (max-height:700px){.fps .txt h2{font-size:25px}.fps .txt p{font-size:14px}.fps .go{height:52px;margin-top:14px}.fps .story:not(.s4) .art>*{zoom:.8}}
+@media (max-height:620px){.fps .story:not(.s4) .art>*{zoom:.6}.fps .art{margin-top:64px}}
+.fps .art{overflow:hidden}
+.fps .ppl{color:#121212;justify-content:flex-start;font-weight:500;font-size:15px}.fps .stp{background:none;border:0;border-radius:0;padding:0}.fps .it{display:block;border-bottom:0;grid-template-columns:none}.fps .pin{width:auto;height:auto}.fps .map svg{margin:0}
+@media (max-height:500px) and (orientation:landscape){.fps .art{display:none}.fps .sc.story{justify-content:flex-end}}
+/* notifications sheet (once per phone, after sign-in) */
+.fpn{position:absolute;inset:0;z-index:55;background:rgba(18,18,18,.35);display:flex;align-items:flex-end;animation:fsfade .3s both}
+.fpn.out{opacity:0;transition:opacity .3s}
+@keyframes fsfade{from{opacity:0}}
+.fpn .sheet{position:relative;margin:10px;margin-bottom:calc(10px + env(safe-area-inset-bottom,0px));width:100%;background:#fff;border-radius:30px;padding:26px 22px 20px;text-align:center;box-shadow:0 -10px 40px rgba(18,18,18,.18);animation:fssheet .55s .1s cubic-bezier(.2,1.1,.3,1) both}
+@keyframes fssheet{from{transform:translateY(110%)}to{transform:none}}
+.fpn .bell{width:84px;height:84px;margin:0 auto 8px;display:grid;place-items:center;border-radius:28px;background:#FFF4E0}
+.fpn .bell .bi{width:58px;height:58px;background:none;padding:0;transform-origin:50% 10%;animation:fsring2 1.2s .7s ease-in-out 2}
+@keyframes fsring2{0%,100%{transform:rotate(0)}15%{transform:rotate(16deg)}30%{transform:rotate(-14deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}75%{transform:rotate(2deg)}}
+.fpn h3{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.2;margin:0}
+.fpn p{color:#6b5f55;margin:6px auto 14px;max-width:300px}
+.fpn .nlist{display:grid;gap:8px;text-align:left;margin-bottom:16px}
+.fpn .nlist div{display:flex;gap:10px;align-items:center;background:#FBF6EE;border-radius:14px;padding:10px 12px;font-weight:700;font-size:14px;animation:fsup .4s both}
+.fpn .nlist div:nth-child(1){animation-delay:.45s}.fpn .nlist div:nth-child(2){animation-delay:.57s}.fpn .nlist div:nth-child(3){animation-delay:.69s}
+.fpn .nlist .bi{width:30px;height:30px;background:none;padding:0}
+.fpn .ok{width:100%;height:58px;border:0;border-radius:18px;background:#E5341D;color:#fff;font:800 17px var(--f,sans-serif);cursor:pointer}
+.fpn .later{display:block;width:100%;margin-top:6px;height:44px;border:0;background:none;font:800 15px var(--f,sans-serif);color:#6b5f55;cursor:pointer}
+.fpd{position:absolute;inset:0;z-index:56;background:#FBF6EE;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .4s}
+.fpd.out{opacity:0}
+.fpd .bi{width:96px;height:96px;background:none;padding:0;animation:fspop .6s .1s cubic-bezier(.3,1.6,.5,1) both}
+.fpd h2{font-size:28px;font-weight:800;margin:14px 0 0;animation:fsup .5s .3s both}
+.fpd p{color:#6b5f55;margin:6px 0 0;animation:fsup .5s .4s both}
+.fpd .conf{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.fpd .conf i{position:absolute;top:-20px;width:10px;height:14px;border-radius:3px;animation:fsfall 2.2s ease-in both}
+@keyframes fsfall{to{transform:translateY(900px) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.fps *,.fpn *,.fpd *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 /* Fit every screen: small phones, sideways phones, tablets, desktop */
 @media (max-width:374px){.hh1{gap:8px}.hh1 .hlg img{height:34px}.hh1 .hl1{padding-left:9px;margin-left:0}.hh1 .hl1 b{font-size:15px}.hh1 .hl1 small{display:none}.hh1 .hh1r{gap:5px}.hh1 .hib{width:34px;height:34px}.hh1 .hib svg{width:17px;height:17px}.hbud{width:72px}.hsearch{padding-left:12px;gap:8px}.pushbox{flex-wrap:wrap}.pushbox b{flex:1 1 100%;padding-right:10px}.tabs button{font-size:10px}}
 @media (min-width:600px) and (max-width:860px){body{background:#EFE6D8}.stage{justify-items:center}.phone{width:min(100%,600px);margin:0 auto;box-shadow:0 0 0 1px rgba(18,18,18,.06),0 20px 60px rgba(60,40,20,.14)}}
@@ -1723,6 +1867,7 @@ function render(){
   const nlive=S.orders.filter(o=>o.stage<4&&!o.cancelled).length;
   $("tabs").innerHTML=[["home","Home"],["deals","Deals"],["assist","Ask AI"],["saved","Saved"],["orders","Orders"]].map(([k,t])=>`<button data-go="${k}" aria-label="${t}"${act===k?' aria-current="page"':""}>${NAVI[k]}<span class="tl2">${t}</span>${k==="orders"&&nlive?`<span class="badge">${nlive}</span>`:""}</button>`).join("");
   FP.saved(S,tab);
+  if(window.fpAfterRender)fpAfterRender(tab);
 }
 function locate(cb){
   const done=m=>{S.locMsg=m;render();if(cb)cb(!!(S.loc&&S.loc.src==="gps"))};
@@ -1824,61 +1969,97 @@ $("view").innerHTML='<div class="skel" aria-label="Loading FULLPOT"><i style="he
 }
 </script>
 <script>
-// ---------- App-open sting: a soft glow, the coin drops into the pot, the food flies in, the pot bubbles and steams,
-// a shine sweeps the logo, then the red panel opens like a lens from the middle and the app appears. Tap to skip.
+// ---------- Opening: logo sting every time; on a phone's first visit, a 4-step story of what FULLPOT does.
+// Then the app's own location screen. Once per phone after sign-in, a notifications sheet.
 (function(){
-  const scr=document.getElementById("scr");if(!scr)return;
-  const el=document.createElement("div");el.className="intro";el.id="intro";el.setAttribute("role","img");el.setAttribute("aria-label","FULLPOT. Fresh ingredients. Small money.");
+  const scr=document.getElementById("scr");if(!scr||!window.FPI)return;
+  const I=n=>FPI.svg(n,""),ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(_){return null}};
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let known=false;try{known=!!(window.S&&S.user)}catch(_){}
+  const first=!known&&!ls("fp_story_seen");
   const FOOD=["tomato","pepper","chicken","rice","onion","plantain"];
-  el.innerHTML=`<div class="i-glow"></div><div class="i-stage">${[0,1,2].map(i=>`<i class="i-steam" style="left:${36+i*13}%"></i>`).join("")}${FOOD.map(f=>`<img class="i-food" src="img/p-${f}.webp" alt="">`).join("")}<img class="i-logo" src="img/fp-logo.svg" alt=""><div class="i-shine"></div><img class="i-coin" src="img/fp-coin.svg" alt="">${Array.from({length:10},()=>`<i class="i-spark"></i>`).join("")}</div><div class="i-tag">Fresh ingredients. Small money.</div><div class="i-sub">Made for people who cook</div><div class="i-bar"><i></i></div><div class="i-skip">Tap to skip</div>`;
-  scr.appendChild(el);
-  const q=s=>el.querySelector(s),qa=s=>[...el.querySelectorAll(s)],logo=q(".i-logo"),coin=q(".i-coin"),tag=q(".i-tag"),sub=q(".i-sub"),skip=q(".i-skip"),
-    glow=q(".i-glow"),shine=q(".i-shine"),bar=q(".i-bar"),barI=q(".i-bar i"),foods=qa(".i-food"),steams=qa(".i-steam"),sparks=qa(".i-spark");
-  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,END=reduce?1.2:3.1,OUT=.6;
-  const cl=x=>Math.min(1,Math.max(0,x)),back=x=>{x=cl(x);const c1=1.9,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)},
-    inq=x=>cl(x)*cl(x),outc=x=>1-Math.pow(1-cl(x),3),io=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
-  // where each food piece starts (px from the pot), as a fan around the screen
-  const FROM=[[-190,-260],[200,-240],[-230,40],[230,60],[-120,-360],[140,-380]];
-  const SPK=sparks.map((_,i)=>{const a=i/sparks.length*Math.PI*2;return [Math.cos(a),Math.sin(a)]});
-  function frame(t){
-    if(reduce)t=Math.max(t,2.6);
-    // a soft warm glow breathes behind the logo
-    glow.style.opacity=outc((t-.35)/.6)*(.85+.15*Math.sin(t*3));
-    // 0.0 coin drops into the pot, small bounce on landing, sparks burst out
-    const drop=inq(t/.42),land=t>.42?Math.sin(cl((t-.42)/.22)*Math.PI)*-10:0;
-    coin.style.transform=`translateY(${(1-drop)*-420+land}px) rotate(${(1-drop)*-90}deg) scaleX(${t>1.05&&t<1.55?Math.cos((t-1.05)/.5*Math.PI*2):1})`;
-    coin.style.opacity=t<0.02?0:1;
-    const sp=cl((t-.42)/.45);sparks.forEach((e,i)=>{const d=outc(sp)*(46+i%3*14);e.style.opacity=sp>0&&sp<1?1-sp:0;e.style.transform=`translate(${SPK[i][0]*d}px,${SPK[i][1]*d-30}px) scale(${1.4-sp})`});
-    // 0.4 letters bounce up into the stack, 1.0 settle on the tilt
-    const up=back((t-.38)/.42);logo.style.opacity=t<.38?0:1;
-    // each food piece landing makes the pot gulp a little
-    let gulp=0;
-    foods.forEach((e,i)=>{const s0=.55+i*.11,k=cl((t-s0)/.42),[fx,fy]=FROM[i];
-      const x=fx*(1-io(k)),y=fy*(1-io(k))-Math.sin(k*Math.PI)*90;
-      e.style.opacity=k<=0||k>=1?0:k<.85?1:1-(k-.85)/.15;e.style.transform=`translate(${x}px,${y}px) rotate(${(1-k)*(i%2?220:-220)}deg) scale(${1.1-.7*k})`;
-      if(t>s0+.42&&t<s0+.6)gulp=Math.max(gulp,Math.sin((t-s0-.42)/.18*Math.PI)*.035)});
-    const bub=t>.7&&t<1?Math.sin((t-.7)/.3*Math.PI)*.04:0,breath=t>2?Math.sin((t-2)*4)*.012:0;
-    logo.style.transform=`translateY(${(1-up)*60}px) scale(${.6+.4*up+bub+gulp+breath}) rotate(${-4*outc((t-.95)/.3)}deg)`;
-    coin.parentNode.style.transform=`rotate(${-4*outc((t-.95)/.3)}deg)`;shine.style.transform=logo.style.transform;shine.style.transformOrigin="50% 70%";
-    // steam curls up out of the pot once it is full
-    steams.forEach((e,i)=>{const k=((t-1.3-i*.28)%1.2+1.2)%1.2/1.2,on=t>1.3+i*.28;e.style.opacity=on?Math.sin(k*Math.PI)*.7:0;e.style.transform=`translate(${Math.sin(k*6+i)*8}px,${-k*70}px) scale(${.6+k*.8})`});
-    // a shine sweeps across the logo
-    const sh=cl((t-1.7)/.55);shine.style.opacity=sh>0&&sh<1?1:0;shine.style.backgroundPosition=`${150-sh*200}% 0`;
-    const g=back((t-1.25)/.35);tag.style.transform=`translateY(${(1-g)*24}px) scale(${.85+.15*g})`;tag.style.opacity=t<1.25?0:1;
-    sub.style.opacity=t<1.55?0:1;sub.style.transform=`translateY(${(1-back((t-1.55)/.3))*14}px)`;skip.style.opacity=t>.6?1:0;
-    bar.style.opacity=t>.3?1:0;barI.style.width=Math.min(100,t/END*100)+"%";
-    // the panel opens from the middle like a camera lens and the app shows through
-    const o=io((t-END)/OUT),r=o*120;
-    const m=o>0?`radial-gradient(circle at 50% 42%,transparent ${r}%,#000 ${r+.5}%)`:"none";el.style.webkitMaskImage=m;el.style.maskImage=m;
-    q(".i-stage").style.transform=`scale(${1+o*.35})`;
+  const bars=()=>`<div class="bars">${[1,2,3,4].map(i=>`<i><b data-bar="${i}"></b></i>`).join("")}</div><div class="topr"><button class="skip" data-fs="skip">Skip</button></div><div class="tapzone l" data-fs="prev"></div><div class="tapzone r" data-fs="next"></div>`;
+  const txt=(n,h,p)=>`<div class="txt"><span class="step"><i>${n}</i>Step ${n} of 4</span><h2>${h}</h2><p>${p}</p></div>`;
+  const sting=`<section class="sc s0"><div class="pot"><div class="ring"></div>${FOOD.map((f,k)=>{const a=[205,245,295,335,25,155][k]*Math.PI/180,x=Math.round(Math.cos(a)*150),y=Math.round(Math.sin(a)*142);return `<span class="fd" style="--x:${-x*.6}px;--y:${-y*.6}px;left:${74+x}px;top:${74+y}px;animation-delay:${.75+k*.07}s"><img src="img/p-${f}.webp" alt=""></span>`}).join("")}<img class="logo" src="img/fp-logo.svg" alt="FULLPOT"><img class="coin" src="img/fp-coin.svg" alt=""></div><h2>Cook more. Spend less.</h2><p>Ingredients for any meal, delivered</p><span class="tap">Tap to skip</span></section>`;
+  const story=`
+<section class="sc story s1">${bars()}<div class="art">
+  <div class="money"><small>HOW MUCH DO YOU HAVE?</small><div class="amt"><span>GH₵</span><b data-fs-amt>0</b></div><div class="chips"><i>100</i><i data-fs-c>200</i><i>300</i><i>500</i></div></div>
+  <div class="coins">${[0,1,2,3,4,5,6].map(k=>`<img src="img/fp-coin.svg" alt="" style="left:calc(50% - 26px + ${(k-3)*40}px);bottom:${(k%2)*22}px;animation-delay:${.3+k*.16}s">`).join("")}</div>
+ </div>${txt(1,"Start with <em>your money</em>","Tell us what you can spend. GH₵100, GH₵200, any amount. We work inside it.")}<button class="go" data-fs="next">Next</button></section>
+<section class="sc story s2">${bars()}<div class="art">
+  <div class="meals"><div class="mc c1" style="animation-delay:.1s"><img src="img/m-waakye.webp" alt=""><b>Waakye</b></div><div class="mc c3" style="animation-delay:.2s"><img src="img/m-light.webp" alt=""><b>Light soup</b></div><div class="mc c2"><img src="img/m-jollof.webp" alt=""><b>Jollof with chicken</b></div><span class="finger"></span></div>
+  <div class="ppl"><div style="flex:1"><b>How many people?</b><div class="heads" data-fs-heads>${"<i></i>".repeat(4)}</div></div><div class="stp"><i>–</i><span data-fs-ppl>1</span><i class="pl">+</i></div></div>
+ </div>${txt(2,"Pick <em>the meal</em> you want to cook","Jollof, waakye, light soup, banku… Tell us how many are eating and we scale the ingredients.")}<button class="go" data-fs="next">Next</button></section>
+<section class="sc story s3">${bars()}<div class="art"><div class="shop">
+  <div class="store a">${I("store")}<span>Store 1</span></div><div class="store b">${I("store")}<span>Store 2</span></div>
+  ${[["rice",-110],["tomato",110],["onion",-110],["oil",110],["pepper",-110],["chicken",110],["stock",-110]].map(([f,x],k)=>`<span class="it" style="--x:${x}px;animation-delay:${.5+k*.3}s"><img src="img/p-${f}.webp" alt=""></span>`).join("")}
+  <div class="bask">${I("basket")}</div></div>
+  <div class="rc"><div class="r1"><span>Jollof for 4 · <b data-fs-cnt>0</b> <span data-fs-cw>items</span></span><span>Budget GH₵200</span></div><div class="r2"><b>GH₵<span data-fs-tot>0</span></b><span class="fits" data-fs-fits>${I("done")}Fits your money</span></div></div>
+ </div>${txt(3,"We buy <em>every ingredient</em>","Our shoppers pick fresh ingredients from partner stores in Spintex and pack them for you.")}<button class="go" data-fs="next">Next</button></section>
+<section class="sc story s4">${bars()}<div class="art">
+  <div class="map" data-fs-map><svg class="roads" viewBox="0 0 354 330" preserveAspectRatio="none" aria-hidden="true"><g stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round"><path d="M-10 70H370M-10 200H370M90-10V340M250-10V340M-10 300L370 120"/></g><g stroke="#EADBC2" stroke-width="5" fill="none"><path d="M-10 135H370M170-10V340"/></g><rect x="110" y="84" width="48" height="40" rx="8" fill="#F1DEC0"/><rect x="190" y="220" width="46" height="34" rx="8" fill="#F1DEC0"/><rect x="268" y="20" width="60" height="36" rx="8" fill="#FFE3A3"/></svg>
+   <svg class="roads" viewBox="0 0 354 330" preserveAspectRatio="none" aria-hidden="true"><path class="route" d="M72 68 H250 V200 H292 V262" stroke="#E5341D" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   <div class="pin s">${I("store")}<span>Store</span></div><div class="pin h">${I("location")}<span>You</span></div><div class="moto" data-fs-moto>${I("delivery")}</div></div>
+  <div class="eta"><div><small>Arrives</small><b>In your time slot</b></div><div><small>Rider fee</small><b>Paid at the door</b></div></div>
+ </div>${txt(4,"Delivered <em>to your door</em>","A FULLPOT rider brings it to you in Spintex. Pay with mobile money. Then you cook.")}<button class="go y" data-fs="done">Let's cook</button></section>`;
+
+  const el=document.createElement("div");el.className="fps";el.id="intro";el.setAttribute("role","dialog");el.setAttribute("aria-label","Welcome to FULLPOT");
+  el.innerHTML=sting+(first?story:"");scr.appendChild(el);
+  const sc=[...el.querySelectorAll(".sc")],q=s=>el.querySelector(s);
+  const DUR=[reduce?900:2600,4200,4400,4600,4800];
+  let cur=-1,timer,raf,t0,closed=false;
+  const ease=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3);
+  function restart(n){n.querySelectorAll("*").forEach(e=>{const c=e.getAttribute("style")||"";e.style.animation="none";void e.offsetWidth;c?e.setAttribute("style",c):e.removeAttribute("style")})}
+  function setRoute(){const m=q("[data-fs-map]"),mo=q("[data-fs-moto]");if(!m||!mo)return;const w=m.clientWidth,h=m.clientHeight,sx=w/354,sy=h/330;
+    mo.style.offsetPath=`path("M${[[72,68],[250,68],[250,200],[292,200],[292,262]].map(([x,y])=>(x*sx-29).toFixed(1)+" "+(y*sy-29).toFixed(1)).join(" L")}")`}
+  function anim(i,t){
+    if(i===1){q("[data-fs-amt]").textContent=Math.round(ease((t-.4)/1.6)*200);q("[data-fs-c]").classList.toggle("on",t>2)}
+    if(i===2){const n=t<2.3?1:Math.min(4,2+Math.floor((t-2.3)/.35));q("[data-fs-ppl]").textContent=n;el.querySelectorAll("[data-fs-heads] i").forEach((h,k)=>h.classList.toggle("on",k<n&&t>2.1))}
+    if(i===3){const c=Math.max(0,Math.min(7,Math.floor((t-1.3)/.3)+1));q("[data-fs-cnt]").textContent=c;q("[data-fs-cw]").textContent=c===1?"item":"items";q("[data-fs-tot]").textContent=Math.round(ease((t-1.2)/2.2)*168);q("[data-fs-fits]").classList.toggle("on",t>3.5)}
   }
-  window.__introAt=frame;
-  let t0=null,done=false,raf;
-  function finish(){if(done)return;done=true;cancelAnimationFrame(raf);const a=performance.now(),s0=END;(function f(n){const t=s0+(n-a)/1000*1.6;frame(t);if(t<END+OUT)requestAnimationFrame(f);else el.remove()})(a)}
-  function loop(ts){if(t0===null)t0=ts;const t=(ts-t0)/1000;frame(t);if(t>END+OUT){done=true;el.remove();return}raf=requestAnimationFrame(loop)}
-  el.addEventListener("click",finish);addEventListener("keydown",e=>{if(e.key==="Escape"||e.key===" ")finish()},{once:true});
-  window.__introHold=()=>{cancelAnimationFrame(raf);done=true};
-  frame(0);raf=requestAnimationFrame(loop);
+  function show(i){
+    if(closed)return;if(i<0)i=0;if(i>=sc.length)return close();
+    cur=i;clearTimeout(timer);cancelAnimationFrame(raf);
+    sc.forEach((s,k)=>s.classList.toggle("on",k===i));restart(sc[i]);if(i===4)setRoute();
+    const s=sc[i];s.querySelectorAll("[data-bar]").forEach(b=>{b.style.width=+b.dataset.bar<i?"100%":"0"});
+    t0=performance.now();const d=DUR[i];
+    const tick=now=>{const p=Math.min(1,(now-t0)/d),b=s.querySelector(`[data-bar="${i}"]`);if(b)b.style.width=p*100+"%";anim(i,(now-t0)/1000);if(p<1)raf=requestAnimationFrame(tick)};
+    raf=requestAnimationFrame(tick);
+    if(i===0||i<4)timer=setTimeout(()=>show(i+1),d);
+  }
+  function close(){
+    if(closed)return;closed=true;clearTimeout(timer);cancelAnimationFrame(raf);
+    if(first){ls("fp_story_seen","1");try{if(!S.user&&(S.onb||0)<2){S.onb=2;if(S.tab==="onboard"&&typeof render==="function")render()}}catch(_){}}
+    el.classList.add("out");setTimeout(()=>el.remove(),460);
+  }
+  el.addEventListener("click",e=>{const b=e.target.closest("[data-fs]");const a=b&&b.dataset.fs;
+    if(a==="skip"||a==="done")return close();if(a==="next")return show(cur+1);if(a==="prev")return show(cur-1);
+    if(e.target.closest(".s0"))return first?show(1):close()});
+  addEventListener("keydown",e=>{if(closed)return;if(e.key==="Escape")close();else if(e.key==="ArrowRight")show(cur+1);else if(e.key==="ArrowLeft")show(cur-1)});
+  addEventListener("resize",()=>{if(cur===4)setRoute()});
+  show(0);
+
+  // ---------- Notifications: once per phone, on the home screen after sign-in
+  let nShown=false;
+  window.fpAfterRender=tab=>{
+    if(nShown||tab!=="home")return;
+    try{if(!S.user||!FP.push||FP.push.state()!=="off"||ls("fp_notif_asked")||ls("fp_push_hide"))return}catch(_){return}
+    nShown=true;setTimeout(()=>{if(document.getElementById("intro")){nShown=false;return}if(S.tab!=="home")return;askNotif()},1200);
+  };
+  function askNotif(){
+    const n=document.createElement("div");n.className="fpn";n.setAttribute("role","dialog");n.setAttribute("aria-label","Turn on notifications");
+    n.innerHTML=`<div class="sheet"><div class="bell">${I("alerts")}</div><h3>Know when your pot is on the way</h3><p>We only send what matters to your order.</p>
+      <div class="nlist"><div>${I("bag")}Shopper has started your basket</div><div>${I("delivery")}Rider is close to you</div><div>${I("deals")}New deals in Spintex</div></div>
+      <button class="ok" data-n="ok">Allow notifications</button><button class="later" data-n="later">Not now</button></div>`;
+    scr.appendChild(n);
+    const end=ok=>{ls("fp_notif_asked","1");n.classList.add("out");setTimeout(()=>n.remove(),300);if(ok){try{FP.push.enable()}catch(_){}}ready()};
+    n.addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(b)end(b.dataset.n==="ok");else if(e.target===n)end(false)});
+  }
+  function ready(){
+    const d=document.createElement("div");d.className="fpd";const col=["#E5341D","#FFC52E","#121212","#FFF4E0"];
+    d.innerHTML=`<div class="conf">${reduce?"":Array.from({length:36},(_,k)=>`<i style="left:${Math.random()*100}%;background:${col[k%4]};animation-delay:${Math.random()*.6}s"></i>`).join("")}</div>${I("done")}<h2>You're all set</h2><p>Let's fill your pot.</p>`;
+    scr.appendChild(d);const gone=()=>{d.classList.add("out");setTimeout(()=>d.remove(),420)};d.addEventListener("click",gone);setTimeout(gone,1600);
+  }
 })();
 </script>
 </body>
