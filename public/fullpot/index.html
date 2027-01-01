@@ -755,6 +755,19 @@ button:active:not(:disabled),.opt:active,.kci:active{transform:scale(.97)}
 .hplus b{display:block;font-size:19px;font-weight:800;line-height:1.15;margin-top:4px}.hplus em{display:block;font-style:normal;font-size:13px;color:#E8E1D8;margin-top:5px}
 .hplus i{display:inline-block;font-style:normal;margin-top:10px;background:var(--yel);color:#121212;font-weight:800;font-size:13px;padding:7px 14px;border-radius:99px}
 .hplus img{width:120px;height:120px;object-fit:contain;margin-right:-26px;flex:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.35))}
+.alc{min-height:calc(100vh + 8px);margin:-8px -18px -120px;padding:18px 24px 40px;color:#fff;display:flex;flex-direction:column;align-items:center;text-align:center;background:radial-gradient(60% 40% at 100% 0%,rgba(255,197,46,.5) 0%,rgba(255,197,46,0) 100%),radial-gradient(70% 40% at 0% 100%,rgba(255,197,46,.3) 0%,rgba(255,197,46,0) 100%),linear-gradient(180deg,#EE4A2A 0%,#C92A15 100%)}
+.alc-top{align-self:flex-start}
+.alc-pin{position:relative;width:120px;height:120px;margin:12vh 0 18px;display:grid;place-items:center}.alc-pin svg{width:92px;height:92px;filter:drop-shadow(0 12px 16px rgba(0,0,0,.3));animation:alcb 1.6s ease-in-out infinite}
+.alc-pin i{position:absolute;bottom:6px;left:50%;width:54px;height:12px;margin-left:-27px;border-radius:50%;background:rgba(0,0,0,.22);animation:alcs 1.6s ease-in-out infinite}
+@keyframes alcb{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}@keyframes alcs{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.75);opacity:.6}}
+@media (prefers-reduced-motion:reduce){.alc-pin svg,.alc-pin i{animation:none}}
+.alc h1{font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:0;color:#fff}
+.alc p{font-size:16px;line-height:1.45;opacity:.92;max-width:320px;margin:10px 0 0}
+.alc-msg{margin-top:16px;background:rgba(0,0,0,.22);border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;max-width:340px}
+.alc-btns{margin-top:auto;padding-top:28px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px}
+.alc-p{height:58px;border:0;border-radius:18px;background:var(--yel);color:#121212;font-weight:800;font-size:17px;box-shadow:0 10px 22px rgba(0,0,0,.2)}.alc-p[disabled]{opacity:.8}
+.alc-s{height:54px;border:2px solid rgba(255,255,255,.7);border-radius:18px;background:none;color:#fff;font-weight:800;font-size:16px}
+.alc-t{height:44px;border:0;background:none;color:#FFE3DC;font-weight:700;font-size:15px}
 </style>
 <link rel="stylesheet" href="css/icons.css">
 </head>
@@ -1150,6 +1163,17 @@ function savedView(){
   ${L.length?`<p class="khint">Meals you saved. Prices are for ${S.servings} people and include delivery.</p><div class="hgrid">${L.map(m=>mcard(mealX(m))).join("")}</div>`
    :`<div class="hempty"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg><b>No saved meals yet</b>Tap the heart on any meal to keep it here.<br><button class="btn2" data-go="home" style="margin-top:16px">See meals</button></div>`}
   <div style="height:16px"></div>`}
+function askLoc(){
+  const ok=S.loc&&S.loc.src==="gps",msg=S.locMsg||"";
+  return `<div class="alc"><div class="alc-top"><span class="hlg"><img src="img/fp-logo.svg" alt="FULLPOT"></span></div>
+  <div class="alc-pin" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 4C20.4 4 11 13.4 11 25c0 15.8 21 35 21 35s21-19.2 21-35C53 13.4 43.6 4 32 4z" fill="#FFC52E"/><circle cx="32" cy="25" r="8.5" fill="#E5341D"/></svg><i></i></div>
+  <h1>${ok?"Got you ✓":"Where should we deliver?"}</h1>
+  <p>${ok?esc(S.loc.label)+". Showing prices for your area.":`FULLPOT delivers in ${esc(zoneName())}. Share your location so we show the right prices and rider fee.`}</p>
+  ${msg&&!ok?`<div class="alc-msg">${esc(msg)}</div>`:""}
+  <div class="alc-btns">${ok?`<button class="alc-p" data-act="locdone">Continue</button>`:`<button class="alc-p" data-act="locgo"${S.locBusy?" disabled":""}>${S.locBusy?"Finding you…":"Use my location"}</button>
+   <button class="alc-s" data-act="locpick">Choose my address</button><button class="alc-t" data-act="locdone">Not now</button>`}</div></div>`}
+function locGo(){S.locBusy=true;S.locMsg="";render();locate(found=>{S.locBusy=false;render();if(found)setTimeout(()=>{if(S.tab==="askloc")locDone()},900)})}
+function locDone(){try{sessionStorage.setItem("fp_loc_asked","1")}catch(_){}const n=S.locNext||"home";S.locNext=null;S.locMsg="";go(S.user?n:"onboard")}
 function hlab(){const a=S.addresses.find(x=>x.def);return a&&(!S.loc||S.loc.src==="addr")?a.label+", "+AREAS[a.area][0]:here().label}
 const MIC=window.SpeechRecognition||window.webkitSpeechRecognition;
 function voiceSearch(){if(!MIC)return;try{const r=new MIC();r.lang="en-GH";r.interimResults=false;r.maxAlternatives=1;toast("Say the meal you want to cook");
@@ -1611,6 +1635,9 @@ function flowSubmit(e){
 function flowClick(e){
   const t=e.target.closest("button");if(!t)return false;const d=t.dataset;
   const a=d.act;
+  if(a==="locgo"){locGo();return true}
+  if(a==="locdone"){locDone();return true}
+  if(a==="locpick"){try{sessionStorage.setItem("fp_loc_asked","1")}catch(_){}S.locNext=null;if(!S.user){go("onboard");return true}go("where");return true}
   if(a==="next"){S.onb++;render();return true}
   if(a==="skip"){S.onb=2;render();return true}
   if(a==="signup"||a==="login"){pend={mode:a,name:pend?.name||"",phone:pend?.phone||""};go("signup");return true}
@@ -1648,11 +1675,11 @@ function flowClick(e){
   if(d.go){if(["addrs","pays"].includes(d.go)&&S.tab==="checkout")ret="checkout";else if(["addrs","pays","notif"].includes(d.go)&&S.tab==="account")ret="account";else if(d.go==="notif")ret=S.tab;}
   return false;
 }
-const FLOW={deals:dealsView,saved:savedView,note:noteView,meal:mealView,protein:protView,onboard,signup,otp,account,datap,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite,plus,change};
+const FLOW={askloc:askLoc,deals:dealsView,saved:savedView,note:noteView,meal:mealView,protein:protView,onboard,signup,otp,account,datap,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite,plus,change};
 
 function render(){
   const c=cur();const v=$("view"),f=$("float");
-  if(!S.user&&!AUTH.includes(S.tab))S.tab="onboard";
+  if(!S.user&&!AUTH.includes(S.tab)&&S.tab!=="askloc")S.tab="onboard";
   const tab=S.tab;
   {const tc=document.querySelector("meta[name=theme-color]");if(tc)tc.content="#e5361f"}
   v.innerHTML=FLOW[tab]?FLOW[tab]():tab==="assist"?assist():tab==="where"?where():tab==="home"?home(c):tab==="basket"?basket(c):tab==="checkout"?checkout(c):tab==="track"?track():orders();
@@ -1664,13 +1691,13 @@ function render(){
    :tab==="assist"?`<form class="askf" id="askf"><input id="q" autocomplete="off" placeholder="Ask about meals, budget or recipes" aria-label="Message FULLPOT AI">${busy?`<button type="button" id="stop" aria-label="Stop">■</button>`:`<button aria-label="Send">↑</button>`}</form>`
    :tab==="checkout"&&c?(S.addresses.length?`<button class="fab" id="place"><span>Place order<small>MoMo, card or cash at the door</small></span><span>${gh(c.tot)}</span></button>`:`<button class="fab" data-ea="-1"><span>Add your address<small>We need it to deliver</small></span><span>${gh(c.tot)}</span></button>`):"";
   const act=tab==="meal"||tab==="protein"||tab==="checkout"||tab==="basket"?"home":tab==="track"||tab==="change"?"orders":tab==="where"||tab==="notif"||tab==="note"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus","datap"].includes(tab)?"account":tab;
-  $("tabs").hidden=AUTH.includes(tab)||(tab==="addrform"&&firstAddr);
+  $("tabs").hidden=AUTH.includes(tab)||tab==="askloc"||(tab==="addrform"&&firstAddr);
   const nlive=S.orders.filter(o=>o.stage<4&&!o.cancelled).length;
   $("tabs").innerHTML=[["home","Home"],["deals","Deals"],["assist","Ask AI"],["saved","Saved"],["orders","Orders"]].map(([k,t])=>`<button data-go="${k}" aria-label="${t}"${act===k?' aria-current="page"':""}>${NAVI[k]}<span class="tl2">${t}</span>${k==="orders"&&nlive?`<span class="badge">${nlive}</span>`:""}</button>`).join("");
   FP.saved(S,tab);
 }
-function locate(){
-  const done=m=>{S.locMsg=m;render()};
+function locate(cb){
+  const done=m=>{S.locMsg=m;render();if(cb)cb(!!(S.loc&&S.loc.src==="gps"))};
   if(!navigator.geolocation)return done("This device can't share its location. Choose your area below.");
   S.locMsg="Finding you…";render();
   try{navigator.geolocation.getCurrentPosition(p=>{const {latitude:lat,longitude:lng,accuracy:acc}=p.coords;
@@ -1758,6 +1785,10 @@ let rt;scr.addEventListener("input",e=>{const t=e.target;
 const tick=()=>{const d=new Date();$("clock").textContent=d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")};tick();setInterval(tick,30000);
 const start=d=>{if(d&&d.meals)Object.assign(S,d);const qs=new URLSearchParams(location.search);
   if(qs.has("help")&&S.user)S.tab="help";
+  // Every time the app opens, ask where to deliver first (once per opening).
+  let asked=false;try{asked=sessionStorage.getItem("fp_loc_asked")==="1"}catch(_){}
+  if(!asked&&!qs.has("help")&&!qs.has("nid")&&!qs.has("nt")&&["home","onboard"].includes(S.tab||"home")){S.locNext=S.user?"home":"onboard";S.tab="askloc";S.locMsg="";S.locBusy=false;
+    try{navigator.permissions&&navigator.permissions.query({name:"geolocation"}).then(r=>{if(r.state==="granted"&&S.tab==="askloc")locGo()}).catch(()=>{})}catch(_){}}
   if(qs.has("help")||qs.has("nid")||qs.has("nt"))history.replaceState(null,"",location.pathname);
   render();
   if(S.user&&qs.get("nid"))openNote({nid:qs.get("nid")});else if(S.user&&qs.get("nt"))openNote({title:qs.get("nt"),body:qs.get("nb")||"",kind:"update"})};
