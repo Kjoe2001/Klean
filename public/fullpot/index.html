@@ -768,6 +768,19 @@ button:active:not(:disabled),.opt:active,.kci:active{transform:scale(.97)}
 .alc-p{height:58px;border:0;border-radius:18px;background:var(--yel);color:#121212;font-weight:800;font-size:17px;box-shadow:0 10px 22px rgba(0,0,0,.2)}.alc-p[disabled]{opacity:.8}
 .alc-s{height:54px;border:2px solid rgba(255,255,255,.7);border-radius:18px;background:none;color:#fff;font-weight:800;font-size:16px}
 .alc-t{height:44px;border:0;background:none;color:#FFE3DC;font-weight:700;font-size:15px}
+/* Welcome slides with brand icons */
+.obflow{display:flex;align-items:flex-start;justify-content:space-between;gap:2px;margin:22px 0 8px;background:rgba(0,0,0,.16);border-radius:22px;padding:14px 10px}
+.obflow span{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;min-width:0}.obflow .bi{width:46px;height:46px;background:#FFF4E0;border-radius:14px;padding:5px}
+.obflow small{font-size:12px;font-weight:800;color:#fff;text-align:center;line-height:1.15}.obar{color:var(--yel);font-size:18px;margin-top:12px;flex:none}
+.obh{font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:18px 0 6px}
+.obsteps{display:flex;flex-direction:column;gap:10px;margin:12px 0 14px}
+.obst{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px 14px;position:relative}
+.obst .bi{width:44px;height:44px;flex:none}.obst b{display:block;font-size:16px;font-weight:800}.obst small{display:block;color:var(--mut);font-size:13.5px;line-height:1.35;margin-top:2px}
+.obn{position:absolute;top:-7px;left:-7px;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:12.5px;font-weight:900;display:grid;place-items:center;border:2px solid var(--bg)}
+/* Floating bottom bar with rounded edges */
+.tabs{left:12px!important;right:12px!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;border-radius:26px!important;border:1px solid var(--line)!important;box-shadow:0 10px 30px rgba(18,18,18,.14)!important;padding:4px 4px!important;min-height:64px;overflow:visible}
+.tabs button[aria-current=page]::before{top:auto;bottom:2px;width:6px;height:6px;margin-left:-3px;border-radius:50%}
+.tabs [data-go=deals]{margin:4px 3px!important}
 </style>
 <link rel="stylesheet" href="css/icons.css">
 </head>
@@ -1399,12 +1412,19 @@ const SLIDES=[
  ["Delivered in your slot.","Pick a delivery time that suits you. Partner stores pick and pack your ingredients, and you track the rider to your door.",`<svg viewBox="0 0 200 150" aria-hidden="true"><path d="M0 120h200" stroke="#e6ddd0" stroke-width="6"/><g transform="translate(55 52)"><circle cx="14" cy="62" r="13" fill="#17130f"/><circle cx="76" cy="62" r="13" fill="#17130f"/><circle cx="14" cy="62" r="5" fill="#fff"/><circle cx="76" cy="62" r="5" fill="#fff"/><path d="M14 62l18-30h30l14 30" fill="none" stroke="#ef4a23" stroke-width="8" stroke-linejoin="round"/><rect x="0" y="10" width="34" height="30" rx="5" fill="#ef4a23"/><rect x="4" y="16" width="26" height="6" rx="2" fill="#fff" opacity=".6"/><circle cx="58" cy="6" r="10" fill="#ffc83d"/><path d="M52 18h14l6 16H48z" fill="#121212"/></g></svg>`],
 ];
 function onboard(){
-  const i=Math.min(S.onb,2),sl=SLIDES[i];
-  return `<div class="onb${i===0?" red":""}"><div class="obtop">${i===0?"<span></span>":`<span class="logo"><img src="img/fp-logo.svg" alt="FULLPOT"></span>`}${i<2?`<button class="ghost2" data-act="skip">Skip</button>`:""}</div>
-  ${i===0?`<img class="bigl" src="img/fp-logo.svg" alt="FULLPOT">`:`<div class="obart" >${i===1?`<img src="img/m-jollof.webp" alt="">`:`<img src="img/m-waakye.webp" alt="">`}</div>`}
-  <h2>${sl[0]}</h2><p class="obp">${sl[1]}</p>
-  <div class="obdots">${SLIDES.map((_,k)=>`<i class="${k===i?"on":""}"></i>`).join("")}</div>
-  ${i<2?`<button class="cta${i===0?" gold":""}" data-act="next">${i===0?"Get started":"Next"}</button>`:`<button class="cta" data-act="signup">Create account</button><button class="btn2" data-act="login">I already have an account</button>`}</div>`;
+  const i=Math.min(S.onb,2),ic=n=>BI(n,"dp");
+  const dots=`<div class="obdots">${[0,1,2].map(k=>`<i class="${k===i?"on":""}"></i>`).join("")}</div>`;
+  const top=`<div class="obtop">${i===0?"<span></span>":`<span class="logo"><img src="img/fp-logo.svg" alt="FULLPOT"></span>`}${i<2?`<button class="ghost2" data-act="skip">Skip</button>`:""}</div>`;
+  if(i===0)return `<div class="onb red">${top}<img class="bigl" src="img/fp-logo.svg" alt="FULLPOT">
+   <h2>Akwaaba. Let's stretch that money.</h2><p class="obp">FULLPOT buys all the ingredients for the meal you want to cook, inside your budget, and brings them to your door.</p>
+   <div class="obflow">${[["budget","Your money"],["meal","Your meal"],["basket","We shop"],["delivery","At your door"]].map(([n,t],k)=>`${k?'<b class="obar" aria-hidden="true">→</b>':""}<span>${ic(n)}<small>${t}</small></span>`).join("")}</div>
+   ${dots}<button class="cta gold" data-act="next">See how it works</button></div>`;
+  if(i===1)return `<div class="onb">${top}<h2 class="obh">How FULLPOT works</h2>
+   <div class="obsteps">${[["budget","Tell us your money","Say how much you have to spend, like GH₵200."],["meal","Pick a meal to cook","Jollof, waakye, banku and more. We work out every ingredient for the number of people eating."],["basket","Add your protein","Chicken, beef, goat or cow, by the half kilo. Only if you want it."],["delivery","We shop and deliver","Partner stores in Spintex pack your ingredients and a rider brings them to you."],["momo","Pay the easy way","Pay for the ingredients with MoMo, card or cash. Pay the rider fee to your rider at the door."]].map(([n,t,x],k)=>`<div class="obst"><span class="obn">${k+1}</span>${ic(n)}<span><b>${t}</b><small>${x}</small></span></div>`).join("")}</div>
+   ${dots}<button class="cta" data-act="next">Next</button></div>`;
+  return `<div class="onb">${top}<h2 class="obh">Made for people who cook</h2><p class="obp">Fresh ingredients. Small money.</p>
+   <div class="obsteps">${[["askai","Free cooking helper","Ask FULLPOT AI what to cook with your money or what you have at home."],["deals","Deals and Plus","See the cheapest meals, and join Plus to skip the FULLPOT fee."],["saved","Save your favourites","Tap the heart on a meal to find it again fast."],["location","Spintex first","We deliver in Spintex for now. More areas are coming."]].map(([n,t,x])=>`<div class="obst">${ic(n)}<span><b>${t}</b><small>${x}</small></span></div>`).join("")}</div>
+   ${dots}<button class="cta" data-act="signup">Create account</button><button class="btn2" data-act="login">I already have an account</button></div>`;
 }
 function signup(){
   const login=pend&&pend.mode==="login";
