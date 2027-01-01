@@ -275,6 +275,10 @@ input[type=range]{width:100%;accent-color:var(--yel);height:28px}
 .av.big{width:60px;height:60px;font-size:20px}
 .list{background:var(--card);border-radius:22px;margin-top:12px;box-shadow:0 1px 0 var(--line);overflow:hidden}
 .row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:14px 16px;border-bottom:1px solid var(--line);min-height:56px}
+a.row{color:inherit;text-decoration:none}
+.chk a{color:var(--red);font-weight:700}
+.delbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:16px 0}.delbox p{color:var(--mut);font-size:14px;margin:6px 0 4px}
+.danger{color:#b3261e!important;border-color:#f1c4bd!important}.cta.danger{background:#b3261e;color:#fff!important}
 .row:last-child{border-bottom:0}.row>span:not(.ra):not(.nd){flex:1}
 .row b{display:block;font-size:14.5px}.row small{display:block;color:var(--mut);font-size:12.5px}
 .ra{display:flex;gap:6px}.car.r{rotate:-45deg;margin:0}
@@ -1247,7 +1251,7 @@ function signup(){
   <p class="obp">${login?"Enter the phone number you signed up with. We'll text you a code.":"Sign up with your phone number. We'll text you a 6-digit code to confirm it."}</p>
   ${login?"":`<label class="f">Full name<input id="su_name" autocomplete="name" required placeholder="Ama Mensah" value="${esc(pend?.name||"")}"></label>`}
   <label class="f">Phone number<span class="ph"><b>+233</b><input id="su_phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="24 555 0123" value="${esc(pend?.phone||"")}"></span></label>
-  ${login?"":`<label class="chk"><input type="checkbox" id="su_terms"> I agree to the Terms of Service and Privacy Policy</label>`}
+  ${login?"":`<label class="chk"><input type="checkbox" id="su_terms"> I agree to the <a href="/fullpot/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/fullpot/privacy" target="_blank" rel="noopener">Privacy Policy</a></label>`}
   <p class="err" id="su_err" role="alert"></p>
   <button class="cta">Send code</button>
   <button type="button" class="btn2" data-act="${login?"signup":"login"}">${login?"New here? Create an account":"Already have an account? Log in"}</button>
@@ -1266,7 +1270,7 @@ function otp(){
   </form>`;
 }
 function account(){
-  const u=S.user,rows=[["profile","Profile",u.email||"Add your email"],["addrs","Saved addresses",S.addresses.length+" saved"],["pays","Payment methods",S.pays.length?S.pays.length+" wallet"+(S.pays.length>1?"s":""):"Add mobile money"],["prefs","Food preferences",S.prefs.avoid.length?"Avoiding "+S.prefs.avoid.length:"No restrictions"],["notifset","Notifications",S.prefs.notif.orders?"Order updates on":"Order updates off"],["help","Help and support","FAQs, report a problem"],["invite","Invite friends","Give GH₵20, get GH₵20"]];
+  const u=S.user,rows=[["profile","Profile",u.email||"Add your email"],["addrs","Saved addresses",S.addresses.length+" saved"],["pays","Payment methods",S.pays.length?S.pays.length+" wallet"+(S.pays.length>1?"s":""):"Add mobile money"],["prefs","Food preferences",S.prefs.avoid.length?"Avoiding "+S.prefs.avoid.length:"No restrictions"],["notifset","Notifications",S.prefs.notif.orders?"Order updates on":"Order updates off"],["help","Help and support","FAQs, report a problem"],["datap","Privacy and your data","Download or delete your data"]];
   rows.unshift(["plus","FULLPOT Plus",isMember()?"Member until "+new Date(u.plus).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):`${gh0(REV.plus_price)} a month · free service fee, cheaper slots`]);
   return `<div class="hdr"><b style="font-size:22px">Account</b><button class="bell" data-go="notif" aria-label="Notifications">${icon.bell}${unread()?`<span class="badge">${unread()}</span>`:""}</button></div>
   <div class="prof"><div class="av big">${initials(u.name)}</div><div><b>${esc(u.name)}</b><small>${esc(fmtPhone(u.phone))}</small><small>${S.orders.length} order${S.orders.length===1?"":"s"} · member since ${esc(u.since)}</small></div></div>
@@ -1274,6 +1278,26 @@ function account(){
   ${window.FPInstall?FPInstall.card("settings",{bg:"var(--red)",icon:"img/icon-192.png",btn:"#ffc52e",margin:"14px 0"}):""}
   <button class="btn2 out" data-act="logout">Log out</button>
   <p class="demo">FULLPOT · version 1.0</p>`;
+}
+let delSent=false;
+function datap(){
+  return `${back("account","Privacy and your data")}
+  <div class="list">
+  <a class="row" href="/fullpot/privacy" target="_blank" rel="noopener"><span><b>Privacy Policy</b><small>What we collect, why, and who sees it</small></span><i class="car r"></i></a>
+  <a class="row" href="/fullpot/terms" target="_blank" rel="noopener"><span><b>Terms of Service</b><small>Prices, refunds and delivery</small></span><i class="car r"></i></a>
+  <a class="row" href="/api/fullpot/me/export" download="fullpot-my-data.json"><span><b>Download my data</b><small>Your profile, addresses, orders and messages</small></span><i class="car r"></i></a>
+  </div>
+  <div class="delbox"><b>Delete my account</b>
+  <p>This removes your name, phone number, addresses, preferences and messages for good. Order amounts are kept without your details, as tax law requires.</p>
+  ${delSent?`<form id="delf" class="auth" novalidate>
+  <p class="obp">Enter the 6-digit code we sent to <b>${esc(fmtPhone(S.user.phone))}</b>.</p>
+  <input id="del_code" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="6-digit code">
+  <label class="chk"><input type="checkbox" id="del_sure"> I understand this can't be undone.</label>
+  <p class="err" id="del_err" role="alert"></p>
+  <button class="cta danger">Delete my account</button>
+  <button type="button" class="btn2" data-act="delcancel">Keep my account</button></form>`
+  :`<p class="err" id="del_err" role="alert"></p><button class="btn2 out danger" data-act="delsend">Delete my account</button>`}
+  </div>`;
 }
 function profile(){const u=S.user;
   return `${back("account","Profile")}<form id="prof" class="auth">
@@ -1406,8 +1430,13 @@ function rateCard(o){
 function verifyPhone(v){const d=v.replace(/\D/g,"").replace(/^233/,"").replace(/^0/,"");return /^[235]\d{8}$/.test(d)?d:null}
 function startOtp(){otpEnds=Date.now()+30000;clearInterval(otpTick);otpTick=setInterval(()=>{const b=$("resend");if(!b){clearInterval(otpTick);return}const l=Math.max(0,Math.ceil((otpEnds-Date.now())/1000));b.disabled=!!l;b.textContent=l?`Resend code in ${l}s`:"Resend code";if(!l)clearInterval(otpTick)},1000)}
 function flowSubmit(e){
-  const id=e.target.id;if(!["suf","otpf","addrf","prof","payf","ratef","helpf"].includes(id))return;e.preventDefault();
+  const id=e.target.id;if(!["suf","otpf","addrf","prof","payf","ratef","helpf","delf"].includes(id))return;e.preventDefault();
   const err=(k,m)=>{$(k).textContent=m};
+  if(id==="delf"){const v=$("del_code").value.replace(/\D/g,"");if(v.length<6)return err("del_err","Enter the 6-digit code from the text.");
+    if(!$("del_sure").checked)return err("del_err","Tick the box to confirm.");
+    const b=e.target.querySelector("button.cta");b.disabled=true;
+    FP.deleteAccount(v).then(r=>{b.disabled=false;if(r.error)return err("del_err",r.error);delSent=false;
+      S.user=null;S.known=null;S.orders=[];S.addresses=[];S.pays=[];S.inbox=[];S.onb=2;go("onboard");toast("Your account has been deleted.")});return}
   if(id==="suf"){const login=pend?.mode==="login",ph=verifyPhone($("su_phone").value);
     const name=login?"":$("su_name").value.trim();
     if(!login&&name.length<2)return err("su_err","Please enter your name.");
@@ -1447,6 +1476,8 @@ function flowClick(e){
   if(a==="resend"){FP.sendOtp(pend||{}).then(r=>{if(r.error)return toast(r.error);if(pend)pend.test=r.code||"";startOtp();toast(r.code?"Test code: "+r.code:"New code sent");render()});return true}
   if(a==="joinplus"){FP.joinPlus();return true}
   if(a==="logout"){FP.logout();S.user=null;S.known=null;S.orders=[];S.addresses=[];S.pays=[];S.inbox=[];S.onb=2;go("onboard");return true}
+  if(a==="delsend"){t.disabled=true;FP.sendDelCode().then(r=>{t.disabled=false;if(r.error){const e=$("del_err");if(e)e.textContent=r.error;return}delSent=true;if(r.code)toast("Test code: "+r.code);render();setTimeout(()=>{const i=$("del_code");if(i)i.focus()},50)});return true}
+  if(a==="delcancel"){delSent=false;render();return true}
   if(a==="readall"){S.inbox.forEach(n=>n.read=true);render();return true}
   if(a==="deladdr"){S.addresses.splice(editAddr,1);if(S.addresses.length&&!S.addresses.some(x=>x.def))S.addresses[0].def=true;editAddr=-1;toast("Address deleted");go("addrs");return true}
   if(a==="cancel"){const o=S.orders[0];FP.cancel(o).then(ok=>{if(!ok)return;o.cancelled=true;note("Order "+o.id+" cancelled",o.payStatus==="paid"?"Your refund is on its way.":"Nothing was charged.");render()});return true}
@@ -1472,7 +1503,7 @@ function flowClick(e){
   if(d.go){if(["addrs","pays"].includes(d.go)&&S.tab==="checkout")ret="checkout";else if(["addrs","pays","notif"].includes(d.go)&&S.tab==="account")ret="account";else if(d.go==="notif")ret=S.tab;}
   return false;
 }
-const FLOW={note:noteView,meal:mealView,protein:protView,onboard,signup,otp,account,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite,plus,change};
+const FLOW={note:noteView,meal:mealView,protein:protView,onboard,signup,otp,account,datap,profile,addrs,addrform,pays,prefs,notifset,notif,help,invite,plus,change};
 
 function render(){
   const c=cur();const v=$("view"),f=$("float");
@@ -1486,7 +1517,7 @@ function render(){
    :tab==="meal"?(S.meals.includes(S.cur)?`<button class="fab" data-go="basket"><span>In your basket ✓<small>For ${ppl(S.cur)} ${ppl(S.cur)===1?"person":"people"} · tap to view</small></span><span>${c?gh(c.tot):""}</span></button>`:`<button class="fab" data-addm="${S.cur}"><span>Add to basket<small>For ${S.pick||S.servings} ${(S.pick||S.servings)===1?"person":"people"}</small></span><span>+${gh(mealAdds(S.cur,S.pick||S.servings))}</span></button>`)
    :tab==="assist"?`<form class="askf" id="askf"><input id="q" autocomplete="off" placeholder="Ask about meals, budget or recipes" aria-label="Message FULLPOT AI">${busy?`<button type="button" id="stop" aria-label="Stop">■</button>`:`<button aria-label="Send">↑</button>`}</form>`
    :tab==="checkout"&&c?(S.addresses.length?`<button class="fab" id="place"><span>Place order<small>MoMo, card or cash at the door</small></span><span>${gh(c.tot)}</span></button>`:`<button class="fab" data-ea="-1"><span>Add your address<small>We need it to deliver</small></span><span>${gh(c.tot)}</span></button>`):"";
-  const act=tab==="meal"?"home":tab==="protein"?"basket":tab==="checkout"?"basket":tab==="track"||tab==="change"?"orders":tab==="where"||tab==="notif"||tab==="note"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus"].includes(tab)?"account":tab;
+  const act=tab==="meal"?"home":tab==="protein"?"basket":tab==="checkout"?"basket":tab==="track"||tab==="change"?"orders":tab==="where"||tab==="notif"||tab==="note"?"home":["profile","addrs","addrform","pays","prefs","notifset","help","invite","plus","datap"].includes(tab)?"account":tab;
   $("tabs").hidden=AUTH.includes(tab)||(tab==="addrform"&&firstAddr);
   $("tabs").innerHTML=[["home","Home"],["assist","Ask AI"],["basket","Basket"],["orders","Orders"],["account","Account"]].map(([k,t])=>`<button data-go="${k}" aria-label="${t}"${k==="basket"?' class="cart"':""}${act===k?' aria-current="page"':""}>${k==="basket"?icon.cart:icon[k]}<span class="tl2">${t}</span>${k==="basket"&&c?`<span class="badge">${c.count}</span>`:""}</button>`).join("");
   FP.saved(S,tab);

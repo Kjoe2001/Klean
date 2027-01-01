@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delete your FULLPOT account</title>
+<meta name="theme-color" content="#0f3b2c">
+<link rel="icon" href="/fullpot/img/icon-192.png">
+<link rel="stylesheet" href="/fullpot/legal/legal.css">
+</head>
+<body>
+<header><div class="in">
+  <a class="home" href="/fullpot"><img src="/fullpot/img/fp-logo.svg" alt="FULLPOT"></a>
+  <h1>Delete your FULLPOT account</h1>
+  <p>You can do this here, without the app.</p>
+</div></header>
+<main>
+
+<section>
+  <h2>What happens when you delete</h2>
+  <ul>
+    <li><b>Deleted straight away:</b>
+      <ul>
+        <li>your name, phone number and email</li>
+        <li>saved addresses, map pins, budget and food preferences</li>
+        <li>notifications and messages</li>
+        <li>call records</li>
+        <li>your help messages and photos</li>
+        <li>the device and IP details linked to you</li>
+      </ul>
+    </li>
+    <li><b>Kept, without your name, phone number or address:</b> order and payment amounts, because tax and accounting law requires them.</li>
+    <li>If an order is still on its way, wait until it is delivered, then delete.</li>
+    <li>This can't be undone. You can make a new account later with the same number.</li>
+  </ul>
+  <p class="mut">In the app you can also go to <b>Account → Privacy and your data → Delete my account</b>.</p>
+</section>
+
+<section id="box">
+  <h2>Confirm it's you</h2>
+  <form id="f1" novalidate>
+    <label for="ph">Phone number on your FULLPOT account</label>
+    <div class="ph"><b>+233</b><input id="ph" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="24 555 0123"></div>
+    <p class="err" id="e1" role="alert"></p>
+    <button id="b1">Text me a code</button>
+  </form>
+  <form id="f2" novalidate hidden>
+    <p>We sent a 6-digit code to <b id="shown"></b>.</p>
+    <label for="code">Code</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+    <label class="chk"><input type="checkbox" id="sure"> I understand my FULLPOT account and personal data will be deleted for good.</label>
+    <p class="err" id="e2" role="alert"></p>
+    <button id="b2">Delete my account</button>
+    <button type="button" class="sec" id="back">Use a different number</button>
+  </form>
+  <div id="done" class="ok" hidden>Your FULLPOT account has been deleted. Thank you for cooking with us.</div>
+</section>
+
+<nav class="legal"><a href="/fullpot/privacy">Privacy Policy</a><a href="/fullpot/terms">Terms of Service</a><a href="/fullpot">Open FULLPOT</a></nav>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, phone = "";
+  function post(path, body) {
+    return fetch("/api/fullpot/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) j.error = j.error || "Something went wrong. Please try again."; return j; }); })
+      .catch(function () { return { error: "No connection. Check your internet and try again." }; });
+  }
+  $("f1").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var d = $("ph").value.replace(/\D/g, "").replace(/^233/, "").replace(/^0/, "");
+    if (!/^[235]\d{8}$/.test(d)) { $("e1").textContent = "Enter a Ghana mobile number, like 24 555 0123."; return; }
+    $("b1").disabled = true; $("e1").textContent = "";
+    post("otp/send", { phone: d, mode: "delete" }).then(function (r) {
+      $("b1").disabled = false;
+      if (r.error) { $("e1").textContent = r.error; return; }
+      phone = d; $("shown").textContent = "0" + d.slice(0, 2) + " " + d.slice(2, 5) + " " + d.slice(5);
+      $("f1").hidden = true; $("f2").hidden = false; $("code").focus();
+    });
+  });
+  $("back").addEventListener("click", function () { $("f2").hidden = true; $("f1").hidden = false; });
+  $("f2").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = $("code").value.replace(/\D/g, "");
+    if (c.length !== 6) { $("e2").textContent = "Enter the 6-digit code from the text."; return; }
+    if (!$("sure").checked) { $("e2").textContent = "Tick the box to confirm."; return; }
+    $("b2").disabled = true; $("e2").textContent = "";
+    post("account/delete", { phone: phone, code: c }).then(function (r) {
+      $("b2").disabled = false;
+      if (r.error) { $("e2").textContent = r.error; return; }
+      try { localStorage.removeItem("fp_state_v1"); } catch (_) {}
+      $("f2").hidden = true; $("done").hidden = false;
+    });
+  });
+})();
+</script>
+</body>
+</html>

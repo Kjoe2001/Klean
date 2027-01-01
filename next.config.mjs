@@ -24,6 +24,9 @@ const nextConfig = {
       { source: '/fullpot/admin', destination: '/fullpot/admin/index.html' },
       { source: '/fullpot/rider', destination: '/fullpot/rider/index.html' },
       { source: '/fullpot/partner', destination: '/fullpot/partner/index.html' },
+      { source: '/fullpot/privacy', destination: '/fullpot/legal/privacy.html' },
+      { source: '/fullpot/terms', destination: '/fullpot/legal/terms.html' },
+      { source: '/fullpot/delete-account', destination: '/fullpot/legal/delete.html' },
     ];
   },
   async headers() {

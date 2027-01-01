@@ -50,7 +50,9 @@ function setCookie(res: NextResponse, name: string, value: string, maxAge: numbe
   res.cookies.set(name, value, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge });
   return res;
 }
-const ipOf = (req: NextRequest) => (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+const ipOf = (req: NextRequest) => (req.headers.get('x-vercel-forwarded-for') || req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for') || '').split(',')[0].trim().slice(0, 64) || 'unknown';
+const emailOk = (e: string) => e === '' || /^[^\s@<>"']{1,64}@[^\s@<>"']+\.[a-z]{2,}$/i.test(e);
+const TERMS_V = '2027-01-01';
 const phoneOk = (p: Any) => typeof p === 'string' && /^[235]\d{8}$/.test(p);
 const str = (v: Any, max = 200) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, max);
 const hashCode = (phone: string, code: string) => crypto.createHmac('sha256', secret()).update(phone + ':' + code).digest('hex');
@@ -60,7 +62,7 @@ async function customer(req: NextRequest, sb: Any, required = true) {
   const s = verify(req.cookies.get(CUST)?.value);
   if (!s || s.t !== 'c') { if (required) fail(401, 'Please sign in again.'); return null; }
   const { data } = await sb.from('customers').select('*').eq('id', s.id).maybeSingle();
-  if (!data) { if (required) fail(401, 'Please sign in again.'); return null; }
+  if (!data || data.deleted_at) { if (required) fail(401, 'Please sign in again.'); return null; }
   if (data.blocked) fail(403, 'This account is on hold. Please contact FullPot support.');
   return data;
 }
@@ -795,7 +797,11 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     if (o && new URL(o).host !== req.headers.get('host')) fail(403, 'Bad origin');
     if (!(req.headers.get('content-type') || '').includes('application/json')) fail(415, 'JSON only');
   }
-  const body: Any = method === 'POST' || method === 'PUT' ? await req.json().catch(() => ({})) : {};
+  const raw = method === 'POST' || method === 'PUT' ? await req.text().catch(() => '') : '';
+  if (raw.length > 2_000_000) fail(413, 'Request too large');
+  let body: Any = {};
+  try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
   const q = req.nextUrl.searchParams;
 
   if (route === 'health') {
@@ -837,6 +843,10 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   if (route === 'otp/send' && method === 'POST') {
     const phone = str(body.phone, 20);
     if (!phoneOk(phone)) fail(400, 'Enter a Ghana mobile number, like 24 555 0123.');
+    if (str(body.mode, 10) === 'delete') {
+      const { data: ex } = await sb.from('customers').select('id').eq('phone', phone).is('deleted_at', null).maybeSingle();
+      if (!ex) fail(404, 'No FULLPOT account uses this number.');
+    }
     if (await countSince(sb, 'otps', 'phone', phone, 0.5)) fail(429, 'Please wait 30 seconds before asking for another code.');
     if (await countSince(sb, 'otps', 'phone', phone, 60) >= 5) fail(429, 'Too many codes for this number. Try again in an hour.');
     if (await countSince(sb, 'otps', 'ip', ip, 60) >= 20) fail(429, 'Too many attempts. Try again later.');
@@ -864,7 +874,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     let { data: c } = await sb.from('customers').select('*').eq('phone', phone).maybeSingle();
     const isNew = !c;
     if (!c) {
-      const ins = await sb.from('customers').insert({ phone, name: str(body.name || otp.name, 80) || 'FullPot customer' }).select('*').single();
+      const ins = await sb.from('customers').insert({ phone, name: str(body.name || otp.name, 80) || 'FullPot customer', consent_at: new Date().toISOString(), terms_v: TERMS_V }).select('*').single();
       c = ins.data;
     } else if (c.blocked) fail(403, 'This account is on hold. Please contact FullPot support.');
     else await sb.from('customers').update({ last_seen: new Date().toISOString() }).eq('id', c.id);
@@ -888,10 +898,45 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   if (route === 'me' && method === 'POST') {
     const c = await customer(req, sb);
     const name = str(body.name, 80).trim(), email = str(body.email, 120).trim();
+    if (!emailOk(email)) fail(400, 'That email address does not look right.');
     const state = body.state && typeof body.state === 'object' ? body.state : c.state;
     if (tooBig(state, 60000)) fail(413, 'Profile too large');
     await sb.from('customers').update({ name: name.length >= 2 ? name : c.name, email, state, last_seen: new Date().toISOString() }).eq('id', c.id);
     return json({ ok: true });
+  }
+
+  /* ----- Your data: download a copy, or delete the account (Data Protection Act 2012, Google Play) ----- */
+  if (route === 'me/export' && method === 'GET') {
+    const c = await customer(req, sb);
+    const [{ data: orders }, { data: support }, { data: inbox }, { data: plus }] = await Promise.all([
+      sb.from('orders').select('id,created_at,stage,cancelled,total,pay_method,pay_status,slot,address,landmark,lat,lng,meals,items,rating,delivered_at').eq('customer_id', c.id).order('created_at', { ascending: false }),
+      sb.from('support').select('id,created_at,category,message,status,order_id').eq('customer_id', c.id),
+      sb.from('inbox').select('title,body,created_at,read_at').eq('customer_id', c.id),
+      sb.from('plus_payments').select('ref,amount,months,created_at').eq('customer_id', c.id)]);
+    await logEvent(sb, { type: 'data_export', customer_id: c.id, ip, ua });
+    const out = { exported_at: new Date().toISOString(), note: 'Your FULLPOT data. Saved addresses, budget and preferences are in "app_state".',
+      profile: { name: c.name, phone: '+233' + c.phone, email: c.email, joined: c.created_at, last_seen: c.last_seen, consent_at: c.consent_at, plus_until: c.plus_until },
+      app_state: c.state || {}, orders: orders || [], support: support || [], messages: inbox || [], plus_payments: plus || [] };
+    return new NextResponse(JSON.stringify(out, null, 2), { headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="fullpot-my-data.json"', 'Cache-Control': 'no-store' } });
+  }
+  if (route === 'account/delete' && method === 'POST') {
+    // Works from the app (signed in) and from the web page /fullpot/delete-account: both confirm with a fresh SMS code.
+    const me = await customer(req, sb, false);
+    const phone = me ? me.phone : str(body.phone, 20), code = str(body.code, 10).replace(/\D/g, '');
+    if (!phoneOk(phone)) fail(400, 'Enter a Ghana mobile number.');
+    const { data: otp } = await sb.from('otps').select('*').eq('phone', phone).eq('used', false).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (!otp || new Date(otp.expires_at) < new Date()) fail(400, 'That code has expired. Ask for a new one.');
+    if (otp.attempts >= 5) fail(429, 'Too many wrong codes. Ask for a new one.');
+    if (otp.code_hash !== hashCode(phone, code)) { await sb.from('otps').update({ attempts: otp.attempts + 1 }).eq('id', otp.id); fail(400, "That code isn't right. Check the text and try again."); }
+    await sb.from('otps').update({ used: true }).eq('id', otp.id);
+    const { data: c } = await sb.from('customers').select('id').eq('phone', phone).is('deleted_at', null).maybeSingle();
+    if (!c) fail(404, 'No FULLPOT account uses this number.');
+    const { count } = await sb.from('orders').select('id', { count: 'exact', head: true }).eq('customer_id', c.id).eq('cancelled', false).lt('stage', 4).in('pay_status', ['paid', 'cash']);
+    if (count) fail(409, 'You have an order on its way. Once it is delivered (or cancelled) you can delete your account.');
+    const { error } = await sb.rpc('forget_customer', { p_id: c.id });
+    if (error) fail(500, "We couldn't delete the account. Please try again or contact support.");
+    await logEvent(sb, { type: 'account_deleted', data: {}, ip: null, ua: null });
+    return setCookie(json({ ok: true }), CUST, '', 0);
   }
 
   /* ----- Orders ----- */
@@ -1083,8 +1128,11 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     return json({ paid, user: await userOut(sb, fresh) });
   }
   if (route === 'paystack/webhook' && method === 'POST') {
-    // Body was parsed above; Paystack signs the raw JSON. Re-serialising a parsed body changes bytes, so re-read is not possible here:
-    // we verify against the transaction instead (server-side verify call), which is authoritative.
+    // Only Paystack can call this: it signs the raw body with our secret key (HMAC-SHA512). We then still confirm with Paystack's verify call.
+    const psk = await key('PAYSTACK_SECRET_KEY');
+    const sig = req.headers.get('x-paystack-signature') || '';
+    const want = psk ? crypto.createHmac('sha512', psk).update(raw).digest('hex') : '';
+    if (!want || sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) fail(401, 'Bad signature');
     const ref = str(body?.data?.reference, 80);
     if (!ref) return json({ ok: true });
     if (ref.startsWith('PL-')) { const { data: pp } = await sb.from('plus_payments').select('*').eq('ref', ref).maybeSingle(); if (pp) await settlePlus(sb, pp); return json({ ok: true }); }
@@ -1537,8 +1585,9 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const c = await customer(req, sb, false).catch(() => null);
     const list: Any[] = Array.isArray(body.events) ? body.events.slice(0, 40) : [];
     const anon = str(body.anon, 60);
-    const rows = list.filter(e => e && typeof e.type === 'string' && !tooBig(e.data, 2000)).map(e => ({
-      type: str(e.type, 40), screen: str(e.screen, 40) || null, data: e.data || {}, customer_id: c?.id ?? null, anon_id: anon || null, ip, ua,
+    if (await countSince(sb, 'events', 'ip', ip, 1) >= 240) return json({ ok: true });
+    const rows = list.filter(e => e && typeof e.type === 'string' && !/^(admin|account|data|payment|order|rider|partner|otp|signup|login)_/.test(e.type) && !tooBig(e.data, 2000)).map(e => ({
+      type: str(e.type, 40), screen: str(e.screen, 40) || null, data: e.data && typeof e.data === 'object' && !Array.isArray(e.data) ? e.data : {}, customer_id: c?.id ?? null, anon_id: anon || null, ip, ua,
     }));
     if (rows.length) await sb.from('events').insert(rows);
     return json({ ok: true });
@@ -1550,7 +1599,12 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
     const key = process.env.ANTHROPIC_API_KEY;
     if (!key) fail(503, 'The AI assistant is not connected yet.');
     if (await countSince(sb, 'events', 'customer_id', c.id, 24 * 60, x => x.eq('type', 'ai_call')) >= 150) fail(429, "You've asked a lot today. Try again tomorrow.");
-    const messages = Array.isArray(body.messages) ? body.messages.slice(-30) : [];
+    const okBlock = (b: Any) => b && typeof b === 'object' && (b.type === 'text' ? typeof b.text === 'string'
+      : b.type === 'tool_use' ? AI_TOOLS.has(b.name) && typeof b.id === 'string'
+      : b.type === 'tool_result' ? typeof b.tool_use_id === 'string' && (typeof b.content === 'string' || (Array.isArray(b.content) && b.content.every((x: Any) => x?.type === 'text' && typeof x.text === 'string'))) : false);
+    const messages = (Array.isArray(body.messages) ? body.messages.slice(-30) : []).filter((m: Any) => m && ['user', 'assistant'].includes(m.role))
+      .map((m: Any) => ({ role: m.role, content: typeof m.content === 'string' ? m.content : (Array.isArray(m.content) ? m.content : []).filter(okBlock).map((b: Any) => b.type === 'text' ? { type: 'text', text: b.text } : b.type === 'tool_use' ? { type: 'tool_use', id: b.id, name: b.name, input: b.input && typeof b.input === 'object' ? b.input : {} } : { type: 'tool_result', tool_use_id: b.tool_use_id, content: b.content, ...(b.is_error ? { is_error: true } : {}) }) }))
+      .filter((m: Any) => typeof m.content === 'string' ? m.content.trim() : m.content.length);
     if (!messages.length || tooBig(messages, 120000)) fail(400, 'Bad request');
     const tools = (Array.isArray(body.tools) ? body.tools : []).filter((t: Any) => AI_TOOLS.has(t?.name)).slice(0, 10)
       .map((t: Any) => ({ name: t.name, description: str(t.description, 1000), input_schema: t.input_schema || { type: 'object', properties: {} } }));

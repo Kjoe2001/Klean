@@ -197,6 +197,8 @@
       const U = FP.ctx.S.user; if (U && (c.po || (U.plus && c.sv === 0)) && U.plusLeft > 0 && U.plusLeft < 99) U.plusLeft--;
       return { order: mapOrder(r.order), pay_url: r.pay_url, notice: r.notice };
     },
+    async sendDelCode() { return call("otp/send", { phone: FP.ctx.S.user.phone, mode: "delete", anon }); },
+    async deleteAccount(code) { const r = await call("account/delete", { code }); if (!r.error) { localStorage.removeItem(LS); FP._prof = undefined; } return r; },
     async cancel(o) { const r = await call("orders/" + o.id + "/cancel", {}); if (r.error) { FP.ctx.toast(r.error); return false; } return true; },
     async rate(o) { const r = await call("orders/" + o.id + "/rate", { rating: o.rating }); if (r.error) FP.ctx.toast(r.error); },
     async payNow(o) {
