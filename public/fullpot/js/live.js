@@ -95,7 +95,7 @@
           const i = {}; Object.entries(m.ingredients || {}).forEach(([k, v]) => { if (P[k]) i[k] = Number(v); });
           INFO[m.id] = [Number(m.from_price) || 0, m.info || ""];
           if (!MCOL[m.id]) MCOL[m.id] = (m.colors && m.colors[0] ? m.colors[0] + "33" : "#f6efe5");
-          return { id: m.id, n: m.name, c: m.colors && m.colors.length === 3 ? m.colors : ["#e2541f", "#f6b819", "#8a3b12"], i };
+          return { id: m.id, n: m.name, t: Array.isArray(m.tags) ? m.tags : [], c: m.colors && m.colors.length === 3 ? m.colors : ["#e2541f", "#f6b819", "#8a3b12"], i };
         }));
         STORES.splice(0, STORES.length, ...cat.stores.map(s => {
           SPOS[s.id] = [Number(s.lat), Number(s.lng)];

@@ -1015,18 +1015,59 @@ const P={
  milk:{n:"Evaporated milk",u:"tin",c:"dry",p:[9,12,15],t:["Value","Standard","Premium"]},
  sardine:{n:"Sardines",u:"tin",c:"dry",p:[12,15,20],t:["Value","Standard","Premium"]},
  water:{n:"Sachet water",u:"bag of 30",c:"dry",p:[8,10,12],t:["Value","Standard","Premium"]},
- soap:{n:"Bar soap",u:"3 pack",c:"dry",p:[15,20,28],t:["Value","Standard","Premium"]}
+ soap:{n:"Bar soap",u:"3 pack",c:"dry",p:[15,20,28],t:["Value","Standard","Premium"]},
+ okro:{n:"Okro",u:"500 g",c:"fresh",p:[8, 11, 15],t:["Market", "Graded", "Premium"]},
+ kenkey:{n:"Kenkey (Ga)",u:"1 ball",c:"fresh",p:[5, 6, 8],t:["Small", "Medium", "Large"]},
+ palmnut:{n:"Palm nut cream",u:"400 g tin",c:"dry",p:[18, 24, 30],t:["Value", "Standard", "Premium"]},
+ maize:{n:"Maize flour",u:"1 kg",c:"dry",p:[12, 16, 22],t:["Value", "Standard", "Premium"]},
+ ayoyo:{n:"Ayoyo leaves",u:"bundle",c:"fresh",p:[5, 7, 10],t:["Market", "Graded", "Premium"]},
+ spinach:{n:"Greens (spinach, ugu, kale)",u:"bundle",c:"fresh",p:[6, 8, 12],t:["Market", "Graded", "Premium"]},
+ crayfish:{n:"Ground crayfish",u:"100 g",c:"dry",p:[12, 16, 22],t:["Value", "Standard", "Premium"]},
+ semo:{n:"Semovita (semolina)",u:"1 kg",c:"dry",p:[20, 26, 34],t:["Value", "Standard", "Premium"]},
+ bread:{n:"Bread",u:"1 loaf",c:"dry",p:[10, 15, 20],t:["Value", "Standard", "Premium"]},
+ potato:{n:"Irish potatoes",u:"1 kg",c:"fresh",p:[20, 28, 36],t:["Market", "Graded", "Premium"]},
+ chickpea:{n:"Chickpeas",u:"400 g tin",c:"dry",p:[12, 16, 22],t:["Value", "Standard", "Premium"]},
+ lentil:{n:"Red lentils",u:"500 g",c:"dry",p:[18, 24, 32],t:["Value", "Standard", "Premium"]},
+ coconut:{n:"Coconut milk",u:"400 ml tin",c:"dry",p:[15, 20, 28],t:["Value", "Standard", "Premium"]},
+ flour:{n:"Wheat flour",u:"1 kg",c:"dry",p:[14, 18, 24],t:["Value", "Standard", "Premium"]},
+ masala:{n:"Curry and masala spice mix",u:"100 g",c:"dry",p:[12, 18, 25],t:["Value", "Standard", "Premium"]}
 };
 const STAPLES=["water","sugar","milk","sardine","soap","gari","spag"];
 const MEALS=[
- {id:"jollof",n:"Jollof with chicken stew",c:["#e2541f","#f6b819","#8a3b12"],i:{rice:1,chicken:1.5,tomato:1,paste:2,onion:.5,pepper:1,oil:.5,ginger:1,stock:1,spice:1,veg:1}},
- {id:"waakye",n:"Waakye with stew and egg",c:["#7b2a1e","#e8d9b0","#d23a1c"],i:{rice:1,beans:.5,waakye:1,spag:1,eggs:1,shito:1,gari:.5,tomato:.5,paste:1,onion:.5,oil:.5,plantain:1}},
- {id:"banku",n:"Banku and grilled tilapia",c:["#efe4c4","#9a8b6e","#d23a1c"],i:{banku:1.5,tilapia:1.5,pepper:1,onion:.5,tomato:.5,ginger:.5}},
- {id:"fried",n:"Fried rice and chicken",c:["#e9c46a","#4f9d5b","#c2571c"],i:{rice:1,chicken:1.5,veg:1,eggs:1,oil:.5,onion:.5,stock:1,spice:1,shito:1}},
- {id:"redred",n:"Red red with plantain",c:["#b5301a","#f2a541","#5b2a12"],i:{beans:1,palm:.5,plantain:1.5,onion:.5,tomato:.5,pepper:.5,fish:1,gari:.5}},
- {id:"light",n:"Light soup, goat and fufu",c:["#f0e3c8","#d9541f","#6b3a1e"],i:{goat:1,fufu:1.5,tomato:1,onion:.5,pepper:.5,ginger:.5,garden:1,stock:1}},
- {id:"konto",n:"Kontomire stew with yam",c:["#2f6b2f","#f1d48a","#c2571c"],i:{kontomire:2,egusi:1,palm:.5,fish:1,onion:.5,tomato:.5,pepper:.5,yam:1,eggs:1}},
- {id:"gnut",n:"Groundnut soup and rice balls",c:["#a8542a","#f4ead2","#6b3a1e"],i:{gnut:1,chicken:1.5,rice:1,tomato:.5,onion:.5,pepper:.5,ginger:.5,stock:1}}
+ {id:"jollof",t:["gh", "rice", "stew"],n:"Jollof with chicken stew",c:["#e2541f","#f6b819","#8a3b12"],i:{rice:1,chicken:1.5,tomato:1,paste:2,onion:.5,pepper:1,oil:.5,ginger:1,stock:1,spice:1,veg:1}},
+ {id:"waakye",t:["gh", "rice", "beans"],n:"Waakye with stew and egg",c:["#7b2a1e","#e8d9b0","#d23a1c"],i:{rice:1,beans:.5,waakye:1,spag:1,eggs:1,shito:1,gari:.5,tomato:.5,paste:1,onion:.5,oil:.5,plantain:1}},
+ {id:"banku",t:["gh", "swallow"],n:"Banku and grilled tilapia",c:["#efe4c4","#9a8b6e","#d23a1c"],i:{banku:1.5,tilapia:1.5,pepper:1,onion:.5,tomato:.5,ginger:.5}},
+ {id:"fried",t:["gh", "rice"],n:"Fried rice and chicken",c:["#e9c46a","#4f9d5b","#c2571c"],i:{rice:1,chicken:1.5,veg:1,eggs:1,oil:.5,onion:.5,stock:1,spice:1,shito:1}},
+ {id:"redred",t:["gh", "beans", "stew"],n:"Red red with plantain",c:["#b5301a","#f2a541","#5b2a12"],i:{beans:1,palm:.5,plantain:1.5,onion:.5,tomato:.5,pepper:.5,fish:1,gari:.5}},
+ {id:"light",t:["gh", "soup", "swallow"],n:"Light soup, goat and fufu",c:["#f0e3c8","#d9541f","#6b3a1e"],i:{goat:1,fufu:1.5,tomato:1,onion:.5,pepper:.5,ginger:.5,garden:1,stock:1}},
+ {id:"konto",t:["gh", "stew"],n:"Kontomire stew with yam",c:["#2f6b2f","#f1d48a","#c2571c"],i:{kontomire:2,egusi:1,palm:.5,fish:1,onion:.5,tomato:.5,pepper:.5,yam:1,eggs:1}},
+ {id:"gnut",t:["gh", "soup"],n:"Groundnut soup and rice balls",c:["#a8542a","#f4ead2","#6b3a1e"],i:{gnut:1,chicken:1.5,rice:1,tomato:.5,onion:.5,pepper:.5,ginger:.5,stock:1}},
+ {id:"kenkeyfish",t:["gh", "swallow"],n:"Kenkey with fried fish and pepper",c:["#efe4c4", "#c2571c", "#d23a1c"],i:{"kenkey": 4, "tilapia": 1, "pepper": 1, "onion": 0.5, "tomato": 0.5, "oil": 0.5}},
+ {id:"okrostew",t:["gh", "stew", "swallow"],n:"Okro stew with banku",c:["#4f7a2a", "#efe4c4", "#c2571c"],i:{"okro": 1, "banku": 1.5, "fish": 1, "palm": 0.5, "tomato": 0.5, "onion": 0.5, "pepper": 0.5, "crayfish": 0.5, "beef": 1}},
+ {id:"palmsoup",t:["gh", "soup", "swallow"],n:"Palm nut soup with fufu",c:["#b5301a", "#f0e3c8", "#6b3a1e"],i:{"palmnut": 1, "fufu": 1.5, "fish": 1, "tomato": 0.5, "onion": 0.5, "pepper": 0.5, "garden": 1, "stock": 1, "goat": 1}},
+ {id:"tuo",t:["gh", "soup", "swallow"],n:"Tuo zaafi with ayoyo soup",c:["#f1e6c2", "#3e6b2a", "#c2571c"],i:{"maize": 1.5, "ayoyo": 2, "fish": 1, "tomato": 0.5, "onion": 0.5, "pepper": 0.5, "stock": 1, "beef": 1}},
+ {id:"kelewele",t:["gh"],n:"Kelewele (spicy fried plantain)",c:["#f2a541", "#c2571c", "#5b2a12"],i:{"plantain": 2, "ginger": 1, "pepper": 0.5, "onion": 0.25, "oil": 1}},
+ {id:"ampesi",t:["gh", "stew"],n:"Ampesi with garden egg stew",c:["#f1d48a", "#5b2a12", "#d23a1c"],i:{"yam": 1, "plantain": 1, "garden": 2, "fish": 1, "palm": 0.5, "tomato": 0.5, "onion": 0.5, "pepper": 0.5, "eggs": 1}},
+ {id:"spaghetti",t:["gh"],n:"Ghana-style spaghetti with sardines",c:["#e9c46a", "#d23a1c", "#6b3a1e"],i:{"spag": 2, "sardine": 2, "paste": 1, "tomato": 0.5, "onion": 0.5, "pepper": 0.5, "oil": 0.25, "stock": 1, "veg": 1}},
+ {id:"yamegg",t:["gh", "stew"],n:"Yam with egg stew",c:["#f1d48a", "#f6b819", "#d23a1c"],i:{"yam": 1.5, "eggs": 2, "tomato": 1, "onion": 0.5, "pepper": 0.5, "oil": 0.5}},
+ {id:"egusisoup",t:["ng", "soup", "swallow"],n:"Egusi soup with semo",c:["#e9c46a", "#3e6b2a", "#c2571c"],i:{"egusi": 2, "semo": 1.5, "spinach": 1, "palm": 0.5, "crayfish": 1, "fish": 1, "pepper": 0.5, "onion": 0.5, "stock": 1, "beef": 1}},
+ {id:"efo",t:["ng", "stew", "rice"],n:"Efo riro with white rice",c:["#3e6b2a", "#f4ead2", "#d23a1c"],i:{"spinach": 2, "rice": 1, "palm": 0.5, "tomato": 0.5, "pepper": 1, "onion": 0.5, "crayfish": 1, "fish": 1, "stock": 1, "beef": 1}},
+ {id:"moimoi",t:["ng", "beans"],n:"Moi moi (steamed bean pudding)",c:["#e27a3a", "#f4ead2", "#8a3b12"],i:{"beans": 1, "pepper": 0.5, "onion": 0.5, "oil": 0.5, "eggs": 1, "fish": 1, "crayfish": 0.5, "stock": 1}},
+ {id:"agoyin",t:["ng", "beans"],n:"Ewa agoyin with bread",c:["#8a3b12", "#f1d48a", "#b5301a"],i:{"beans": 1, "palm": 0.5, "pepper": 1, "onion": 1, "bread": 1, "crayfish": 0.5, "stock": 1}},
+ {id:"asaro",t:["ng"],n:"Yam porridge (asaro)",c:["#f2a541", "#c2571c", "#3e6b2a"],i:{"yam": 1.5, "palm": 0.5, "tomato": 0.5, "pepper": 0.5, "onion": 0.5, "crayfish": 0.5, "fish": 1, "spinach": 0.5, "stock": 1}},
+ {id:"ngjollof",t:["ng", "rice"],n:"Nigerian party jollof with plantain",c:["#d9541f", "#f6b819", "#8a3b12"],i:{"rice": 1, "tomato": 1, "paste": 2, "pepper": 1, "onion": 0.5, "oil": 0.5, "stock": 1, "spice": 1, "plantain": 1, "chicken": 1.5}},
+ {id:"peppersoup",t:["ng", "soup"],n:"Goat meat pepper soup with yam",c:["#c2571c", "#f1d48a", "#6b3a1e"],i:{"pepper": 0.5, "onion": 0.5, "ginger": 0.5, "spice": 1, "stock": 1, "yam": 1, "goat": 1}},
+ {id:"curry",t:["in", "rice", "stew"],n:"Chicken curry with rice",c:["#e9a23a", "#f4ead2", "#c2571c"],i:{"rice": 1, "masala": 1, "onion": 0.5, "tomato": 0.5, "ginger": 1, "oil": 0.5, "coconut": 1, "chicken": 1.5}},
+ {id:"chana",t:["in", "beans"],n:"Chana masala with chapati",c:["#c2571c", "#f1d48a", "#6b3a1e"],i:{"chickpea": 2, "flour": 1, "masala": 1, "onion": 0.5, "tomato": 0.5, "ginger": 0.5, "pepper": 0.25, "oil": 0.5}},
+ {id:"dal",t:["in", "rice", "beans"],n:"Dal (red lentil curry) with rice",c:["#f2a541", "#f4ead2", "#c2571c"],i:{"lentil": 1, "rice": 1, "masala": 0.5, "onion": 0.5, "tomato": 0.5, "ginger": 0.5, "oil": 0.25}},
+ {id:"biryani",t:["in", "rice"],n:"Chicken biryani",c:["#e9c46a", "#c2571c", "#8a3b12"],i:{"rice": 1, "masala": 1, "onion": 1, "tomato": 0.5, "ginger": 1, "oil": 0.5, "potato": 1, "chicken": 1.5}},
+ {id:"aloo",t:["in"],n:"Aloo matar with chapati",c:["#f1d48a", "#4f7a2a", "#c2571c"],i:{"potato": 1.5, "veg": 1, "flour": 1, "masala": 0.5, "onion": 0.5, "tomato": 0.5, "ginger": 0.5, "oil": 0.5}},
+ {id:"thieb",t:["af", "rice"],n:"Thieboudienne (Senegal)",c:["#d9541f", "#f4ead2", "#4f7a2a"],i:{"rice": 1, "tilapia": 1.5, "paste": 2, "tomato": 0.5, "onion": 0.5, "pepper": 0.5, "veg": 1, "oil": 0.5, "stock": 1}},
+ {id:"maafe",t:["af", "stew", "rice"],n:"Maafe peanut stew with rice",c:["#a8542a", "#f4ead2", "#c2571c"],i:{"gnut": 1, "rice": 1, "paste": 1, "tomato": 0.5, "onion": 0.5, "potato": 1, "veg": 1, "stock": 1, "pepper": 0.5, "beef": 1}},
+ {id:"pilau",t:["af", "rice"],n:"Pilau rice with beef (Kenya)",c:["#b07a3a", "#f4ead2", "#6b3a1e"],i:{"rice": 1, "masala": 1, "onion": 1, "ginger": 0.5, "tomato": 0.5, "potato": 1, "oil": 0.5, "stock": 1, "beef": 1}},
+ {id:"ugali",t:["af", "swallow"],n:"Ugali and sukuma wiki (Kenya)",c:["#f4ead2", "#3e6b2a", "#d23a1c"],i:{"maize": 1.5, "spinach": 2, "tomato": 0.5, "onion": 0.5, "oil": 0.25, "beef": 1}},
+ {id:"chakalaka",t:["af", "beans", "swallow"],n:"Pap and chakalaka (South Africa)",c:["#f4ead2", "#d9541f", "#4f7a2a"],i:{"maize": 1.5, "beans": 0.5, "veg": 1, "tomato": 0.5, "onion": 0.5, "pepper": 0.5, "masala": 0.5, "oil": 0.25}},
+ {id:"shakshuka",t:["af", "stew"],n:"Shakshuka with bread (North Africa)",c:["#d23a1c", "#f6b819", "#f4ead2"],i:{"eggs": 2, "tomato": 1, "paste": 1, "onion": 0.5, "pepper": 0.5, "spice": 0.5, "bread": 1, "oil": 0.25}}
 ];
 const PANTRY=["oil","stock","spice","ginger","onion","pepper","paste","shito","gari","palm"];
 const STORES=[
@@ -1173,7 +1214,7 @@ function build(){
 </script>
 <script>
 {
-const INFO={jollof:[50,"Party-style jollof with a rich chicken stew"],waakye:[70,"Rice and beans with stew, egg, spaghetti and gari"],banku:[45,"Soft banku with grilled tilapia and fresh pepper"],fried:[40,"Ghana-style fried rice with chicken and shito"],redred:[45,"Bean stew in palm oil with fried ripe plantain"],light:[80,"Light soup with goat meat and fufu"],konto:[50,"Kontomire and agushie stew with boiled yam"],gnut:[90,"Groundnut soup with chicken and rice balls"]};
+const INFO={kenkeyfish:[25,"Ga kenkey with crispy fried fish, fresh pepper and onions"],okrostew:[45,"Slimy okro stew with smoked fish and palm oil, served with banku"],palmsoup:[90,"Rich palm nut soup with goat, smoked fish and garden eggs"],tuo:[60,"Northern favourite: soft maize tuo with green ayoyo soup"],kelewele:[25,"Ripe plantain cubes in ginger and pepper, fried golden"],ampesi:[45,"Boiled yam and plantain with garden egg stew and egg"],spaghetti:[25,"Spaghetti tossed in a peppery tomato sauce with sardines"],yamegg:[30,"Boiled yam with a quick tomato and egg stew"],egusisoup:[60,"Nigerian egusi soup with greens, crayfish and palm oil"],efo:[45,"Yoruba spinach stew with peppers, crayfish and smoked fish"],moimoi:[75,"Blended beans and peppers, steamed with egg and fish"],agoyin:[70,"Soft mashed beans with dark fried pepper sauce and bread"],asaro:[40,"Yam cooked soft in a palm oil pepper sauce with greens"],ngjollof:[60,"Smoky party jollof with fried plantain"],peppersoup:[60,"Hot, spicy goat pepper soup with boiled yam"],curry:[50,"Indian chicken curry in coconut milk and spices, with rice"],chana:[45,"Spiced chickpea curry with homemade chapati"],dal:[35,"Comforting red lentil curry with rice. Cheap and filling"],biryani:[75,"Layered spiced rice with chicken, potato and fried onions"],aloo:[40,"Potato and pea curry with soft chapati"],thieb:[75,"Senegal's fish and rice cooked in tomato with vegetables"],maafe:[60,"West African peanut stew with potatoes and vegetables"],pilau:[60,"East African spiced rice with beef and potatoes"],ugali:[35,"Firm maize ugali with sautéed greens and tomatoes"],chakalaka:[40,"Soft maize pap with a spicy bean and vegetable relish"],shakshuka:[25,"Eggs poached in a spiced tomato and pepper sauce, with bread"],jollof:[50,"Party-style jollof with a rich chicken stew"],waakye:[70,"Rice and beans with stew, egg, spaghetti and gari"],banku:[45,"Soft banku with grilled tilapia and fresh pepper"],fried:[40,"Ghana-style fried rice with chicken and shito"],redred:[45,"Bean stew in palm oil with fried ripe plantain"],light:[80,"Light soup with goat meat and fufu"],konto:[50,"Kontomire and agushie stew with boiled yam"],gnut:[90,"Groundnut soup with chicken and rice balls"]};
 const pin='<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.1 7-12.5A7 7 0 0 0 5 9.5C5 14.9 12 22 12 22z" fill="var(--red)"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/></svg>';
 const pinB=window.FPI?FPI.svg("location","pin"):pin;
 const SCOL={hh:"#2563eb",cm:"#ef4a23",vd:"#121212",mf:"#E5341D",mk:"#c47f00"};
@@ -1241,7 +1282,8 @@ function protView(){
   <button class="lnk" data-pnone style="margin:16px auto 0;display:block">${has?"Remove all protein":"No protein, I have mine at home"}</button>
   <div style="height:20px"></div>`;
 }
-const CATS=[["all","All","m-jollof",null],["rice","Rice","p-rice",["jollof","waakye","fried"]],["soup","Soups","m-light",["light","gnut"]],["stew","Stews","p-tomato",["konto","jollof","redred"]],["beans","Beans","p-beans",["redred","waakye"]],["swallow","Swallow","p-fufu",["banku","light","konto"]]];
+const CATS=[["all","All","m-jollof"],["gh","Ghanaian","m-waakye"],["ng","Nigerian","p-egusi"],["in","Indian","p-masala"],["af","African","p-maize"],["rice","Rice","p-rice"],["soup","Soups","m-light"],["stew","Stews","p-tomato"],["beans","Beans","p-beans"],["swallow","Swallow","p-fufu"]];
+const CUIS={gh:"Ghanaian",ng:"Nigerian",in:"Indian",af:"African"},KINDS={rice:"Rice",soup:"Soup",stew:"Stew",beans:"Beans",swallow:"Swallow"},mtags=m=>(m&&m.t)||[];
 function addrLine(){const a=S.addresses.find(x=>x.def);return a&&(!S.loc||S.loc.src==="addr")?`${a.label} · ${FP.where(a)}, ${AREAS[a.area][0]}`:here().label}
 function banners(){
   const four=MEALS.map(m=>({m,t:mealCost(m.id,4)})).filter(x=>x.t>0).sort((x,y)=>x.t-y.t)[0];
@@ -1257,8 +1299,8 @@ function banners(){
 // Home: a bright header, then three big steps (money, meal, order). Easy enough for a child.
 const BUDS=[100,200,300,500,1000],OPEN={};
 function home(c){
-  const cat=S.cat||"all",inCat=m=>cat==="all"||(CATS.find(x=>x[0]===cat)||[])[3]?.includes(m.id);
-  const qq=(S.q||"").toLowerCase().trim(),inQ=m=>!qq||(m.n+" "+(INFO[m.id]||["",""])[1]).toLowerCase().includes(qq);
+  const cat=S.cat||"all",inCat=m=>cat==="all"||mtags(m).includes(cat);
+  const qq=(S.q||"").toLowerCase().trim(),inQ=m=>!qq||(m.n+" "+(INFO[m.id]||["",""])[1]+" "+mkind(m.id)).toLowerCase().includes(qq);
   const live=S.orders.find(o=>o.stage<4&&!o.cancelled);
   const L=MEALS.filter(m=>inCat(m)&&inQ(m)).map(m=>{const on=S.meals.includes(m.id),n=on?ppl(m.id):S.servings,t=totalWith(m.id,n);return {m,on,n,cost:Math.max(0,t-without(m.id)),fit:t<=S.budget}});
   const fit=L.filter(x=>x.fit||x.on),over=L.filter(x=>!x.fit&&!x.on),left=S.budget-(c?c.tot:0);
@@ -1268,7 +1310,7 @@ function home(c){
     <button class="kci" data-meal="${m.id}" aria-label="${esc(m.n)}, ${gh(x.cost)}"><span class="kim"><img src="img/m-${m.id}.webp" alt="" loading="lazy">
      <span class="kbg ${x.on?"g":x.fit?"y":"n"}">${x.on?"✓ In basket":x.fit?"Fits ✓":"Needs more"}</span>${dl?`<span class="kbg s">Sponsored</span>`:""}<span class="kpl" aria-hidden="true">${BI(x.on?"done":"add")}</span></span>
      <b>${esc(m.n)}</b><small>${av.length?`Has ${esc(av.join(", ").toLowerCase())}`:`${BI("time","tmi")}${INFO[m.id][0]} min · ${x.n} people`}</small><span class="kp">${x.on?"Change":gh(x.cost)}</span></button></div>`};
-  const hs="fit",kind=id=>((CATS.slice(1).find(x=>x[3].includes(id))||[])[1]||"Meal").replace(/s$/,"");
+  const hs="fit",kind=mkind;
   const from=L.filter(x=>x.cost>0).map(x=>x.cost).sort((x,y)=>x-y)[0];
   
   const mc=x=>mcard(x);
@@ -1299,7 +1341,7 @@ function home(c){
   <div style="height:16px"></div></div>`;
 }
 const MBG=["linear-gradient(160deg,#FFD98A,#E5341D)","linear-gradient(160deg,#FFF4E0,#FFC52E)","linear-gradient(160deg,#FFE3C2,#F07A3A)"],bg=m=>MBG[Math.max(0,MEALS.indexOf(m))%3];
-const mkind=id=>((CATS.slice(1).find(x=>x[3].includes(id))||[])[1]||"Meal").replace(/s$/,"");
+const mkind=id=>{const t=mtags(MEALS.find(x=>x.id===id)),c=t.map(x=>CUIS[x]).find(Boolean),k=t.map(x=>KINDS[x]).find(Boolean);return [c,k].filter(Boolean).join(" · ")||"Meal"};
 function mcard(x){const m=x.m,dl=deal("meal",m.id),sv=(S.saved||[]).includes(m.id),kind=mkind;return `<div class="hmc${x.on?" on":""}${x.fit||x.on||x.fam?"":" over"}"><button class="hmb" data-meal="${m.id}"${x.fam?` data-n="${x.n}"`:""} aria-label="${esc(m.n)}, ${x.on?"in your basket":gh0(x.cost)+" for "+x.n+" people"}">
     <span class="hmi" style="background:${bg(m)}">${x.fam?"":`<span class="hfit ${x.on?"g":x.fit?"y":"n"}">${x.on?"✓ In basket":x.fit?"Fits ✓":"Needs more"}</span>`}${dl?`<span class="hsp">Sponsored</span>`:""}<img src="img/m-${m.id}.webp" alt="" loading="lazy"><span class="hpr"><b>${x.on?"In basket":gh0(x.cost)}</b><small>${x.on?"Tap to change":`For ${x.n} people`}</small></span></span>
     <b class="hmn">${esc(m.n)}</b><span class="hmt"><i>${BI("time")}</i>${INFO[m.id][0]} min cook</span><span class="hmk">${esc(kind(m.id))}</span></button><button class="hsave" data-save="${m.id}" aria-pressed="${sv}" aria-label="${sv?"Remove from saved":"Save"} ${esc(m.n)}"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg></button></div>`}
@@ -1311,13 +1353,24 @@ const NAVI={home:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11h18
 function mealX(m,n){const on=S.meals.includes(m.id);n=n||(on?ppl(m.id):S.servings);const t=totalWith(m.id,n);return {m,on,n,cost:Math.max(0,t-without(m.id)),fit:t<=S.budget}}
 function dealsView(){
   const sp=DEALS.filter(d=>d.kind==="sponsored_meal"&&d.meal_id&&MEALS.some(m=>m.id===d.meal_id));
-  const cheap=MEALS.map(m=>mealX(m)).filter(x=>x.cost>0).sort((a,b)=>a.cost-b.cost).slice(0,4);
-  const fit=MEALS.map(m=>mealX(m)).filter(x=>x.fit);
+  const all=MEALS.map(m=>mealX(m)),byCost=all.filter(x=>x.cost>0).sort((a,b)=>a.cost-b.cost),cheap=byCost.slice(0,4);
+  const fit=all.filter(x=>x.fit),under=byCost.filter(x=>x.cost<=100).slice(0,6),quick=byCost.filter(x=>(INFO[x.m.id]||[99])[0]<=30).slice(0,6);
+  const big=MEALS.map(m=>({...mealX(m,8),fam:true})).filter(x=>x.cost>0).sort((a,b)=>a.cost-b.cost).slice(0,4);
+  const row=(t,h,L)=>L.length?`<h2 class="hh3">${t}</h2>${h?`<p class="khint">${h}</p>`:""}<div class="hrow">${L.map(mcard).join("")}</div>`:"";
+  const cu=k=>byCost.filter(x=>mtags(x.m).includes(k)).slice(0,6);
   return `<div class="hdr"><button class="back" data-go="home" aria-label="Back">←</button><b>Deals</b><span style="width:42px"></span></div>
   <div class="hoffs dl"><button class="hof r" data-tomeals><img src="img/m-banku.webp" alt=""><small>Meals that fit<br>your money</small><b>${fit.length} meal${fit.length===1?"":"s"}</b></button><button class="hof y" data-go="protein"><img src="img/p-goat.webp" alt=""><small>Protein by<br>the kilo</small><b>½ kg</b></button><button class="hof" data-tobud><img src="img/p-plantain.webp" alt=""><small>Tell us your<br>money</small><b class="yl">GH₵${S.budget}</b></button><button class="hof c" data-go="plus"><img src="img/p-rice.webp" alt=""><small>${isMember()?"You are a<br>member":"Plus members<br>pay less"}</small><b>Plus</b></button></div>
+  ${(()=>{const day=Math.floor((Date.now()-new Date(new Date().getFullYear(),0,0))/864e5),md=MEALS.length?MEALS[day%MEALS.length]:null;return md?`<h2 class="hh3">Meal of the day</h2><p class="khint">${esc((INFO[md.id]||["",""])[1])}</p><div class="hgrid">${mcard(all.find(x=>x.m.id===md.id)||mealX(md))}</div>`:""})()}
   ${sp.length?`<h2 class="hh3">From our partners</h2><div class="hgrid">${sp.map(d=>mcard(mealX(MEALS.find(m=>m.id===d.meal_id)))).join("")}</div>`:""}
   <h2 class="hh3">Cheapest meals for ${S.servings} people</h2><p class="khint">Prices include delivery. They change with the market.</p>
   <div class="hgrid">${cheap.map(mcard).join("")}</div>
+  ${row(`Under GH₵100 for ${S.servings} people`,"Full meals, every ingredient included.",under)}
+  ${row("Ready in 30 minutes","Quick to cook after work.",quick)}
+  ${row("Feed 8 for less","Big pots for the whole family. Prices for 8 people.",big)}
+  ${row("Taste of Nigeria","Egusi, efo riro, moi moi and more.",cu("ng"))}
+  ${row("Taste of India","Curries, dal and biryani, made at home.",cu("in"))}
+  ${row("Taste of Africa","From Senegal to Kenya to South Africa.",cu("af"))}
+  ${row("Ghanaian favourites","The classics, at the best price today.",cu("gh"))}
   ${isMember()?"":`<button class="hdeal" data-go="plus" style="background:#121212;color:#fff"><span><small style="color:var(--yel)">FULLPOT PLUS</small><b>No FULLPOT fee on your ingredients</b><em>${gh0(REV.plus_price)} a month · about ${gh0(plusSave())} saved on a GH₵300 basket</em></span><img src="img/m-waakye.webp" alt=""></button>`}
   <button class="hdeal" data-go="protein" style="background:var(--yel);color:var(--ink)"><span><small style="color:var(--red)">PROTEIN</small><b>Buy only what you need</b><em>Chicken, beef, goat or cow by the half kilo</em></span><img src="img/p-goat.webp" alt=""></button>
   <button class="hdeal" data-go="assist" style="background:var(--red);color:#fff"><span><small style="color:var(--yel)">FULLPOT AI · FREE</small><b>Stretch your money</b><em>Ask what you can cook with what you have</em></span><img src="img/m-redred.webp" alt=""></button>

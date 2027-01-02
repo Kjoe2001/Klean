@@ -826,7 +826,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
   if (route === 'catalog' && method === 'GET') {
     const [p, m, s, x] = await Promise.all([
       sb.from('products').select('id,name,unit,cat,prices,tiers,staple,pantry,active,pot,market_cost,pgroup').order('sort'),
-      sb.from('meals').select('id,name,colors,info,from_price,ingredients').eq('active', true).order('sort'),
+      sb.from('meals').select('id,name,colors,info,from_price,ingredients,tags').eq('active', true).order('sort'),
       sb.from('stores').select('id,name,area,lat,lng,mult,fee,missing,kind').eq('active', true).order('sort'),
       sb.from('store_prices').select('store_id,product_id,tier,price'),
     ]);
@@ -2091,7 +2091,7 @@ async function handle(req: NextRequest, path: string[]): Promise<NextResponse> {
       const m = body.meal || {};
       if (!idOk(m.id)) fail(400, 'Meal id: lowercase letters, numbers, - or _');
       if (!m.ingredients || typeof m.ingredients !== 'object' || !Object.keys(m.ingredients).length) fail(400, 'Add at least one ingredient');
-      const row = { id: m.id, name: str(m.name, 80), info: str(m.info, 300), from_price: Number(m.from_price) || 0, colors: (m.colors || []).slice(0, 3).map((c: Any) => str(c, 9)), ingredients: m.ingredients, active: m.active !== false, sort: Number(m.sort) || 0, updated_at: new Date().toISOString() };
+      const row = { id: m.id, name: str(m.name, 80), info: str(m.info, 300), from_price: Number(m.from_price) || 0, colors: (m.colors || []).slice(0, 3).map((c: Any) => str(c, 9)), ingredients: m.ingredients, tags: (Array.isArray(m.tags) ? m.tags : []).slice(0, 8).map((x: Any) => str(x, 20).toLowerCase()).filter(Boolean), active: m.active !== false, sort: Number(m.sort) || 0, updated_at: new Date().toISOString() };
       const { error } = await sb.from('meals').upsert(row);
       if (error) fail(400, error.message);
       await audit('meal', { id: m.id });

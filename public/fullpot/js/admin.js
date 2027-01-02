@@ -740,6 +740,7 @@
     const m = modal(`<h3>${n ? "Add meal" : "Edit " + esc(x.name)}</h3>
       <div class="row2"><div><label>Id (short, lowercase)</label><input id="f_id" value="${esc(x.id)}"${n ? "" : " disabled"}></div><div><label>Name</label><input id="f_n" value="${esc(x.name)}"></div></div>
       <label>Description</label><input id="f_i" value="${esc(x.info)}">
+      <label>Tags (comma separated): cuisine gh, ng, in, af and type rice, soup, stew, beans, swallow</label><input id="f_t" value="${esc((x.tags || []).join(", "))}">
       <div class="row2"><div><label>Cooking time (minutes)</label><input id="f_fp" type="number" value="${x.from_price}"></div><div><label>Colours (3 hex, comma separated)</label><input id="f_c" value="${esc((x.colors || []).join(", "))}"></div></div>
       <label>Ingredients for 4 people: one per line as <code>product_id quantity</code></label><textarea id="f_g" rows="8">${esc(Object.entries(x.ingredients).map(([k, v]) => k + " " + v).join("\n"))}</textarea>
       <p class="muted">Product ids: ${esc(catalog.r.products.map(p => p.id).join(", "))}</p>
@@ -748,7 +749,7 @@
     m.querySelector("#sv").onclick = async () => { const g = id => m.querySelector(id).value;
       const ing = {}; const ids = new Set(catalog.r.products.map(p => p.id));
       for (const line of g("#f_g").split("\n")) { const [k, v] = line.trim().split(/\s+/); if (!k) continue; if (!ids.has(k)) return toast("Unknown product id: " + k); ing[k] = +v || 1; }
-      try { await call("admin/meal", { meal: { id: g("#f_id").trim(), name: g("#f_n"), info: g("#f_i"), from_price: +g("#f_fp"), colors: g("#f_c").split(",").map(c => c.trim()), ingredients: ing, active: m.querySelector("#f_a").checked, sort: x.sort } }); toast("Saved"); m.remove(); go("catalog"); } catch (e) { toast(e.message); } };
+      try { await call("admin/meal", { meal: { id: g("#f_id").trim(), name: g("#f_n"), info: g("#f_i"), from_price: +g("#f_fp"), colors: g("#f_c").split(",").map(c => c.trim()), ingredients: ing, tags: g("#f_t").split(",").map(t => t.trim().toLowerCase()).filter(Boolean), active: m.querySelector("#f_a").checked, sort: x.sort } }); toast("Saved"); m.remove(); go("catalog"); } catch (e) { toast(e.message); } };
   }
 
   async function support(main) {
